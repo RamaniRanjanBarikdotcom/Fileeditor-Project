@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { ALLOWED_EXTENSIONS, MAX_FILENAME_LENGTH, ErrorCode } from '@docconv/shared-types';
+import { isZipArchive, officeContentTypes, zipEntries, zipEntrySizeMatches } from './zip-directory';
 
 // ─── Magic Bytes Signatures ──────────────────────────────────
 
@@ -223,6 +224,23 @@ export function validateFileSignature(buffer: Buffer, declaredExtension: string)
     return { valid: false, errors };
   }
 
+  if (declaredExtension.toLowerCase() === 'pdf' && detected.extension === 'pdf') {
+    const header = buffer.subarray(0, 12).toString('ascii');
+    const tail = buffer.subarray(-1024).toString('latin1');
+    const xref = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(tail);
+    const xrefOffset = Number(xref?.[1]);
+    const xrefPrefix = buffer.subarray(xrefOffset, xrefOffset + 32).toString('ascii');
+    if (!/^%PDF-\d\.\d/.test(header) ||
+        !Number.isSafeInteger(xrefOffset) || xrefOffset <= 0 || xrefOffset >= buffer.length ||
+        !/^(?:xref\b|\d+\s+\d+\s+obj\b)/.test(xrefPrefix)) {
+      errors.push({
+        code: ErrorCode.INVALID_FILE_SIGNATURE,
+        message: 'The PDF is malformed or incomplete.',
+        field: 'content',
+      });
+    }
+  }
+
   // For ZIP-based formats, check DOCX vs XLSX
   const declared = declaredExtension.toLowerCase();
   const strictFormats = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'jpeg']);
@@ -253,116 +271,50 @@ export function validateZipSafety(
   maxUncompressedBytes: number = 300 * 1024 * 1024,
   maxEntries: number = 5000,
 ): ValidationResult {
-  const errors: ValidationError[] = [];
-  if (
-    buffer.length < 4 ||
-    buffer[0] !== 0x50 ||
-    buffer[1] !== 0x4b ||
-    buffer[2] !== 0x03 ||
-    buffer[3] !== 0x04
-  ) {
-    return { valid: true, errors: [] }; // Not a ZIP file
-  }
+  if (!isZipArchive(buffer)) return { valid: true, errors: [] };
+  const invalid = (message: string, code = ErrorCode.VALIDATION_ERROR): ValidationResult => ({
+    valid: false,
+    errors: [{ code, message, field: 'archive' }],
+  });
+  const entries = zipEntries(buffer, maxEntries);
+  if (!entries) return invalid('Archive structure is invalid or exceeds the allowed entry limit.');
 
   let totalUncompressed = 0;
-  let entryCount = 0;
-  let offset = 0;
-
-  while (offset + 30 <= buffer.length) {
-    // Check for local file header signature PK\x03\x04
-    if (
-      buffer[offset] === 0x50 &&
-      buffer[offset + 1] === 0x4b &&
-      buffer[offset + 2] === 0x03 &&
-      buffer[offset + 3] === 0x04
-    ) {
-      entryCount++;
-      if (entryCount > maxEntries) {
-        errors.push({
-          code: ErrorCode.VALIDATION_ERROR,
-          message: `Archive exceeds maximum allowed entries limit (${maxEntries}). Potential zip bomb.`,
-          field: 'archive',
-        });
-        return { valid: false, errors };
-      }
-
-      const compressedSize = buffer.readUInt32LE(offset + 18);
-      const uncompressedSize = buffer.readUInt32LE(offset + 22);
-      const filenameLen = buffer.readUInt16LE(offset + 26);
-      const extraLen = buffer.readUInt16LE(offset + 28);
-
-      totalUncompressed += uncompressedSize;
-      if (totalUncompressed > maxUncompressedBytes) {
-        errors.push({
-          code: ErrorCode.FILE_TOO_LARGE,
-          message: `Archive uncompressed size (${Math.round(totalUncompressed / (1024 * 1024))}MB) exceeds maximum safe limit. Potential zip bomb.`,
-          field: 'archive',
-        });
-        return { valid: false, errors };
-      }
-
-      // Check compression ratio per file
-      if (compressedSize > 0 && uncompressedSize / compressedSize > 100) {
-        errors.push({
-          code: ErrorCode.VALIDATION_ERROR,
-          message: 'Abnormal compression ratio detected in archive entry. Potential zip bomb.',
-          field: 'archive',
-        });
-        return { valid: false, errors };
-      }
-
-      // Check filename for path traversal
-      if (offset + 30 + filenameLen <= buffer.length) {
-        const filename = buffer.toString('utf8', offset + 30, offset + 30 + filenameLen);
-        if (filename.includes('../') || filename.includes('..\\')) {
-          errors.push({
-            code: ErrorCode.VALIDATION_ERROR,
-            message: 'Directory traversal detected in archive entry filename.',
-            field: 'archive',
-          });
-          return { valid: false, errors };
+  for (const entry of entries) {
+    totalUncompressed += entry.uncompressedSize;
+    if (totalUncompressed > maxUncompressedBytes) {
+      return invalid('Archive exceeds the maximum expanded size.', ErrorCode.FILE_TOO_LARGE);
+    }
+    if (entry.uncompressedSize > 100 * entry.compressedSize ||
+        (entry.compression === 0 && entry.uncompressedSize !== entry.compressedSize)) {
+      return invalid('Archive exceeds the allowed compression ratio.');
+    }
+    const filename = entry.name.toLowerCase().replace(/\\/g, '/');
+    if (filename.startsWith('/') || filename.split('/').includes('..') ||
+        filename.includes('\x00') || /^[a-z]:/.test(filename)) {
+      return invalid('Directory traversal detected in archive entry filename.');
+    }
+    if (/(?:^|\/)(?:vbaproject[^/]*\.bin|vbadata\.xml)(?:$|\/)|(?:^|\/)macrosheets\//.test(filename)) {
+      return invalid('Office documents with macros are not allowed.');
+    }
+    if (filename === '[content_types].xml') {
+      try {
+        const contentTypes = officeContentTypes(buffer, entry);
+        if (/macroenabled|vbaproject/i.test(contentTypes)) {
+          return invalid('Office documents with macros are not allowed.');
         }
+      } catch {
+        return invalid('Office content types could not be verified.');
       }
-
-      const nextOffset = offset + 30 + filenameLen + extraLen + compressedSize;
-      const flags = buffer.readUInt16LE(offset + 6);
-      if ((flags & 0x08) !== 0 && compressedSize === 0) {
-        let found = false;
-        for (let i = offset + 30 + filenameLen + extraLen; i + 4 <= buffer.length; i++) {
-          if (
-            buffer[i] === 0x50 &&
-            buffer[i + 1] === 0x4b &&
-            (buffer[i + 2] === 0x03 || buffer[i + 2] === 0x01 || buffer[i + 2] === 0x05)
-          ) {
-            offset = i;
-            found = true;
-            break;
-          }
-        }
-        if (!found) break;
-      } else {
-        offset = nextOffset;
-      }
-    } else {
-      break;
     }
   }
-
-  // Check overall ratio against buffer length
-  if (
-    buffer.length > 0 &&
-    totalUncompressed / buffer.length > 50 &&
-    totalUncompressed > 20 * 1024 * 1024
-  ) {
-    errors.push({
-      code: ErrorCode.VALIDATION_ERROR,
-      message: 'Abnormal aggregate compression ratio detected. Potential zip bomb.',
-      field: 'archive',
-    });
-    return { valid: false, errors };
+  if (totalUncompressed > 20 * 1024 * 1024 && totalUncompressed / buffer.length > 50) {
+    return invalid('Archive exceeds the allowed aggregate compression ratio.');
   }
-
-  return { valid: errors.length === 0, errors };
+  if (entries.some((entry) => !zipEntrySizeMatches(buffer, entry))) {
+    return invalid('Archive entry data does not match its declared size.');
+  }
+  return { valid: true, errors: [] };
 }
 
 // ─── Full Validation ─────────────────────────────────────────
@@ -383,8 +335,7 @@ export function validateFile(
   const sizeResult = validateFileSize(buffer.length, maxSizeBytes);
   allErrors.push(...sizeResult.errors);
 
-  // Only check signature if extension is valid
-  if (extResult.valid) {
+  if (extResult.valid && sizeResult.valid) {
     const ext = getExtension(filename) ?? '';
     const sigResult = validateFileSignature(buffer, ext);
     allErrors.push(...sigResult.errors);
@@ -420,21 +371,21 @@ export function getExtension(filename: string): string | undefined {
 }
 
 function detectZipSubType(buffer: Buffer): { extension: string; mimeType: string } | null {
-  const content = buffer.toString('binary');
+  const names = new Set(zipEntries(buffer)?.map(({ name }) => name));
 
-  if (content.includes('word/document.xml')) {
+  if (names.has('word/document.xml')) {
     return {
       extension: 'docx',
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     };
   }
-  if (content.includes('ppt/presentation.xml') || content.includes('ppt/slides/')) {
+  if (names.has('ppt/presentation.xml')) {
     return {
       extension: 'pptx',
       mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     };
   }
-  if (content.includes('xl/workbook.xml') || content.includes('xl/worksheets')) {
+  if (names.has('xl/workbook.xml')) {
     return {
       extension: 'xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

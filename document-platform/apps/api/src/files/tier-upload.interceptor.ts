@@ -33,7 +33,7 @@ export async function parseTierUpload(request: UploadRequest, response: Response
       },
       _removeFile: memory._removeFile.bind(memory),
     };
-    multer({ storage, limits: { fileSize: limit + 1, files: 1, fields: 8 } }).single('file')(
+    multer({ preservePath: true, storage, limits: { fileSize: limit + 1, files: 1, fields: 8 } }).single('file')(
       request, response, (error: unknown) => {
         if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
           reject(fileTooLarge(limit));

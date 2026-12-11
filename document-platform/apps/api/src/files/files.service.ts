@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma.service';
 import { MalwareScanStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
-import { validateFile, sanitizeFilename, getExtension } from '@docconv/file-validation';
+import { validateFile, validateFilename, sanitizeFilename, getExtension } from '@docconv/file-validation';
 import { MIME_TYPES, uploadLimit } from '@docconv/shared-types';
 import { UrlInspectorService } from './url-inspector.service';
 import { UrlSecurityError } from '@docconv/url-security';
@@ -40,7 +40,8 @@ export class FilesService implements OnModuleInit {
   ) {
     if (file.size > maxSize || file.buffer.length > maxSize) throw fileTooLarge(maxSize);
 
-    // Basic validation
+    const originalName = validateFilename(file.originalname);
+    if (!originalName.valid) throw new BadRequestException(originalName.errors[0]?.message);
     const sanitizedName = sanitizeFilename(file.originalname);
     const validation = validateFile(sanitizedName, file.buffer, maxSize);
 
