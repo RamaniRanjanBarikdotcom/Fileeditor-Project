@@ -1,4 +1,4 @@
-import { uploadLimit } from '@docconv/shared-types';
+import { ErrorCode, uploadLimit } from '@docconv/shared-types';
 import {
   Injectable,
   NotFoundException,
@@ -97,9 +97,11 @@ export class ConversionsService implements OnModuleInit {
     toolSlug?: string,
   ) {
     if (process.env.REDIS_ENABLED === 'false') {
-      throw new ServiceUnavailableException(
-        'Server conversion workers are disabled in this deployment. Use a browser-capable tool or enable Redis and the worker service.',
-      );
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        code: ErrorCode.UNSUPPORTED_CONVERSION,
+        message: 'Server conversion workers are disabled in this deployment. Use a browser-capable tool or enable Redis and the worker service.',
+      });
     }
 
     const sourceFile = await this.prisma.storedFile.findFirst({

@@ -15,6 +15,12 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
   const errors = productionSecretErrors(env);
   const warnings: string[] = [];
 
+  if (env.REDIS_ENABLED === 'false') {
+    for (const flag of ['PROCESSING_NATIVE_ENABLED', 'FEATURE_BLOG_STUDIO_SCRAPING']) {
+      if (env[flag] === 'true') errors.push(`${flag} requires Redis and a separate worker.`);
+    }
+  }
+
   // Database validation
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) {

@@ -28,7 +28,7 @@ export function createProcessingContext(env: Record<string, string | undefined>)
     deploymentMode,
     browserEnabled: enabled('PROCESSING_BROWSER_ENABLED', true),
     nodeEnabled: enabled('PROCESSING_NODE_ENABLED', true),
-    nativeEnabled: enabled('PROCESSING_NATIVE_ENABLED', deploymentMode === 'DOCKER_NATIVE'),
+    nativeEnabled: env.REDIS_ENABLED !== 'false' && enabled('PROCESSING_NATIVE_ENABLED', deploymentMode === 'DOCKER_NATIVE'),
   };
 }
 

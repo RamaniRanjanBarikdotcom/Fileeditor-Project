@@ -37,6 +37,9 @@ import { UrlSecurityError } from '@docconv/url-security';
 // Turborepo runs this package with apps/worker as cwd. Resolve from __dirname
 // so both src (ts-node) and dist builds find the repository-level .env.
 loadEnv({ path: resolve(__dirname, '../../../.env') });
+if (process.env.REDIS_ENABLED === 'false') {
+  throw new Error('The conversion worker requires REDIS_ENABLED=true.');
+}
 const startupErrors = productionSecretErrors(process.env);
 if (startupErrors.length) throw new Error(startupErrors.join('\n'));
 
