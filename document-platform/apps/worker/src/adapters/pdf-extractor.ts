@@ -1,5 +1,4 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { runChildProcess } from '../child-process';
 import { Readable } from 'stream';
 import { createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
@@ -23,7 +22,6 @@ import JSZip from 'jszip';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { PDFParse } = require('pdf-parse');
 
-const execFileAsync = promisify(execFile);
 
 /**
  * Converts PDFs into editable formats.
@@ -48,7 +46,7 @@ export class PdfExtractorAdapter {
 
     try {
       // Save the stream to disk so we can use it with both pdf-parse and pdftotext
-      await pipeline(inputStream, createWriteStream(inputPath));
+      await pipeline(inputStream, createWriteStream(inputPath), { signal });
       await this.validateSourcePdf(inputPath, timeout, signal);
 
       const target = targetFormat.toLowerCase();
@@ -107,7 +105,7 @@ export class PdfExtractorAdapter {
         if (hasPdfToText) {
           try {
             const textPath = path.join(tmpDir, 'extracted.txt');
-            await execFileAsync('pdftotext', ['-layout', '-enc', 'UTF-8', inputPath, textPath], {
+            await runChildProcess('pdftotext', ['-layout', '-enc', 'UTF-8', inputPath, textPath], {
               timeout,
               maxBuffer: 10 * 1024 * 1024,
               signal,
@@ -236,7 +234,7 @@ export class PdfExtractorAdapter {
         ? ['-jpeg', '-jpegopt', 'quality=94', '-r', String(dpi), inputPath, pagePrefix]
         : ['-png', '-r', String(dpi), inputPath, pagePrefix];
 
-    await execFileAsync('pdftoppm', args, {
+    await runChildProcess('pdftoppm', args, {
       timeout,
       maxBuffer: 50 * 1024 * 1024,
       windowsHide: true,
@@ -289,7 +287,7 @@ export class PdfExtractorAdapter {
     const pdf = await PDFDocument.load(pdfBytes, { ignoreEncryption: false });
     const pagePrefix = path.join(tmpDir, 'visual-page');
     const dpi = 180;
-    await execFileAsync('pdftoppm', ['-png', '-r', String(dpi), inputPath, pagePrefix], {
+    await runChildProcess('pdftoppm', ['-png', '-r', String(dpi), inputPath, pagePrefix], {
       timeout,
       maxBuffer: 50 * 1024 * 1024,
       signal,
@@ -373,7 +371,7 @@ export class PdfExtractorAdapter {
       throw new Error(`Fixed-position Word converter script was not found at '${script}'.`);
     });
     const outputPath = path.join(tmpDir, 'fixed-editable.docx');
-    await execFileAsync(python, [script, inputPath, outputPath, '--dpi', '180'], {
+    await runChildProcess(python, [script, inputPath, outputPath, '--dpi', '180'], {
       timeout,
       maxBuffer: 20 * 1024 * 1024,
       windowsHide: true,
@@ -413,7 +411,7 @@ export class PdfExtractorAdapter {
 
     try {
       const outputPath = path.join(tmpDir, 'layout-aware.docx');
-      await execFileAsync(executable, ['convert', inputPath, outputPath], {
+      await runChildProcess(executable, ['convert', inputPath, outputPath], {
         timeout,
         maxBuffer: 10 * 1024 * 1024,
         windowsHide: true,
@@ -445,7 +443,7 @@ export class PdfExtractorAdapter {
       if (path.isAbsolute(cmd)) {
         await fs.access(cmd);
       } else {
-        await execFileAsync(process.platform === 'win32' ? 'where' : 'which', [cmd], {
+        await runChildProcess(process.platform === 'win32' ? 'where' : 'which', [cmd], {
           timeout: 3000,
         });
       }
@@ -462,7 +460,7 @@ export class PdfExtractorAdapter {
   ): Promise<void> {
     if (await this.commandExists('pdfinfo')) {
       try {
-        await execFileAsync('pdfinfo', [inputPath], {
+        await runChildProcess('pdfinfo', [inputPath], {
           timeout: Math.min(timeout, 30_000),
           maxBuffer: 2 * 1024 * 1024,
           windowsHide: true,
@@ -507,7 +505,7 @@ export class PdfExtractorAdapter {
     signal?: AbortSignal,
   ): Promise<string> {
     const pagePrefix = path.join(tmpDir, 'page');
-    await execFileAsync('pdftoppm', ['-png', '-r', '180', inputPath, pagePrefix], {
+    await runChildProcess('pdftoppm', ['-png', '-r', '180', inputPath, pagePrefix], {
       timeout,
       maxBuffer: 50 * 1024 * 1024,
       signal,
@@ -527,7 +525,7 @@ export class PdfExtractorAdapter {
     const language = process.env.OCR_LANGUAGES || 'eng';
     const pages: string[] = [];
     for (const pageImage of pageImages) {
-      const { stdout } = await execFileAsync(
+      const { stdout } = await runChildProcess(
         'tesseract',
         [path.join(tmpDir, pageImage), 'stdout', '-l', language, '--psm', '3'],
         { timeout, maxBuffer: 10 * 1024 * 1024, signal },

@@ -25,7 +25,8 @@ import {
 } from '@docconv/shared-types';
 import { streamToValidatedBuffer } from './output-validator';
 import IORedis from 'ioredis';
-import { Readable } from 'stream';
+import { addAbortSignal, Readable } from 'stream';
+import { conversionTimeoutMs } from './child-process';
 import { text } from 'stream/consumers';
 import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
@@ -83,6 +84,8 @@ const processJob = async (job: Job) => {
   // Out-of-band password for Protect/Unlock (see ConversionsService).
   const secretKey = `conversion:secret:${jobId}`;
   const cancellationController = new AbortController();
+  const deadline = AbortSignal.timeout(conversionTimeoutMs(process.env, conversionJob.sourceFormat));
+  const conversionSignal = AbortSignal.any([cancellationController.signal, deadline]);
   let checkingCancellation = false;
   const checkCancellation = async () => {
     if (checkingCancellation || cancellationController.signal.aborted) return;
@@ -111,7 +114,10 @@ const processJob = async (job: Job) => {
     });
 
     // 3. Download the original file stream
-    const fileStream = await storage.download('inputs', conversionJob.sourceFile.storageKey);
+    const fileStream = addAbortSignal(
+      conversionSignal,
+      await storage.download('inputs', conversionJob.sourceFile.storageKey, conversionSignal),
+    );
 
     await prisma.conversionJob.update({
       where: { id: jobId },
@@ -148,17 +154,17 @@ const processJob = async (job: Job) => {
         };
         logger.info({ jobId }, 'Rendering URL with Chromium');
         if (tFmt === 'pdf') {
-          const page = await webContent.fetchHtml(rawUrl, maxBytes, cancellationController.signal, onBlocked);
+          const page = await webContent.fetchHtml(rawUrl, maxBytes, conversionSignal, onBlocked);
           outputStream = await gotenberg.convertHtmlToPdf(
             Readable.from(Buffer.from(withPageBase(page.html, page.url))),
             'index.html',
             options,
-            cancellationController.signal,
+            conversionSignal,
             'webpage',
           );
         } else {
           outputStream = await webContent.convert(
-            rawUrl, tFmt, maxBytes, cancellationController.signal, onBlocked,
+            rawUrl, tFmt, maxBytes, conversionSignal, onBlocked,
           );
         }
       } else if (sFmt === 'markdown' || sFmt === 'txt') {
@@ -168,14 +174,14 @@ const processJob = async (job: Job) => {
           fileStream,
           pandocFmt,
           'html',
-          cancellationController.signal,
+          conversionSignal,
         );
         const html = await text(htmlStream);
         outputStream = await gotenberg.convertHtmlToPdf(
           Readable.from(Buffer.from(styleMarkdownHtml(html), 'utf8')),
           'index.html',
           options,
-          cancellationController.signal,
+          conversionSignal,
         );
       } else {
         // HTML, HTM -> Chromium PDF
@@ -183,14 +189,14 @@ const processJob = async (job: Job) => {
           fileStream,
           conversionJob.sourceFile.originalFilename,
           options,
-          cancellationController.signal,
+          conversionSignal,
         );
       }
     } else if (engine === ConversionEngine.LIBREOFFICE) {
       outputStream = await gotenberg.convertOfficeToPdf(
         fileStream,
         conversionJob.sourceFile.originalFilename,
-        cancellationController.signal,
+        conversionSignal,
       );
     } else if (
       engine === ConversionEngine.PANDOC ||
@@ -222,7 +228,7 @@ const processJob = async (job: Job) => {
         fileStream,
         pandocSrcFmt,
         pandocTgtFmt,
-        cancellationController.signal,
+        conversionSignal,
       );
     } else if (engine === ConversionEngine.SHEETJS) {
       outputStream = await sheetjs.convert(fileStream, sFmt, tFmt);
@@ -233,7 +239,7 @@ const processJob = async (job: Job) => {
         fileStream,
         tFmt,
         options,
-        cancellationController.signal,
+        conversionSignal,
       );
     } else if (engine === ConversionEngine.PDF_OPS) {
       if (!options.pdfOperation) throw new Error('Unsupported PDF operation job without an operation.');
@@ -247,7 +253,7 @@ const processJob = async (job: Job) => {
         options.pdfOperation,
         options.operationOptions ?? {},
         rawSecret ? (JSON.parse(rawSecret) as { password?: string }) : null,
-        cancellationController.signal,
+        conversionSignal,
       );
     } else {
       throw new Error(`Unsupported engine: ${engine} for ${sFmt} -> ${tFmt}`);
@@ -266,9 +272,9 @@ const processJob = async (job: Job) => {
 
     // Buffer with a hard limit so the output can be validated before it is
     // persisted or marked successful.
-    const outputBuffer = await streamToValidatedBuffer(outputStream, targetFmt);
+    const outputBuffer = await streamToValidatedBuffer(addAbortSignal(conversionSignal, outputStream), targetFmt, undefined, conversionSignal);
     await checkCancellation();
-    if (cancellationController.signal.aborted) throw new Error('Conversion cancelled');
+    conversionSignal.throwIfAborted();
 
     // 5. Upload the validated output before creating its database record.
     const outputExtension = targetFmt === 'markdown' ? 'md' : targetFmt;
@@ -286,9 +292,9 @@ const processJob = async (job: Job) => {
       outputExtension,
     );
 
-    await storage.upload('outputs', outputKey, outputBuffer, mimeType);
+    await storage.upload('outputs', outputKey, outputBuffer, mimeType, undefined, conversionSignal);
     await checkCancellation();
-    if (cancellationController.signal.aborted) {
+    if (conversionSignal.aborted) {
       await storage.delete('outputs', outputKey).catch(() => undefined);
       throw new Error('Conversion cancelled');
     }
@@ -316,7 +322,7 @@ const processJob = async (job: Job) => {
     }
 
     await checkCancellation();
-    if (cancellationController.signal.aborted) {
+    if (conversionSignal.aborted) {
       await prisma.storedFile.delete({ where: { id: outputFile.id } }).catch(() => undefined);
       await storage.delete('outputs', outputKey).catch(() => undefined);
       throw new Error('Conversion cancelled');
@@ -381,7 +387,8 @@ const processJob = async (job: Job) => {
     // Errors written for customers (wrong password, nothing to redact, ...)
     // are shown verbatim and never retried.
     const userMessage = error instanceof UserFacingConversionError ? error.message : null;
-    const errorCode = userMessage ? ErrorCode.VALIDATION_ERROR : classifyError(error);
+    const errorCode = deadline.aborted ? ErrorCode.CONVERSION_TIMEOUT
+      : userMessage ? ErrorCode.VALIDATION_ERROR : classifyError(error);
     const failureMessage = userMessage ?? safeErrorMessage(errorCode, error);
 
     // Only the final BullMQ attempt may publish a terminal FAILED state and

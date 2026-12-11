@@ -79,6 +79,8 @@ services:
 
   # ─── Gotenberg (Chromium + LibreOffice document conversion) ──
   gotenberg:
+    mem_limit: ${GOTENBERG_MEM_LIMIT:-2g}
+    cpus: "${GOTENBERG_CPUS:-2.0}"
     networks: [convert, egress]
     image: gotenberg/gotenberg:8.37.0
     container_name: docconv-gotenberg
@@ -105,6 +107,8 @@ services:
 
   # ─── ClamAV malware scanner ─────────────────────────────────
   clamav:
+    mem_limit: ${CLAMAV_MEM_LIMIT:-3g}
+    cpus: "${CLAMAV_CPUS:-1.0}"
     networks: [convert]
     # The Debian image is the official multi-architecture build (amd64/arm64).
     image: clamav/clamav-debian:stable
@@ -145,6 +149,8 @@ services:
 
   # ─── NestJS API ─────────────────────────────────────────────
   api:
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    cpus: "${API_CPUS:-1.0}"
     networks: [data, convert, egress, frontend]
     build:
       context: .
@@ -284,6 +290,8 @@ services:
 
   # ─── Conversion Worker ──────────────────────────────────────
   worker:
+    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    cpus: "${WORKER_CPUS:-2.0}"
     networks: [data, convert, egress, blog-render]
     build:
       context: .
@@ -364,6 +372,8 @@ services:
       start_period: 15s
 
   blog-renderer:
+    mem_limit: ${BLOG_RENDERER_MEM_LIMIT:-1g}
+    cpus: "${BLOG_RENDERER_CPUS:-1.0}"
     profiles: [blog-scraping]
     build:
       context: .

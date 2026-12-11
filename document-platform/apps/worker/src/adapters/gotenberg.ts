@@ -1,16 +1,13 @@
 import axios, { AxiosResponse } from 'axios';
 import FormData from 'form-data';
 import { Readable } from 'stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ConversionOptions, DEFAULT_MARGINS, Orientation, PageSize } from '@docconv/shared-types';
 
 // Gotenberg returns 409 when Chromium is busy processing another job.
 // We back off and retry a few times before failing.
 const GOTENBERG_MAX_RETRIES = 5;
 const GOTENBERG_RETRY_DELAY_MS = 3000;
-
-async function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 async function postWithRetry(
   url: string,
@@ -39,7 +36,7 @@ async function postWithRetry(
         console.warn(
           `Gotenberg busy (409), retrying in ${delay}ms (attempt ${attempt}/${GOTENBERG_MAX_RETRIES})...`,
         );
-        await sleep(delay);
+        await sleep(delay, undefined, { signal });
         lastError = err;
         continue;
       }

@@ -1,5 +1,4 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { runChildProcess } from '../child-process';
 import { Readable } from 'stream';
 import * as fs from 'fs/promises';
 import { createWriteStream } from 'fs';
@@ -8,7 +7,6 @@ import * as path from 'path';
 import * as os from 'os';
 import { workerLogger } from '@docconv/logging';
 
-const execFileAsync = promisify(execFile);
 
 export class PandocAdapter {
   constructor() {}
@@ -26,7 +24,7 @@ export class PandocAdapter {
     try {
       // Persist the readable stream correctly. fs.writeFile does not consume
       // Node streams and caused every Pandoc conversion to fail at runtime.
-      await pipeline(inputStream, createWriteStream(inputPath));
+      await pipeline(inputStream, createWriteStream(inputPath), { signal });
 
       // Pandoc's `gfm` reader already enables its supported table, task-list,
       // and strikeout syntax. Re-appending those names is version-sensitive
@@ -35,7 +33,7 @@ export class PandocAdapter {
       const args = [inputPath, '--sandbox', '--from', from, '--to', targetFormat, '--output', outputPath];
       if (targetFormat === 'html') args.push('--standalone', '--mathml');
       workerLogger.debug({ executable: 'pandoc', args }, 'Executing pandoc');
-      await execFileAsync('pandoc', args, {
+      await runChildProcess('pandoc', args, {
         timeout: Number(process.env.CONVERSION_TIMEOUT_MS || 60_000),
         maxBuffer: 1024 * 1024,
         signal,

@@ -115,7 +115,9 @@ export class StorageClient {
     body: Buffer | Readable | string,
     contentType: string,
     metadata?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<void> {
+    signal?.throwIfAborted();
     const upload = new Upload({
       client: this.client,
       params: {
@@ -126,18 +128,24 @@ export class StorageClient {
         Metadata: metadata,
       },
     });
-    await upload.done();
+    const onAbort = () => { void upload.abort().catch(() => undefined); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      await upload.done();
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+    }
   }
 
   /**
    * Download a file from object storage as a readable stream.
    */
-  async download(bucket: BucketType, key: string): Promise<Readable> {
+  async download(bucket: BucketType, key: string, signal?: AbortSignal): Promise<Readable> {
     const command = new GetObjectCommand({
       Bucket: this.getBucketName(bucket),
       Key: key,
     });
-    const response = await this.client.send(command);
+    const response = await this.client.send(command, { abortSignal: signal });
     return response.Body as Readable;
   }
 

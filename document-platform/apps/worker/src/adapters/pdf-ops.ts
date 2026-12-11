@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { runChildProcess } from '../child-process';
 import { promises as fs, createWriteStream } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -42,38 +42,11 @@ function run(
   args: string[],
   options: { input?: string; timeoutMs: number; signal?: AbortSignal; env?: NodeJS.ProcessEnv },
 ): Promise<{ code: number | null; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      stdio: ['pipe', 'ignore', 'pipe'],
-      env: { ...process.env, ...options.env },
-    });
-    let stderr = '';
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Error('The conversion timed out.'));
-    }, options.timeoutMs);
-    const onAbort = () => {
-      child.kill('SIGKILL');
-      reject(new Error('Conversion cancelled'));
-    };
-    options.signal?.addEventListener('abort', onAbort, { once: true });
-    child.stderr.on('data', (chunk) => {
-      stderr = (stderr + chunk.toString()).slice(-8_000);
-    });
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(
-        (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? new Error(`Required engine not found: ${command}`)
-          : error,
-      );
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      options.signal?.removeEventListener('abort', onAbort);
-      resolve({ code, stderr });
-    });
-    child.stdin.end(options.input ?? '');
+  return runChildProcess(command, args, {
+    ...options,
+    allowFailure: true,
+    timeout: options.timeoutMs,
+    env: { ...process.env, ...options.env },
   });
 }
 
@@ -117,7 +90,7 @@ export class PdfOpsAdapter {
     const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-ops-'));
     try {
       const inputPath = path.join(workDir, 'input.pdf');
-      await pipeline(input, createWriteStream(inputPath));
+      await pipeline(input, createWriteStream(inputPath), { signal });
 
       if (operation === 'pdf.toPptx') return await this.toPowerPoint(workDir, inputPath, signal);
       if (!PYTHON_OPERATIONS.has(operation)) {

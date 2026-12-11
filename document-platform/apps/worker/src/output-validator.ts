@@ -1,19 +1,18 @@
+import { runChildProcess } from './child-process';
 import { PDFDocument } from 'pdf-lib';
 import * as XLSX from 'sheetjs-style';
 import { Readable } from 'stream';
 import JSZip from 'jszip';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
-const execFileAsync = promisify(execFile);
 
 export async function streamToValidatedBuffer(
   stream: Readable,
   targetFormat: string,
   maxBytes = Number(process.env.MAX_OUTPUT_SIZE_BYTES || 100 * 1024 * 1024),
+  signal?: AbortSignal,
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -25,11 +24,11 @@ export async function streamToValidatedBuffer(
   }
   const output = Buffer.concat(chunks);
   if (!output.length) throw new Error('Conversion produced an empty output');
-  await validateOutputBuffer(output, targetFormat);
+  await validateOutputBuffer(output, targetFormat, signal);
   return output;
 }
 
-export async function validateOutputBuffer(output: Buffer, targetFormat: string): Promise<void> {
+export async function validateOutputBuffer(output: Buffer, targetFormat: string, signal?: AbortSignal): Promise<void> {
   const format = targetFormat.toLowerCase().replace(/^\./, '');
   if (format === 'pdf') {
     if (output.subarray(0, 5).toString('ascii') !== '%PDF-') {
@@ -69,7 +68,7 @@ export async function validateOutputBuffer(output: Buffer, targetFormat: string)
         throw new Error('DOCX [Content_Types].xml is corrupted');
       }
 
-      await validateDocxWithLibreOffice(output);
+      await validateDocxWithLibreOffice(output, signal);
     } catch (error: any) {
       throw new Error(
         `Generated output is not a valid DOCX package: ${error?.message || 'invalid package'}`,
@@ -139,7 +138,7 @@ export async function validateOutputBuffer(output: Buffer, targetFormat: string)
   }
 }
 
-async function validateDocxWithLibreOffice(output: Buffer): Promise<void> {
+async function validateDocxWithLibreOffice(output: Buffer, signal?: AbortSignal): Promise<void> {
   const required =
     process.env.DOCX_COMPATIBILITY_VALIDATION_REQUIRED === 'true' ||
     process.env.NODE_ENV === 'production';
@@ -149,11 +148,12 @@ async function validateDocxWithLibreOffice(output: Buffer): Promise<void> {
     const inputPath = path.join(tmpDir, 'document.docx');
     await fs.writeFile(inputPath, output);
     try {
-      await execFileAsync(
+      await runChildProcess(
         executable,
         ['--headless', '--convert-to', 'pdf', '--outdir', tmpDir, inputPath],
         {
           timeout: Number(process.env.DOCX_VALIDATION_TIMEOUT_MS || 60_000),
+          signal,
           maxBuffer: 5 * 1024 * 1024,
         },
       );
