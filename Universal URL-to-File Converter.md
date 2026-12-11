@@ -1,3 +1,5 @@
+> Original design document. See [AppToolkitLab architecture](document-platform/docs/ARCHITECTURE.md) for the current implementation.
+
 # Universal URL-to-File Converter
 ## Production Implementation Blueprint
 

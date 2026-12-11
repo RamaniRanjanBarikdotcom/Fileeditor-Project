@@ -1,3 +1,5 @@
+> Original design document. See [AppToolkitLab architecture](document-platform/docs/ARCHITECTURE.md) for the current implementation.
+
 # Document Conversion Platform — Complete Engineering Blueprint
 
 ## 1. Project Overview
