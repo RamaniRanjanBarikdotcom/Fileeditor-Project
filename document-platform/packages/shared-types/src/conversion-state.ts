@@ -11,3 +11,5 @@ const transitions = {
 export function conversionPreviousStates(target: keyof typeof transitions) {
   return [...transitions[target]];
 }
+
+export const CONVERSION_PROGRESS_CHANNEL = 'conversion:progress';

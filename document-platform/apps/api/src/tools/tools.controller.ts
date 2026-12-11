@@ -1,3 +1,4 @@
+import { ConversionEventsService } from '../events/conversion-events.service';
 import {
   Controller,
   Get,
@@ -62,6 +63,7 @@ export class ToolsController {
     private readonly anonymousQuotaService: AnonymousQuotaService,
     private readonly anonymousToolsService: AnonymousToolsService,
     private readonly conversionsService: ConversionsService,
+    private readonly conversionEvents: ConversionEventsService,
   ) {}
 
   @Get()
@@ -159,7 +161,7 @@ export class ToolsController {
           const { anonId } = this.ensureAnonymousIdentity(req, res);
           return () => this.anonymousToolsService.getStatus(jobId, anonId);
         })();
-    return jobStatusStream(status);
+    return jobStatusStream(status, this.conversionEvents.forJob(jobId));
   }
 
   @Post('jobs/:jobId/download-url')

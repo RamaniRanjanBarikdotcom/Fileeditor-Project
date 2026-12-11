@@ -1,6 +1,8 @@
 import { MessageEvent } from '@nestjs/common';
 import {
+  EMPTY,
   Observable,
+  merge,
   distinctUntilChanged,
   from,
   interval,
@@ -21,14 +23,14 @@ type JobStatusSnapshot = {
 
 /**
  * Emits a conversion job's status as SSE `progress` events whenever it
- * changes, polling the database once per second, and completes after the
- * first terminal status. The subscription (and polling) stops when the
- * client disconnects.
+ * changes. Redis notifications prompt a database read, and polling covers
+ * reconnects and missed notifications. A terminal state completes the stream.
  */
 export function jobStatusStream<T extends JobStatusSnapshot>(
   loadStatus: () => Promise<T>,
+  updates?: Observable<unknown>,
 ): Observable<MessageEvent> {
-  return interval(1_000).pipe(
+  return merge(interval(updates ? 5_000 : 1_000), updates ?? EMPTY).pipe(
     startWith(0),
     switchMap(() => from(loadStatus())),
     distinctUntilChanged(

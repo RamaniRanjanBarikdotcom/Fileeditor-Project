@@ -1,3 +1,4 @@
+import { ConversionEventsService } from '../events/conversion-events.service';
 import {
   Controller,
   Post,
@@ -35,7 +36,10 @@ class CreateConversionDto implements CreateConversionRequest {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ConversionsController {
-  constructor(private readonly conversionsService: ConversionsService) {}
+  constructor(
+    private readonly conversionsService: ConversionsService,
+    private readonly conversionEvents: ConversionEventsService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new conversion job' })
@@ -74,7 +78,10 @@ export class ConversionsController {
   @Sse(':id/events')
   @ApiOperation({ summary: 'Stream conversion progress' })
   events(@Request() req: any, @Param('id') id: string): Observable<MessageEvent> {
-    return jobStatusStream(() => this.conversionsService.getJobStatus(id, req.user.orgId, req.user.userId));
+    return jobStatusStream(
+      () => this.conversionsService.getJobStatus(id, req.user.orgId, req.user.userId),
+      this.conversionEvents.forJob(id),
+    );
   }
 
   @Post(':id/download-url')

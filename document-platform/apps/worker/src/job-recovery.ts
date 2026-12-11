@@ -2,7 +2,7 @@ import { Queue } from 'bullmq';
 import type IORedis from 'ioredis';
 import { PrismaClient, ReservationStatus } from '@prisma/client';
 import { ConversionRouter } from '@docconv/conversion-router';
-import { ConversionEngine, ErrorCode, QUEUE_NAMES, conversionPreviousStates } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ConversionEngine, ErrorCode, QUEUE_NAMES, conversionPreviousStates } from '@docconv/shared-types';
 import type { StorageClient } from '@docconv/storage';
 import { workerLogger as logger } from '@docconv/logging';
 import { conversionTimeoutMs } from './child-process';
@@ -51,6 +51,7 @@ export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: 
         return true;
       });
       if (failed) {
+        void redis.publish(CONVERSION_PROGRESS_CHANNEL, record.id).catch(() => undefined);
         await storage.delete('outputs', conversionOutputKey(record)).catch(() => undefined);
         await redis.del(`conversion:secret:${record.id}`).catch(() => undefined);
       }

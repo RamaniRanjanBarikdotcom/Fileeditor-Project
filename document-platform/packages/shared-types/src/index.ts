@@ -1023,4 +1023,4 @@ export enum ConversionEventType {
 
 export { isProductionEnvironment, productionSecretErrors } from './production-secrets';
 export { uploadLimit, urlDownloadLimit } from './upload-limits';
-export { conversionPreviousStates } from './conversion-state';
+export { CONVERSION_PROGRESS_CHANNEL, conversionPreviousStates } from './conversion-state';

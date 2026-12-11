@@ -1,4 +1,9 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { ConversionEventsService } from './conversion-events.service';
 
-@Module({})
+@Global()
+@Module({
+  providers: [ConversionEventsService],
+  exports: [ConversionEventsService],
+})
 export class EventsModule {}

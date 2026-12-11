@@ -12,6 +12,7 @@ import { WebContentAdapter, withPageBase } from './adapters/web-content';
 import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
 import {
+  CONVERSION_PROGRESS_CHANNEL,
   productionSecretErrors,
   urlDownloadLimit,
   MIME_TYPES,
@@ -81,6 +82,8 @@ const processJob = async (job: Job) => {
     logger.info({ jobId, status: conversionJob?.status }, 'Skipping unclaimed conversion delivery');
     return { skipped: true };
   }
+  const publishProgress = () => { void redis.publish(CONVERSION_PROGRESS_CHANNEL, jobId).catch(() => undefined); };
+  publishProgress();
   const owner = { id: jobId, startedAt, attemptCount: conversionJob.attemptCount + 1 };
   let uncommittedOutput: string | undefined;
 
@@ -118,6 +121,7 @@ const processJob = async (job: Job) => {
       where: { ...owner, status: JobStatus.PROCESSING },
       data: { progress: 30 },
     });
+    publishProgress();
 
     // 4. Determine engine and run conversion
     let outputStream: Readable;
@@ -259,6 +263,8 @@ const processJob = async (job: Job) => {
       return { skipped: true };
     }
 
+    publishProgress();
+
     // Buffer with a hard limit so the output can be validated before it is
     // persisted or marked successful.
     const outputBuffer = await streamToValidatedBuffer(addAbortSignal(conversionSignal, outputStream), targetFmt, undefined, conversionSignal);
@@ -339,6 +345,7 @@ const processJob = async (job: Job) => {
     });
     if (!completed) return { skipped: true };
     uncommittedOutput = undefined;
+    publishProgress();
 
     await redis.del(secretKey).catch(() => undefined);
     logger.info({ jobId }, 'Job completed successfully');
@@ -384,6 +391,7 @@ const processJob = async (job: Job) => {
       return true;
     });
     if (!outcome) return { skipped: true };
+    publishProgress();
     if (!willRetry) await redis.del(secretKey).catch(() => undefined);
     if (willRetry) throw error;
 

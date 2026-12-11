@@ -1,4 +1,4 @@
-import { ErrorCode, conversionPreviousStates, uploadLimit } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, uploadLimit } from '@docconv/shared-types';
 import {
   Injectable,
   NotFoundException,
@@ -501,6 +501,7 @@ export class ConversionsService implements OnModuleInit {
     });
 
     if (cancelled.status === JobStatus.CANCELLED) {
+      await this.redis.publish(CONVERSION_PROGRESS_CHANNEL, job.id);
       await this.redis.set(`conversion:cancel:${job.id}`, '1', 600).catch(() => undefined);
       const queuedJob = await queue.getJob(job.id).catch(() => null);
       await queuedJob?.remove().catch(() => undefined);
