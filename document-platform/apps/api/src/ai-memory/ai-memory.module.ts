@@ -2,7 +2,7 @@ import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { AiProjectsController } from './ai-projects.controller';
 import { AiProjectsService } from './ai-projects.service';
-import { AiProvider, OpenAiCompatibleProvider } from './ai-provider.service';
+import { AiProviderModule } from './ai-provider.module';
 import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
 import { ContextBuilderService } from './context-builder.service';
@@ -22,7 +22,7 @@ const disabledQueue = {
 };
 
 @Module({
-  imports: queuesEnabled ? [BullModule.registerQueue({ name: MEMORY_QUEUE })] : [],
+  imports: [AiProviderModule, ...(queuesEnabled ? [BullModule.registerQueue({ name: MEMORY_QUEUE })] : [])],
   controllers: [AiProjectsController, ConversationsController, MemoriesController],
   providers: [
     MemoryConfigService,
@@ -33,12 +33,10 @@ const disabledQueue = {
     MemoryJobsService,
     AiProjectsService,
     ConversationsService,
-    OpenAiCompatibleProvider,
-    { provide: AiProvider, useExisting: OpenAiCompatibleProvider },
     ...(queuesEnabled
       ? [MemoryProcessor]
       : [{ provide: getQueueToken(MEMORY_QUEUE), useValue: disabledQueue }]),
   ],
-  exports: [MemoryService, ContextBuilderService, AiProvider],
+  exports: [MemoryService, ContextBuilderService, AiProviderModule],
 })
 export class AiMemoryModule {}

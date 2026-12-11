@@ -1,3 +1,4 @@
+import { Optional } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -67,7 +68,7 @@ export class BlogStudioController {
     private readonly providersService: BlogProvidersService,
     private readonly publishingService: BlogPublishingService,
     private readonly analyticsService: BlogAnalyticsService,
-    private readonly schedulerService: BlogSchedulerService,
+    @Optional() private readonly schedulerService: BlogSchedulerService,
     private readonly productsService: BlogProductsService,
     private readonly imagesService: BlogImagesService,
     private readonly logsService: BlogLogsService,
@@ -446,7 +447,7 @@ export class BlogStudioController {
   @Get('schedules')
   @RequireFeatures('blogStudioScheduler')
   async listSchedules(@Request() req: any) {
-    return { success: true, data: await this.schedulerService.listSchedules(req.user.orgId) };
+    return { success: true, data: await this.schedulerService!.listSchedules(req.user.orgId) };
   }
 
   @Post('schedules')
@@ -454,7 +455,7 @@ export class BlogStudioController {
   async createSchedule(@Request() req: any, @Body() dto: CreateBlogScheduleDto) {
     return {
       success: true,
-      data: await this.schedulerService.createSchedule(req.user.orgId, req.user.userId, dto),
+      data: await this.schedulerService!.createSchedule(req.user.orgId, req.user.userId, dto),
     };
   }
 
@@ -463,7 +464,7 @@ export class BlogStudioController {
   async importSchedules(@Request() req: any, @Body() dto: ImportBlogSchedulesDto) {
     return {
       success: true,
-      data: await this.schedulerService.handleCsvImport(
+      data: await this.schedulerService!.handleCsvImport(
         req.user.orgId,
         req.user.userId,
         dto.rows,
@@ -477,7 +478,7 @@ export class BlogStudioController {
   async cancelSchedule(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
-      data: await this.schedulerService.cancelSchedule(req.user.orgId, id),
+      data: await this.schedulerService!.cancelSchedule(req.user.orgId, id),
     };
   }
 
@@ -490,7 +491,7 @@ export class BlogStudioController {
   ) {
     return {
       success: true,
-      data: await this.schedulerService.updateSchedule(req.user.orgId, id, dto),
+      data: await this.schedulerService!.updateSchedule(req.user.orgId, id, dto),
     };
   }
 
@@ -499,7 +500,7 @@ export class BlogStudioController {
   async deleteSchedule(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
-      data: await this.schedulerService.deleteSchedule(req.user.orgId, id),
+      data: await this.schedulerService!.deleteSchedule(req.user.orgId, id),
     };
   }
 

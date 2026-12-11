@@ -1,3 +1,4 @@
+import { Optional } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import {
@@ -33,7 +34,7 @@ export class BlogStudioProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly ai: BlogAiAdapter,
     private readonly usage: BlogUsageService,
-    private readonly scheduler: BlogSchedulerService,
+    @Optional() private readonly scheduler: BlogSchedulerService,
     private readonly publishing: BlogPublishingService,
     private readonly notifications: BlogNotificationsService,
     private readonly research: BlogResearchService,
@@ -44,7 +45,7 @@ export class BlogStudioProcessor extends WorkerHost {
   async process(queueJob: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>) {
     if (queueJob.name === 'process_schedule') {
       if (!queueJob.data.scheduleId || !queueJob.data.organizationId) return;
-      return this.scheduler.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId);
+      return this.scheduler?.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId);
     }
     if (!queueJob.data.jobId) return;
     const record = await this.prisma.blogGenerationJob.findUnique({

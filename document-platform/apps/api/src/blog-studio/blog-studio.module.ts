@@ -1,8 +1,11 @@
+import { storefrontScrapingEnabled } from '@docconv/shared-types';
+import { blogStudioFlags } from '../feature-flags/blog-studio-flags';
+import { omitDisabledBlogRoutes } from './blog-route-registration';
 import { BLOG_SCRAPE_QUEUE } from '@docconv/blog-engine';
 import { BlogScrapeQueue } from './blog-scrape.queue';
 import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Module, ServiceUnavailableException } from '@nestjs/common';
-import { AiMemoryModule } from '../ai-memory/ai-memory.module';
+import { AiProviderModule } from '../ai-memory/ai-provider.module';
 import { ConversionsModule } from '../conversions/conversions.module';
 import { FilesModule } from '../files/files.module';
 import { BlogAiAdapter } from './blog-ai.adapter';
@@ -28,7 +31,9 @@ import { BlogNotificationsService } from './blog-notifications.service';
 import { BlogResearchService } from './blog-research.service';
 
 const queuesEnabled = process.env.REDIS_ENABLED !== 'false';
-const scrapeQueueEnabled = queuesEnabled && process.env.FEATURE_BLOG_STUDIO_SCRAPING === 'true';
+const flags = blogStudioFlags((key) => process.env[key]);
+const scrapeQueueEnabled = storefrontScrapingEnabled(process.env);
+omitDisabledBlogRoutes(BlogStudioController, { ...flags, blogStudioScraping: scrapeQueueEnabled, blogStudioScheduler: flags.blogStudioScheduler && queuesEnabled });
 const disabledQueue = {
   add: async () => {
     throw new ServiceUnavailableException(
@@ -39,7 +44,7 @@ const disabledQueue = {
 
 @Module({
   imports: [
-    AiMemoryModule,
+    AiProviderModule,
     FilesModule,
     ConversionsModule,
     ...(queuesEnabled ? [BullModule.registerQueue({ name: BLOG_STUDIO_QUEUE })] : []),
@@ -56,7 +61,7 @@ const disabledQueue = {
     EncryptionService,
     BlogProvidersService,
     BlogPublishingService,
-    BlogSchedulerService,
+    ...(flags.blogStudioScheduler && queuesEnabled ? [BlogSchedulerService] : []),
     BlogProductsService,
     BlogScrapeQueue,
     ...(!scrapeQueueEnabled ? [{ provide: getQueueToken(BLOG_SCRAPE_QUEUE), useValue: null }] : []),

@@ -1,3 +1,4 @@
+import { featureEnabled } from '@docconv/shared-types';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -92,8 +93,8 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     PresetsModule,
     HealthModule,
     EventsModule,
-    AiMemoryModule,
-    BlogStudioModule,
+    ...(featureEnabled(process.env.MEMORY_ENABLED) ? [AiMemoryModule] : []),
+    ...(featureEnabled(process.env.FEATURE_BLOG_STUDIO) ? [BlogStudioModule] : []),
     SaasPlansModule,
     InvoicingModule,
   ],

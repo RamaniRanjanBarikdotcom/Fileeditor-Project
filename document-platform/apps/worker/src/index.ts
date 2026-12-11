@@ -13,6 +13,7 @@ import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
 import {
   CONVERSION_PROGRESS_CHANNEL,
+  storefrontScrapingEnabled,
   productionSecretErrors,
   urlDownloadLimit,
   MIME_TYPES,
@@ -473,7 +474,7 @@ const workers = Object.values(QUEUE_NAMES).map((queueName) => {
 });
 
 
-if (process.env.FEATURE_BLOG_STUDIO_SCRAPING === 'true') {
+if (storefrontScrapingEnabled(process.env)) {
   const storefront = startStorefrontWorker(redis);
   storefront.on('error', (err) => logger.error({ err }, 'Storefront worker error'));
   workers.push(storefront);

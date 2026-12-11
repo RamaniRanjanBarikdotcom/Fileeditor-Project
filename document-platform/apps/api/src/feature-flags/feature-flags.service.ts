@@ -1,3 +1,4 @@
+import { blogStudioFlags } from './blog-studio-flags';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -32,11 +33,7 @@ export class FeatureFlagsService {
   constructor(private readonly config: ConfigService) {}
 
   getFlags(): FeatureFlags {
-    // The complete studio is available in local development so every imported
-    // capability can be exercised. Production stays fail-closed until an
-    // operator explicitly enables the provider-dependent surfaces.
     const development = this.config.get<string>('NODE_ENV') !== 'production';
-    const fullSuite = this.parseFlag('FEATURE_BLOG_STUDIO_FULL_SUITE', development);
     const invoicing = this.parseFlag('FEATURE_INVOICING', development);
     return {
       publicTools: this.parseFlag('FEATURE_PUBLIC_TOOLS', true),
@@ -55,21 +52,8 @@ export class FeatureFlagsService {
       anonymousUsageEnabled: this.parseFlag('FEATURE_ANONYMOUS_USAGE', true),
       teamsEnabled: this.parseFlag('FEATURE_TEAMS', false),
       apiKeysEnabled: this.parseFlag('FEATURE_API_KEYS', false),
-      blogStudio: this.parseFlag('FEATURE_BLOG_STUDIO', true),
-      blogStudioCheckout: this.parseFlag('FEATURE_BLOG_STUDIO_CHECKOUT', false),
-      blogStudioImages: this.parseFlag('FEATURE_BLOG_STUDIO_IMAGES', development),
+      ...blogStudioFlags((key) => this.config.get<string>(key)),
       blogDesktopSales: this.parseFlag('FEATURE_BLOG_DESKTOP_SALES', false),
-      blogStudioFullSuite: fullSuite,
-      blogStudioPublishing:
-        fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_PUBLISHING', development),
-      blogStudioScheduler:
-        fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_SCHEDULER', development),
-      blogStudioScraping:
-        fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_SCRAPING', development),
-      blogStudioByok: fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_BYOK', development),
-      blogStudioSync: fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_SYNC', development),
-      blogStudioAnalytics:
-        fullSuite && this.parseFlag('FEATURE_BLOG_STUDIO_ANALYTICS', development),
       // Invoice Studio + Inventory: on in development, off in production until enabled.
       invoicing,
       inventory: invoicing && this.parseFlag('FEATURE_INVENTORY', development),

@@ -46,7 +46,7 @@ export class MemoryConfigService {
   readonly weights: RankingWeights;
 
   constructor(config: ConfigService) {
-    this.enabled = bool(config, 'MEMORY_ENABLED', true);
+    this.enabled = bool(config, 'MEMORY_ENABLED', false);
     this.automaticExtractionEnabled = bool(config, 'MEMORY_AUTO_EXTRACTION_ENABLED', true);
     this.sessionSummariesEnabled = bool(config, 'MEMORY_SESSION_SUMMARIES_ENABLED', true);
     this.projectSummariesEnabled = bool(config, 'MEMORY_PROJECT_SUMMARIES_ENABLED', true);

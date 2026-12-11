@@ -9,8 +9,9 @@
 | `blog-render` (internal) | Conversion worker and optional isolated Blog Studio renderer |
 | `browser-egress` | Optional Blog Studio renderer |
 
-Enable the storefront renderer with the `blog-scraping` Compose profile and
-`FEATURE_BLOG_STUDIO_SCRAPING=true`. The browser runs in the renderer container.
+Enable the storefront renderer with the `blog-scraping` Compose profile and set
+`FEATURE_BLOG_STUDIO`, `FEATURE_BLOG_STUDIO_FULL_SUITE`, and
+`FEATURE_BLOG_STUDIO_SCRAPING` to `true`. The browser runs in the renderer container.
 It receives HTTP(S) responses from the shared Node client via Puppeteer request
 interception. Chromium's default proxy points to a closed local endpoint so
 requests outside the interception path fail closed. The renderer has no Docker
