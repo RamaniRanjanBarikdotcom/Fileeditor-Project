@@ -5,9 +5,9 @@ import { PandocAdapter } from './pandoc';
 export class WebContentAdapter {
   private readonly pandoc = new PandocAdapter();
 
-  async convert(url: string, targetFormat: string, signal?: AbortSignal, onBlocked?: BlockedAddressLogger): Promise<Readable> {
-    const html = await this.fetchHtml(url, signal, onBlocked);
-    const sanitized = this.sanitizeForDocument(html);
+  async convert(url: string, targetFormat: string, maxBytes: number, signal?: AbortSignal, onBlocked?: BlockedAddressLogger): Promise<Readable> {
+    const page = await this.fetchHtml(url, maxBytes, signal, onBlocked);
+    const sanitized = this.sanitizeForDocument(page.html);
     if (targetFormat === 'html') return Readable.from(Buffer.from(sanitized, 'utf8'));
     if (targetFormat === 'txt') {
       const text = sanitized
@@ -29,10 +29,10 @@ export class WebContentAdapter {
     );
   }
 
-  private async fetchHtml(initialUrl: string, signal?: AbortSignal, onBlocked?: BlockedAddressLogger): Promise<string> {
+  async fetchHtml(initialUrl: string, maxBytes: number, signal?: AbortSignal, onBlocked?: BlockedAddressLogger) {
     const response = await safeRequest(initialUrl, {
       timeoutMs: Number(process.env.URL_FETCH_TIMEOUT_MS || 30_000),
-      maxBytes: Number(process.env.URL_MAX_DOWNLOAD_BYTES || 10 * 1024 * 1024),
+      maxBytes,
       maxRedirects: Number(process.env.URL_MAX_REDIRECTS ?? 10),
       signal,
       onBlocked,
@@ -50,7 +50,7 @@ export class WebContentAdapter {
     if (!contentType.includes('html') && !contentType.includes('xhtml')) {
       throw new Error(`URL content type '${contentType || 'unknown'}' is not a webpage`);
     }
-    return response.body.toString('utf8');
+    return { html: response.body.toString('utf8'), url: response.url };
   }
 
   private sanitizeForDocument(html: string): string {
@@ -59,4 +59,13 @@ export class WebContentAdapter {
       .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
       .replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '$1="#"');
   }
+}
+
+/** Resolve relative resources in captured pages when Chromium renders an uploaded HTML file. */
+export function withPageBase(html: string, url: string): string {
+  const escaped = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const baseTag = `<base href="${escaped}">`;
+  if (/<base\b/i.test(html)) return html.replace(/<base\b[^>]*>/i, baseTag);
+  if (/<head\b/i.test(html)) return html.replace(/<head\b[^>]*>/i, (head) => head + baseTag);
+  return `<head>${baseTag}</head>${html}`;
 }

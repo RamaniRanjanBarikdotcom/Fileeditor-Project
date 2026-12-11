@@ -13,7 +13,7 @@ import {
   Sse,
   MessageEvent,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { TierUploadInterceptor } from '../files/tier-upload.interceptor';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ToolsService } from './tools.service';
 import { AnonymousQuotaService } from './anonymous-quota.service';
@@ -26,10 +26,6 @@ import { Observable } from 'rxjs';
 import { jobStatusStream } from '../conversions/job-status-stream';
 
 const ANON_COOKIE_NAME = 'apptoolkitlab_anon_id';
-const TRANSPORT_UPLOAD_LIMIT = Number(
-  process.env.MAX_TRANSPORT_UPLOAD_SIZE_BYTES || 250 * 1024 * 1024,
-);
-
 function useSecureCookies() {
   if (process.env.COOKIE_SECURE !== undefined) {
     return process.env.COOKIE_SECURE === 'true';
@@ -78,7 +74,7 @@ export class ToolsController {
 
   @Post(':slug/execute')
   @UseGuards(OptionalJwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: TRANSPORT_UPLOAD_LIMIT } }))
+  @UseInterceptors(TierUploadInterceptor)
   @ApiOperation({ summary: 'Execute a published tool with anonymous daily quota' })
   async executeAnonymousTool(
     @Param('slug') slug: string,

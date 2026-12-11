@@ -4,9 +4,10 @@ import { PrismaService } from '../common/prisma.service';
 import { MalwareScanStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
 import { validateFile, sanitizeFilename, getExtension } from '@docconv/file-validation';
-import { MIME_TYPES } from '@docconv/shared-types';
+import { MIME_TYPES, uploadLimit } from '@docconv/shared-types';
 import { UrlInspectorService } from './url-inspector.service';
 import { UrlSecurityError } from '@docconv/url-security';
+import { fileTooLarge } from './tier-upload.interceptor';
 import { ClamAvScanner } from './clamav.scanner';
 
 @Injectable()
@@ -35,8 +36,9 @@ export class FilesService implements OnModuleInit {
     userId: string,
     orgId: string,
     file: { originalname: string; buffer: Buffer; mimetype: string; size: number },
+    maxSize = uploadLimit('FREE', process.env),
   ) {
-    const maxSize = this.config.get<number>('MAX_UPLOAD_SIZE_BYTES', 250 * 1024 * 1024);
+    if (file.size > maxSize || file.buffer.length > maxSize) throw fileTooLarge(maxSize);
 
     // Basic validation
     const sanitizedName = sanitizeFilename(file.originalname);
@@ -67,14 +69,17 @@ export class FilesService implements OnModuleInit {
     if (ext === 'url' || file.mimetype === 'text/uri-list') {
       const rawUrl = file.buffer.toString('utf8').trim();
       try {
-        const inspection = await this.urlInspector.inspect(rawUrl);
+        const inspection = await this.urlInspector.inspect(rawUrl, maxSize);
         // Store the final validated redirect target. The object itself remains
         // a URL document, not the remote page's MIME type.
         finalBuffer = Buffer.from(inspection.url, 'utf8');
         mimeType = 'text/uri-list';
         detectedType = 'url';
       } catch (error) {
-        if (error instanceof UrlSecurityError) throw error;
+        if (error instanceof UrlSecurityError) {
+          if (error.code === 'RESPONSE_TOO_LARGE') throw fileTooLarge(maxSize);
+          throw error;
+        }
         throw new BadRequestException('This URL cannot be rendered safely.');
       }
     }
@@ -154,7 +159,7 @@ export class FilesService implements OnModuleInit {
   /**
    * Upload content pasted by user (HTML, Markdown, text).
    */
-  async uploadPastedContent(userId: string, orgId: string, content: string, format: string) {
+  async uploadPastedContent(userId: string, orgId: string, content: string, format: string, maxSize?: number) {
     const buffer = Buffer.from(content, 'utf-8');
 
     // Determine extension and mimetype from format
@@ -176,7 +181,7 @@ export class FilesService implements OnModuleInit {
       size: buffer.length,
     } as Express.Multer.File;
 
-    return this.uploadFile(userId, orgId, file);
+    return this.uploadFile(userId, orgId, file, maxSize);
   }
 
   /**

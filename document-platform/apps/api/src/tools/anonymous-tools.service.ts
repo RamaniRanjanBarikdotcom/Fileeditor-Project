@@ -5,7 +5,7 @@ import { FilesService } from '../files/files.service';
 import { ConversionsService } from '../conversions/conversions.service';
 import { ToolsService } from './tools.service';
 import { AnonymousQuotaService } from './anonymous-quota.service';
-import { OutputFormat, isServerPdfOperation } from '@docconv/shared-types';
+import { OutputFormat, isServerPdfOperation, uploadLimit } from '@docconv/shared-types';
 import { getExtension } from '@docconv/file-validation';
 import { getToolDefinition } from '@docconv/tool-registry';
 import { PlatformRole } from '@prisma/client';
@@ -76,14 +76,16 @@ export class AnonymousToolsService {
       quotaConsumed = true;
 
       const principal = await this.getAnonymousPrincipal();
+      const limit = uploadLimit(null, process.env);
       const storedFile = isUrlTool
         ? await this.files.uploadPastedContent(
             principal.userId,
             principal.organizationId,
             params.url!,
             'url',
+            limit,
           )
-        : await this.files.uploadFile(principal.userId, principal.organizationId, params.file!);
+        : await this.files.uploadFile(principal.userId, principal.organizationId, params.file!, limit);
 
       const isPdfImageArchive = params.slug === 'pdf-to-images';
       const imageFormat: 'png' | 'jpg' = targetFormat === 'jpg' ? 'jpg' : 'png';
@@ -151,14 +153,16 @@ export class AnonymousToolsService {
       access.platformRole,
     );
 
+    const limit = uploadLimit(access.tier, process.env);
     const storedFile = isUrlTool
       ? await this.files.uploadPastedContent(
           params.userId,
           params.organizationId,
           params.url!,
           'url',
+          limit,
         )
-      : await this.files.uploadFile(params.userId, params.organizationId, params.file!);
+      : await this.files.uploadFile(params.userId, params.organizationId, params.file!, limit);
     const isPdfImageArchive = params.slug === 'pdf-to-images';
     const imageFormat: 'png' | 'jpg' = targetFormat === 'jpg' ? 'jpg' : 'png';
     return this.conversions.createConversion(params.userId, params.organizationId, {

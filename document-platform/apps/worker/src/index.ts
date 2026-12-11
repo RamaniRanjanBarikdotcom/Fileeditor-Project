@@ -8,11 +8,12 @@ import { SheetJSAdapter } from './adapters/sheetjs';
 import { ImagePdfAdapter } from './adapters/image-pdf';
 import { PdfExtractorAdapter } from './adapters/pdf-extractor';
 import { PdfOpsAdapter, UserFacingConversionError } from './adapters/pdf-ops';
-import { WebContentAdapter } from './adapters/web-content';
+import { WebContentAdapter, withPageBase } from './adapters/web-content';
 import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
 import {
   productionSecretErrors,
+  urlDownloadLimit,
   MIME_TYPES,
   ConversionEngine,
   InputFormat,
@@ -30,7 +31,7 @@ import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
 import * as os from 'os';
 import { spawnSync } from 'child_process';
-import { UrlSecurityError, UrlSecurityService } from '@docconv/url-security';
+import { UrlSecurityError } from '@docconv/url-security';
 
 // Turborepo runs this package with apps/worker as cwd. Resolve from __dirname
 // so both src (ts-node) and dist builds find the repository-level .env.
@@ -50,7 +51,6 @@ const imagePdf = new ImagePdfAdapter();
 const pdfExtractor = new PdfExtractorAdapter();
 const pdfOps = new PdfOpsAdapter(gotenberg);
 const webContent = new WebContentAdapter();
-const urlSecurity = new UrlSecurityService();
 const redis = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
   maxRetriesPerRequest: null,
 });
@@ -142,21 +142,24 @@ const processJob = async (job: Job) => {
       if (sFmt === 'url') {
         // Read URL string from storage
         const rawUrl = (await text(fileStream)).trim();
-        await urlSecurity.validateUrl(rawUrl, (details) => {
+        const maxBytes = urlDownloadLimit(conversionJob.settingsJson, process.env);
+        const onBlocked = (details: { hostname: string; address: string }) => {
           logger.warn({ jobId, ...details }, 'Blocked outbound URL destination');
-        });
+        };
         logger.info({ jobId }, 'Rendering URL with Chromium');
         if (tFmt === 'pdf') {
-          outputStream = await gotenberg.convertUrlToPdf(
-            rawUrl,
+          const page = await webContent.fetchHtml(rawUrl, maxBytes, cancellationController.signal, onBlocked);
+          outputStream = await gotenberg.convertHtmlToPdf(
+            Readable.from(Buffer.from(withPageBase(page.html, page.url))),
+            'index.html',
             options,
             cancellationController.signal,
+            'webpage',
           );
         } else {
-          // Preserve semantic HTML structure for editable webpage exports.
-          outputStream = await webContent.convert(rawUrl, tFmt, cancellationController.signal, (details) => {
-            logger.warn({ jobId, ...details }, 'Blocked outbound URL destination');
-          });
+          outputStream = await webContent.convert(
+            rawUrl, tFmt, maxBytes, cancellationController.signal, onBlocked,
+          );
         }
       } else if (sFmt === 'markdown' || sFmt === 'txt') {
         // Pandoc: Markdown/Text -> HTML -> Chromium (much better PDF quality)
@@ -459,6 +462,7 @@ const RETRIABLE_ERROR_CODES = new Set<ErrorCode>([
 ]);
 
 function classifyError(error: unknown): ErrorCode {
+  if (error instanceof UrlSecurityError && error.code === 'RESPONSE_TOO_LARGE') return ErrorCode.FILE_TOO_LARGE;
   if (error instanceof UrlSecurityError && error.code !== 'REQUEST_TIMEOUT') {
     return ErrorCode.VALIDATION_ERROR;
   }

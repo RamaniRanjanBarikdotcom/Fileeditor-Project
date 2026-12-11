@@ -11,7 +11,10 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { TierUploadInterceptor, type UploadRequest } from './tier-upload.interceptor';
+import { getOrganizationAccess } from '../common/organization-access';
+import { PrismaService } from '../common/prisma.service';
+import { uploadLimit } from '@docconv/shared-types';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { FilesService } from './files.service';
@@ -24,10 +27,6 @@ enum PasteFormat {
   TEXT = 'txt',
   URL = 'url',
 }
-
-const TRANSPORT_UPLOAD_LIMIT = Number(
-  process.env.MAX_TRANSPORT_UPLOAD_SIZE_BYTES || 250 * 1024 * 1024,
-);
 
 class PasteContentDto {
   @IsString()
@@ -44,26 +43,31 @@ class PasteContentDto {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class FilesController {
-  constructor(private readonly filesService: FilesService) {}
+  constructor(
+    private readonly filesService: FilesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Post('upload')
   @ApiOperation({ summary: 'Upload a file' })
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: TRANSPORT_UPLOAD_LIMIT } }))
-  async upload(@Request() req: any, @UploadedFile() file: Express.Multer.File) {
+  @UseInterceptors(TierUploadInterceptor)
+  async upload(@Request() req: UploadRequest, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('A file is required.');
-    const result = await this.filesService.uploadFile(req.user.userId, req.user.orgId, file);
+    const result = await this.filesService.uploadFile(req.user!.userId, req.user!.orgId, file, req.uploadLimitBytes);
     return { success: true, data: result };
   }
 
   @Post('paste')
   @ApiOperation({ summary: 'Upload pasted content (HTML, Markdown, or text)' })
   async paste(@Request() req: any, @Body() body: PasteContentDto) {
+    const { tier } = await getOrganizationAccess(this.prisma, req.user.userId, req.user.orgId);
     const result = await this.filesService.uploadPastedContent(
       req.user.userId,
       req.user.orgId,
       body.content,
       body.format,
+      uploadLimit(tier, process.env),
     );
     return { success: true, data: result };
   }

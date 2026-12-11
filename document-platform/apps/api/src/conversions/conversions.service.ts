@@ -1,3 +1,4 @@
+import { uploadLimit } from '@docconv/shared-types';
 import {
   Injectable,
   NotFoundException,
@@ -282,7 +283,12 @@ export class ConversionsService implements OnModuleInit {
           sourceFormat: inputFormat,
           targetFormat,
           engine: resolvedAdapter.engine,
-          settingsJson: settings as any,
+          settingsJson: {
+            ...settings,
+            ...(inputFormat === InputFormat.URL
+              ? { urlMaxBytes: uploadLimit(organization.slug === 'internal-anonymous-tools' ? null : plan.tier, process.env) }
+              : {}),
+          } as any,
           status: JobStatus.QUEUED,
           queuedAt: new Date(),
           expiresAt: new Date(Date.now() + retentionSeconds * 1000),

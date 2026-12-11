@@ -117,6 +117,7 @@ export class GotenbergAdapter {
     _filename: string = 'index.html',
     options: ConversionOptions = {},
     signal?: AbortSignal,
+    renderMode: 'document' | 'webpage' = 'document',
   ): Promise<Readable> {
     const input = await this.toBuffer(fileStream);
 
@@ -135,39 +136,19 @@ export class GotenbergAdapter {
             filename: 'footer.html',
           });
         }
-        this.appendPageOptions(form, options, 'print');
+        if (renderMode === 'webpage') {
+          form.append('waitDelay', process.env.CHROMIUM_WAIT_DELAY || '2s');
+          form.append('waitNetworkIdleFor', process.env.CHROMIUM_NETWORK_IDLE || '2s');
+          this.appendPageOptions(form, { scale: 0.9, ...options }, 'screen');
+        } else {
+          this.appendPageOptions(form, options, 'print');
+        }
         return form;
       },
-      this.timeout,
+      renderMode === 'webpage' ? this.urlTimeout : this.timeout,
       signal,
     );
     this.assertValidPdf(response.data, 'Chromium HTML');
-    return Readable.from(Buffer.from(response.data));
-  }
-
-  /**
-   * Convert any public URL to PDF using Chromium engine.
-   * Full JS execution, network idle wait, and retry on 409.
-   */
-  async convertUrlToPdf(
-    url: string,
-    options: ConversionOptions = {},
-    signal?: AbortSignal,
-  ): Promise<Readable> {
-    const response = await postWithRetry(
-      `${this.apiUrl}/forms/chromium/convert/url`,
-      () => {
-        const form = new FormData();
-        form.append('url', url);
-        form.append('waitDelay', process.env.CHROMIUM_WAIT_DELAY || '2s');
-        form.append('waitNetworkIdleFor', process.env.CHROMIUM_NETWORK_IDLE || '2s');
-        this.appendPageOptions(form, { scale: 0.9, ...options }, 'screen');
-        return form;
-      },
-      this.urlTimeout,
-      signal,
-    );
-    this.assertValidPdf(response.data, `Chromium URL (${url})`);
     return Readable.from(Buffer.from(response.data));
   }
 

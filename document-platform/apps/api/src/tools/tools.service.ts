@@ -1,3 +1,4 @@
+import { getOrganizationAccess } from '../common/organization-access';
 import {
   Injectable,
   NotFoundException,
@@ -5,7 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { PlatformRole, SubscriptionPlanTier, SubscriptionStatus } from '@prisma/client';
+import { PlatformRole, SubscriptionPlanTier } from '@prisma/client';
 import { createProcessingContext } from '@docconv/processing-core';
 import { getToolDefinition } from '@docconv/tool-registry';
 
@@ -142,39 +143,8 @@ export class ToolsService {
     return tool;
   }
 
-  async getAuthenticatedAccess(userId: string, organizationId: string) {
-    const now = new Date();
-    const [user, organization] = await Promise.all([
-      this.prisma.user.findFirst({
-        where: {
-          id: userId,
-          memberships: { some: { organizationId } },
-        },
-        select: { platformRole: true },
-      }),
-      this.prisma.organization.findUnique({
-        where: { id: organizationId },
-        include: {
-          plan: true,
-          subscriptions: {
-            where: { status: SubscriptionStatus.ACTIVE, currentPeriodEnd: { gt: now } },
-            include: { plan: true },
-            orderBy: { currentPeriodEnd: 'desc' },
-            take: 1,
-          },
-        },
-      }),
-    ]);
-    if (!user || !organization) {
-      throw new ForbiddenException('The requested workspace is not available to this account.');
-    }
-    return {
-      platformRole: user.platformRole,
-      tier:
-        organization.subscriptions[0]?.plan.tier ||
-        organization.plan?.tier ||
-        SubscriptionPlanTier.FREE,
-    };
+  getAuthenticatedAccess(userId: string, organizationId: string) {
+    return getOrganizationAccess(this.prisma, userId, organizationId);
   }
 
   private withCapabilities<T extends { slug: string; maxFileSizeBytes: bigint }>(tool: T) {
