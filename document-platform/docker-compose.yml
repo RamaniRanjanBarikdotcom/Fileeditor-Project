@@ -135,7 +135,7 @@ services:
     restart: 'no'
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       ALLOW_ADMIN_SEED_IN_PRODUCTION: ${ALLOW_ADMIN_SEED_IN_PRODUCTION:-false}
@@ -170,7 +170,7 @@ services:
       APP_URL: http://localhost:5173
       PUBLIC_WEB_URL: http://localhost:5173
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
@@ -316,7 +316,7 @@ services:
       PROCESSING_NODE_ENABLED: 'true'
       PROCESSING_NATIVE_ENABLED: 'true'
       TEMP_FILE_MAX_TTL_SECONDS: 600
-      DATABASE_URL: ${DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       REDIS_URL: redis://redis:6379
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_ACCESS_KEY: minioadmin

@@ -38,3 +38,6 @@ are enabled. See [Docker networks](NETWORKS.md) for service connectivity.
 | `DOCKER_NATIVE` | Compose runs the web, API, worker and local backing services. Native conversions run in the worker. |
 | `HYBRID` | Run the web, API and worker on the host with Docker backing services. Supply native engines and explicitly enable native capabilities. |
 | `HOSTINGER` | Run the web and API on a Node host. With Redis disabled, the API serves browser tools and rejects server conversions before job creation. |
+
+Compose uses `DOCKER_DATABASE_URL` for a database override. The native
+`DATABASE_URL` can point to the host without changing Compose DNS routing.
