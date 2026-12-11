@@ -1020,3 +1020,5 @@ export enum ConversionEventType {
   CANCELLED = 'cancelled',
   WARNING = 'warning',
 }
+
+export { isProductionEnvironment, productionSecretErrors } from './production-secrets';

@@ -1,15 +1,7 @@
 import { Logger } from '@nestjs/common';
+import { isProductionEnvironment, productionSecretErrors } from '@docconv/shared-types';
 
 const logger = new Logger('EnvValidator');
-
-const FORBIDDEN_SECRET_SUBSTRINGS = [
-  'local-development',
-  'change-before-production',
-  'change-in-production',
-  'default-secret',
-  'super-secret',
-  'minioadmin',
-];
 
 export interface ValidatedEnv {
   isProduction: boolean;
@@ -19,8 +11,8 @@ export interface ValidatedEnv {
 }
 
 export function validateEnvironment(env: Record<string, string | undefined> = process.env): ValidatedEnv {
-  const isProduction = env.NODE_ENV === 'production';
-  const errors: string[] = [];
+  const isProduction = isProductionEnvironment(env);
+  const errors = productionSecretErrors(env);
   const warnings: string[] = [];
 
   // Database validation
@@ -31,48 +23,14 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     errors.push('DATABASE_URL must be a valid PostgreSQL connection string.');
   }
 
-  // Helper to validate secrets
-  const validateSecret = (name: string, value: string | undefined, minLength = 32) => {
-    if (!value) {
-      if (isProduction) {
-        errors.push(`${name} is required in production.`);
-      } else {
-        warnings.push(`${name} is not set; using local development fallback.`);
-      }
-      return;
+  if (!isProduction) {
+    for (const name of ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'LICENSE_ENCRYPTION_KEY', 'IP_HMAC_SECRET']) {
+      if (!env[name]) warnings.push(`${name} is not set; using local development fallback.`);
+      else if (env[name].length < 32) warnings.push(`${name} is shorter than the recommended 32 characters.`);
     }
-
-    if (value.length < minLength) {
-      if (isProduction) {
-        errors.push(`${name} must be at least ${minLength} characters long (got ${value.length}).`);
-      } else {
-        warnings.push(`${name} is shorter than recommended ${minLength} characters.`);
-      }
+    if (env.JWT_SECRET && env.JWT_SECRET === env.JWT_REFRESH_SECRET) {
+      errors.push('JWT_SECRET and JWT_REFRESH_SECRET must be distinct secrets.');
     }
-
-    if (isProduction) {
-      const lower = value.toLowerCase();
-      for (const forbidden of FORBIDDEN_SECRET_SUBSTRINGS) {
-        if (lower.includes(forbidden)) {
-          errors.push(`${name} contains forbidden insecure pattern "${forbidden}". Use a strong random secret.`);
-          break;
-        }
-      }
-    }
-  };
-
-  validateSecret('JWT_SECRET', env.JWT_SECRET, 32);
-  validateSecret('JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET, 32);
-  validateSecret('LICENSE_ENCRYPTION_KEY', env.LICENSE_ENCRYPTION_KEY, 32);
-  validateSecret('IP_HMAC_SECRET', env.IP_HMAC_SECRET, 16);
-
-  if (env.JWT_SECRET && env.JWT_REFRESH_SECRET && env.JWT_SECRET === env.JWT_REFRESH_SECRET) {
-    errors.push('JWT_SECRET and JWT_REFRESH_SECRET must be distinct secrets.');
-  }
-
-  // Storage validation
-  if (isProduction && env.STORAGE_SECRET_KEY === 'minioadmin') {
-    errors.push('STORAGE_SECRET_KEY cannot be "minioadmin" in production.');
   }
 
   if (isProduction && env.CLAMAV_ENABLED !== 'true') {

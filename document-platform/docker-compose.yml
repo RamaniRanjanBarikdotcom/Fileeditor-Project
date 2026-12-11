@@ -154,7 +154,7 @@ services:
     ports:
       - '127.0.0.1:4201:4201'
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       DEPLOYMENT_MODE: DOCKER_NATIVE
       PROCESSING_BROWSER_ENABLED: 'true'
       PROCESSING_NODE_ENABLED: 'true'
@@ -163,14 +163,14 @@ services:
       PORT: 4201
       APP_URL: http://localhost:5173
       PUBLIC_WEB_URL: http://localhost:5173
-      COOKIE_SECURE: 'false'
-      DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: local-development-secret-change-before-production
-      JWT_REFRESH_SECRET: local-development-refresh-secret-change-before-production
-      LICENSE_ENCRYPTION_KEY: local-development-license-secret-change-before-production
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-development-refresh-secret-change-before-production}
+      LICENSE_ENCRYPTION_KEY: ${LICENSE_ENCRYPTION_KEY:-local-development-license-secret-change-before-production}
       CHECKOUT_RETURN_ORIGINS: http://localhost:5173
       SWAGGER_ENABLED: 'false'
       FEATURE_PUBLIC_TOOLS: 'true'
@@ -196,7 +196,7 @@ services:
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
       STORAGE_ACCESS_KEY: minioadmin
-      STORAGE_SECRET_KEY: minioadmin
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_REGION: us-east-1
       STORAGE_FORCE_PATH_STYLE: 'true'
       GOTENBERG_URL: http://gotenberg:3000
@@ -208,7 +208,7 @@ services:
       MAX_TRANSPORT_UPLOAD_SIZE_BYTES: 262144000
       MAX_UPLOAD_SIZE_BYTES: 262144000
       CORS_ORIGIN: http://localhost:5173,http://localhost:3000
-      IP_HMAC_SECRET: local-anonymous-quota-secret-change-before-production
+      IP_HMAC_SECRET: ${IP_HMAC_SECRET:-local-anonymous-quota-secret-change-before-production}
       AUTH_THROTTLE_PER_MINUTE: ${AUTH_THROTTLE_PER_MINUTE:-10}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-AppToolkitLab <onboarding@resend.dev>}
@@ -288,7 +288,13 @@ services:
     container_name: docconv-worker
     restart: always
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
+      BLOG_STUDIO_ENCRYPTION_KEY: ${BLOG_STUDIO_ENCRYPTION_KEY:-}
+      IP_HMAC_SECRET: ${IP_HMAC_SECRET:-}
+      LICENSE_ENCRYPTION_KEY: ${LICENSE_ENCRYPTION_KEY:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
       DEPLOYMENT_MODE: DOCKER_NATIVE
       FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-false}
       BLOG_RENDERER_URL: http://blog-renderer:4311
@@ -297,11 +303,11 @@ services:
       PROCESSING_NODE_ENABLED: 'true'
       PROCESSING_NATIVE_ENABLED: 'true'
       TEMP_FILE_MAX_TTL_SECONDS: 600
-      DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       REDIS_URL: redis://redis:6379
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_ACCESS_KEY: minioadmin
-      STORAGE_SECRET_KEY: minioadmin
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_REGION: us-east-1
       STORAGE_FORCE_PATH_STYLE: 'true'
       GOTENBERG_URL: http://gotenberg:3000

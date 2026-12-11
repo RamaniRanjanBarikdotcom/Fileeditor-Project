@@ -12,6 +12,7 @@ import { WebContentAdapter } from './adapters/web-content';
 import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
 import {
+  productionSecretErrors,
   MIME_TYPES,
   ConversionEngine,
   InputFormat,
@@ -34,6 +35,8 @@ import { UrlSecurityError, UrlSecurityService } from '@docconv/url-security';
 // Turborepo runs this package with apps/worker as cwd. Resolve from __dirname
 // so both src (ts-node) and dist builds find the repository-level .env.
 loadEnv({ path: resolve(__dirname, '../../../.env') });
+const startupErrors = productionSecretErrors(process.env);
+if (startupErrors.length) throw new Error(startupErrors.join('\n'));
 
 const prisma = new PrismaClient();
 const storage = new StorageClient(
