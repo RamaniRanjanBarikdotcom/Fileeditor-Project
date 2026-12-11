@@ -74,3 +74,21 @@ test('aborts when the streamed body exceeds the limit', async (t) => {
     code: 'RESPONSE_TOO_LARGE',
   });
 });
+
+test('cross-origin redirects do not forward credentials or caller headers', async (t) => {
+  t.mock.method(dns.promises, 'lookup', async () => [publicAddress]);
+  mockResponses(t, (url, options) => {
+    if (url.hostname === 'public.example') {
+      return { statusCode: 302, headers: { location: 'http://another.example/' } };
+    }
+    assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.headers['X-Provider-Token'], undefined);
+    assert.equal(options.headers.Accept, 'application/json');
+    return { statusCode: 200, chunks: ['{}'] };
+  });
+  const response = await safeRequest('http://public.example/', {
+    headers: { Authorization: 'test-only', 'X-Provider-Token': 'test-only', Accept: 'application/json' },
+  });
+  assert.equal(response.url, 'http://another.example/');
+  assert.equal(response.body.toString(), '{}');
+});

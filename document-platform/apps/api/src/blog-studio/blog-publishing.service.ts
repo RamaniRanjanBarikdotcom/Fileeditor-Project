@@ -1,3 +1,4 @@
+import { safeHttp } from '../common/safe-http';
 import {
   BadGatewayException,
   BadRequestException,
@@ -10,8 +11,6 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import { randomUUID } from 'crypto';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import { PrismaService } from '../common/prisma.service';
 import {
@@ -664,15 +663,15 @@ export class BlogPublishingService {
 
   private async request(request: AxiosRequestConfig) {
     await this.urlSecurity.validateUrl(String(request.url));
-    return axios.request({
+    return safeHttp.request({
       ...request,
       timeout: 20_000,
       maxRedirects: 0,
       maxContentLength: 2 * 1024 * 1024,
       maxBodyLength: 5 * 1024 * 1024,
       validateStatus: (status) => status >= 200 && status < 400,
-      httpAgent: createSafeHttpAgent(),
-      httpsAgent: createSafeHttpsAgent(),
+
+
     });
   }
 

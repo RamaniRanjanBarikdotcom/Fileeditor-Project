@@ -1,3 +1,5 @@
+import { safeRequest } from '@docconv/url-security';
+
 /**
  * Provider catalog for Blog Studio.
  * Defines connection test, model discovery, and credential validation
@@ -156,7 +158,7 @@ export async function testProviderConnection(
     // Google uses API key as query parameter
     const url =
       config.type === 'GOOGLE'
-        ? `${modelsUrl}?key=${config.apiKey}`
+        ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}`
         : modelsUrl;
     if (config.type === 'GOOGLE') {
       delete headers.Authorization;
@@ -164,39 +166,41 @@ export async function testProviderConnection(
 
     // For Tavily, we can't list models — just verify the key works
     if (config.type === 'TAVILY') {
-      const response = await fetch(url, {
+      const response = await safeRequest(url, {
+      followRedirects: false,
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ api_key: config.apiKey, query: 'test', max_results: 1 }),
-        signal: AbortSignal.timeout(timeoutMs),
+        timeoutMs,
       });
       const latencyMs = Math.round(performance.now() - start);
-      if (response.ok) {
+      if (response.status >= 200 && response.status < 300) {
         return { success: true, latencyMs, models: [] };
       }
       return {
         success: false,
         latencyMs,
-        errorMessage: `HTTP ${response.status}: ${response.statusText}`,
+        errorMessage: `HTTP ${response.status}`,
       };
     }
 
-    const response = await fetch(url, {
+    const response = await safeRequest(url, {
+      followRedirects: false,
       method: 'GET',
       headers,
-      signal: AbortSignal.timeout(timeoutMs),
+      timeoutMs,
     });
     const latencyMs = Math.round(performance.now() - start);
 
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
       return {
         success: false,
         latencyMs,
-        errorMessage: `HTTP ${response.status}: ${response.statusText}`,
+        errorMessage: `HTTP ${response.status}`,
       };
     }
 
-    const body = (await response.json()) as {
+    const body = JSON.parse(response.body.toString('utf8')) as {
       data?: Array<Record<string, unknown>>;
       models?: Array<Record<string, unknown>>;
     };

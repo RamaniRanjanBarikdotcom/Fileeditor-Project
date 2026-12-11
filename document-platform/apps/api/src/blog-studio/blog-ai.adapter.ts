@@ -1,3 +1,4 @@
+import { safeHttp } from '../common/safe-http';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import axios from 'axios';
 import {
@@ -8,8 +9,6 @@ import {
 } from '@docconv/blog-engine';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import { AiProvider } from '../ai-memory/ai-provider.service';
 import { PrismaService } from '../common/prisma.service';
@@ -190,13 +189,13 @@ class CredentialBlogAiAdapter {
   ) {
     await this.urlSecurity.validateUrl(url);
     try {
-      const response = await axios.post(url, body, {
+      const response = await safeHttp.post(url, body, {
         signal,
         timeout: 90_000,
         maxRedirects: 0,
         maxContentLength: 5 * 1024 * 1024,
-        httpAgent: createSafeHttpAgent(),
-        httpsAgent: createSafeHttpsAgent(),
+
+
         headers: { 'Content-Type': 'application/json', ...headers },
       });
       return response.data;

@@ -1,10 +1,9 @@
+import { safeHttp } from '../common/safe-http';
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import { PrismaService } from '../common/prisma.service';
 import { FilesService } from '../files/files.service';
@@ -83,15 +82,15 @@ export class BlogImagesService {
     try {
       const size = closestImageSize(dto.width, dto.height);
       [actualWidth, actualHeight] = size.split('x').map(Number) as [number, number];
-      const response = await axios.post(
+      const response = await safeHttp.post(
         endpoint,
         buildImageGenerationRequest(model, dto.prompt, size),
         {
           timeout: 120_000,
           maxRedirects: 0,
           maxContentLength: 25 * 1024 * 1024,
-          httpAgent: createSafeHttpAgent(),
-          httpsAgent: createSafeHttpsAgent(),
+
+
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         },
       );
@@ -100,13 +99,13 @@ export class BlogImagesService {
         buffer = Buffer.from(item.b64_json, 'base64');
       } else if (item?.url) {
         await this.urlSecurity.validateUrl(item.url);
-        const download = await axios.get<ArrayBuffer>(item.url, {
+        const download = await safeHttp.get<ArrayBuffer>(item.url, {
           responseType: 'arraybuffer',
           timeout: 30_000,
           maxRedirects: 0,
           maxContentLength: 25 * 1024 * 1024,
-          httpAgent: createSafeHttpAgent(),
-          httpsAgent: createSafeHttpsAgent(),
+
+
         });
         buffer = Buffer.from(download.data);
         mimeType = String(download.headers['content-type'] || 'image/png').split(';')[0] || 'image/png';

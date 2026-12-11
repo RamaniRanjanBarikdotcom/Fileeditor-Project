@@ -1,11 +1,10 @@
+import { safeHttp } from '../common/safe-http';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import type { BlogSourceResult } from '@docconv/blog-engine';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import { PrismaService } from '../common/prisma.service';
 import { EncryptionService } from './encryption.service';
@@ -41,7 +40,7 @@ export class BlogResearchService {
     const endpoint = organizationCredential?.customEndpoint || 'https://api.tavily.com/search';
     await this.urlSecurity.validateUrl(endpoint);
     try {
-      const response = await axios.post(
+      const response = await safeHttp.post(
         endpoint,
         {
           api_key: apiKey,
@@ -56,8 +55,8 @@ export class BlogResearchService {
           timeout: 25_000,
           maxRedirects: 0,
           maxContentLength: 3 * 1024 * 1024,
-          httpAgent: createSafeHttpAgent(),
-          httpsAgent: createSafeHttpsAgent(),
+
+
           headers: { 'Content-Type': 'application/json' },
         },
       );

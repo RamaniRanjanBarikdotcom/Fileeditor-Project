@@ -9,5 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test test/*.test.cjs",
     "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@docconv/url-security": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, OnModuleInit, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma.service';
 import { MalwareScanStatus } from '@prisma/client';
@@ -6,12 +6,11 @@ import { StorageClient, createStorageConfig } from '@docconv/storage';
 import { validateFile, sanitizeFilename, getExtension } from '@docconv/file-validation';
 import { MIME_TYPES } from '@docconv/shared-types';
 import { UrlInspectorService } from './url-inspector.service';
-import { UrlSecurityError, UrlSecurityService } from '@docconv/url-security';
+import { UrlSecurityError } from '@docconv/url-security';
 import { ClamAvScanner } from './clamav.scanner';
 
 @Injectable()
 export class FilesService implements OnModuleInit {
-  private readonly logger = new Logger(FilesService.name);
   private storage: StorageClient;
   private readonly clamScanner = new ClamAvScanner();
 
@@ -19,7 +18,6 @@ export class FilesService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly urlInspector: UrlInspectorService,
-    private readonly urlSecurity: UrlSecurityService,
   ) {
     this.storage = new StorageClient(createStorageConfig(process.env as Record<string, string>));
   }
@@ -69,12 +67,7 @@ export class FilesService implements OnModuleInit {
     if (ext === 'url' || file.mimetype === 'text/uri-list') {
       const rawUrl = file.buffer.toString('utf8').trim();
       try {
-        const inspection = await this.urlInspector.inspect(
-          rawUrl,
-          (candidate) => this.urlSecurity.validateUrl(candidate, (details) => {
-            this.logger.warn({ ...details, event: 'url_destination_blocked' });
-          }),
-        );
+        const inspection = await this.urlInspector.inspect(rawUrl);
         // Store the final validated redirect target. The object itself remains
         // a URL document, not the remote page's MIME type.
         finalBuffer = Buffer.from(inspection.url, 'utf8');

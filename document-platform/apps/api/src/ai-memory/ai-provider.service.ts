@@ -1,3 +1,4 @@
+import { safeRequest } from '@docconv/url-security';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -184,7 +185,8 @@ export class OpenAiCompatibleProvider extends AiProvider {
       ? AbortSignal.any([externalSignal, controller.signal])
       : controller.signal;
     try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
+      const response = await safeRequest(`${this.baseUrl}${path}`, {
+        followRedirects: false,
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
@@ -193,12 +195,12 @@ export class OpenAiCompatibleProvider extends AiProvider {
         body: JSON.stringify(body),
         signal,
       });
-      if (!response.ok) {
+      if (response.status < 200 || response.status >= 300) {
         throw new ServiceUnavailableException(
           `AI provider request failed with status ${response.status}.`,
         );
       }
-      return (await response.json()) as T;
+      return JSON.parse(response.body.toString('utf8')) as T;
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('The AI provider is temporarily unavailable.');

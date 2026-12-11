@@ -405,7 +405,11 @@ importers:
         specifier: ^5.5.0
         version: 5.9.3
 
-  packages/blog-engine: {}
+  packages/blog-engine:
+    dependencies:
+      '@docconv/url-security':
+        specifier: workspace:*
+        version: link:../url-security
 
   packages/conversion-router:
     dependencies:

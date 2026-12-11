@@ -1,3 +1,4 @@
+import { safeHttp } from '../common/safe-http';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { EncryptionService } from './encryption.service';
@@ -13,8 +14,6 @@ import type { BlogProviderType } from '@prisma/client';
 import type { BlogProviderTypeName, ProviderConnectionTestResult } from '@docconv/blog-engine';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import axios from 'axios';
 
@@ -227,13 +226,13 @@ export class BlogProvidersService {
         timeout: 10_000,
         maxRedirects: 0,
         maxContentLength: 2 * 1024 * 1024,
-        httpAgent: createSafeHttpAgent(),
-        httpsAgent: createSafeHttpsAgent(),
+
+
         validateStatus: () => true,
       };
       const response = config.type === 'TAVILY'
-        ? await axios.post(modelsUrl, { api_key: config.apiKey, query: 'connection test', max_results: 1 }, { ...common, headers: { 'Content-Type': 'application/json' } })
-        : await axios.get(config.type === 'GOOGLE' ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}` : modelsUrl, {
+        ? await safeHttp.post(modelsUrl, { api_key: config.apiKey, query: 'connection test', max_results: 1 }, { ...common, headers: { 'Content-Type': 'application/json' } })
+        : await safeHttp.get(config.type === 'GOOGLE' ? `${modelsUrl}?key=${encodeURIComponent(config.apiKey)}` : modelsUrl, {
             ...common,
             headers: config.type === 'GOOGLE' ? {} : headers,
           });

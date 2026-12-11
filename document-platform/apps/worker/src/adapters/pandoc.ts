@@ -32,7 +32,7 @@ export class PandocAdapter {
       // and strikeout syntax. Re-appending those names is version-sensitive
       // (Pandoc 3 rejects `tables` as an unknown extension).
       const from = sourceFormat === 'markdown' ? 'gfm' : sourceFormat;
-      const args = [inputPath, '--from', from, '--to', targetFormat, '--output', outputPath];
+      const args = [inputPath, '--sandbox', '--from', from, '--to', targetFormat, '--output', outputPath];
       if (targetFormat === 'html') args.push('--standalone', '--mathml');
       workerLogger.debug({ executable: 'pandoc', args }, 'Executing pandoc');
       await execFileAsync('pandoc', args, {

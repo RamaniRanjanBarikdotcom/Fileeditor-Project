@@ -1,3 +1,4 @@
+import { safeHttp } from '../common/safe-http';
 import {
   BadGatewayException,
   BadRequestException,
@@ -6,13 +7,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import axios from 'axios';
 import * as cheerio from 'cheerio';
 import type { Browser, HTTPRequest, Page } from 'puppeteer';
 import {
   UrlSecurityService,
-  createSafeHttpAgent,
-  createSafeHttpsAgent,
 } from '@docconv/url-security';
 import { PrismaService } from '../common/prisma.service';
 import { CreateBlogProductCollectionDto, CreateBlogProductDto } from './blog-studio.dto';
@@ -505,34 +503,23 @@ export class BlogProductsService {
   }
 
   private async request(url: string, responseType: 'json' | 'text') {
-    let currentUrl = url;
-    for (let redirect = 0; redirect <= 3; redirect += 1) {
-      await this.urlSecurity.validateUrl(currentUrl);
-      const response = await axios.get(currentUrl, {
-        responseType,
-        timeout: 20_000,
-        maxRedirects: 0,
-        maxContentLength: 3 * 1024 * 1024,
-        validateStatus: () => true,
-        httpAgent: createSafeHttpAgent(),
-        httpsAgent: createSafeHttpsAgent(),
-        headers: {
-          Accept: responseType === 'json' ? 'application/json' : 'text/html',
-          'User-Agent': 'Mozilla/5.0 (compatible; AppToolkitLab Product Context/1.0)',
-        },
-      });
-      if (response.status >= 300 && response.status < 400 && response.headers.location) {
-        currentUrl = new URL(response.headers.location, currentUrl).toString();
-        continue;
-      }
-      const accessError = storefrontAccessError(response.status);
-      if (accessError) throw accessError;
-      if (response.status < 200 || response.status >= 300) {
-        throw new BadGatewayException(`Storefront returned HTTP ${response.status}.`);
-      }
-      return response;
+    const response = await safeHttp.get(url, {
+      responseType,
+      timeout: 20_000,
+      maxRedirects: 3,
+      maxContentLength: 3 * 1024 * 1024,
+      validateStatus: () => true,
+      headers: {
+        Accept: responseType === 'json' ? 'application/json' : 'text/html',
+        'User-Agent': 'Mozilla/5.0 (compatible; AppToolkitLab Product Context/1.0)',
+      },
+    });
+    const accessError = storefrontAccessError(response.status);
+    if (accessError) throw accessError;
+    if (response.status < 200 || response.status >= 300) {
+      throw new BadGatewayException(`Storefront returned HTTP ${response.status}.`);
     }
-    throw new BadGatewayException('Storefront redirected too many times.');
+    return response;
   }
 }
 

@@ -150,7 +150,9 @@ const processJob = async (job: Job) => {
           );
         } else {
           // Preserve semantic HTML structure for editable webpage exports.
-          outputStream = await webContent.convert(rawUrl, tFmt, cancellationController.signal);
+          outputStream = await webContent.convert(rawUrl, tFmt, cancellationController.signal, (details) => {
+            logger.warn({ jobId, ...details }, 'Blocked outbound URL destination');
+          });
         }
       } else if (sFmt === 'markdown' || sFmt === 'txt') {
         // Pandoc: Markdown/Text -> HTML -> Chromium (much better PDF quality)
