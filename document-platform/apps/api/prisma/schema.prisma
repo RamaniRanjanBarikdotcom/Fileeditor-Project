@@ -1564,6 +1564,8 @@ model StoredFile {
 }
 
 model ConversionJob {
+  anonymousOwnerHash  String? @map("anonymous_owner_hash")
+  outputStoragePrefix String? @map("output_storage_prefix")
   id             String    @id @default(uuid())
   organizationId String    @map("organization_id")
   userId         String    @map("user_id")
@@ -1598,6 +1600,7 @@ model ConversionJob {
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+  @@index([anonymousOwnerHash, expiresAt])
   @@map("conversion_jobs")
   @@schema("public")
 }

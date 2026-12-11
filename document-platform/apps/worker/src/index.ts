@@ -292,10 +292,14 @@ const processJob = async (job: Job) => {
       if (!await transitionConversion(tx, owner, 'COMPLETED', { completedAt, progress: 100 })) {
         return false;
       }
+      // The transition locks the job while ownership and output are settled.
+      const currentOwner = await tx.conversionJob.findUniqueOrThrow({
+        where: { id: jobId },
+        select: { organizationId: true, userId: true },
+      });
       const outputFile = await tx.storedFile.create({
         data: {
-          organizationId: conversionJob.organizationId,
-          userId: conversionJob.userId,
+          ...currentOwner,
           originalFilename: outputFilename,
           storageKey: outputKey,
           extension: outputExtension,
@@ -331,8 +335,7 @@ const processJob = async (job: Job) => {
           units: reservation?.unitsReserved || 1,
         },
         create: {
-          organizationId: conversionJob.organizationId,
-          userId: conversionJob.userId,
+          ...currentOwner,
           conversionJobId: jobId,
           operation:
             options.pdfOperation ?? `${conversionJob.sourceFormat}.to.${conversionJob.targetFormat}`,

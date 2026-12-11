@@ -33,8 +33,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | C2 Schema roles | DONE | fb32c2a | PostgreSQL denies commerce writes to platform subscriptions, allows commerce writes and read-only organization view | Seven isolated roles and opt-in connection URLs. Existing public repositories use the legacy connection until their approved cutover. All four checks and local migrations passed. |
 | C3 Tenant scoping and database hygiene | DONE | 90d089c | Scope helper and wrong-tenant write tests, database trigger and isolation tests | Tenant IDs and indexes for inherited records, query scoping for existing product paths, and pool sizing. Cross-tenant scheduler and recovery scans are operational. All four checks and local migrations passed. |
 | D1 Organizations | DONE | aae5eef | Personal workspace signup, organization role changes and revocation, feature-flag defaults | Existing organization billing and signup flows preserved. JWT validation now uses current membership. The checkout exposes the team flag and has no invite routes. All four checks passed. |
-| D2 SSO | DONE | task commit | HTTP login through Docs and Invoicing, parent cookie flags, rotation and replay | Shared cookie scope is opt-in through FEATURE_PLATFORM_SSO. Verified on loopback with synthetic hostnames. All four checks passed. |
-| D3 Anonymous claim | TODO | | | |
+| D2 SSO | DONE | 0ad5add | HTTP login through Docs and Invoicing, parent cookie flags, rotation and replay | Shared cookie scope is opt-in through FEATURE_PLATFORM_SSO. Verified on loopback with synthetic hostnames. All four checks passed. |
+| D3 Anonymous claim | DONE | task commit | Signed browser cookie, signup claim, stable worker output path, concurrent local Postgres claims | FEATURE_ANONYMOUS_CLAIM is opt-in. It tracks new jobs through their existing expiry and gives the signed-in browser a retry endpoint. IP-HMAC quota stays in place. All four checks and both migration paths passed. |
 | E1 Entitlements and usage | TODO | | | |
 | E2 Plan checks | TODO | | | |
 | E3 Credits | TODO | | | |

@@ -37,3 +37,7 @@ export abstract class PlatformPlanAccess {
 export abstract class PlatformFeatureQuery {
   abstract getFlags(): Record<string, boolean>;
 }
+
+export abstract class PlatformAnonymousClaim {
+  abstract claim(cookies: Record<string, string> | undefined, userId: string, orgId: string): Promise<number>;
+}

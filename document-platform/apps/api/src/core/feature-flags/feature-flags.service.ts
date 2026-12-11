@@ -10,6 +10,7 @@ export interface FeatureFlags {
   subscriptionsEnabled: boolean;
   adminPortalEnabled: boolean;
   anonymousUsageEnabled: boolean;
+  anonymousClaim: boolean;
   teamsEnabled: boolean;
   apiKeysEnabled: boolean;
   blogStudio: boolean;
@@ -50,6 +51,7 @@ export class FeatureFlagsService {
       subscriptionsEnabled: this.parseFlag('FEATURE_SUBSCRIPTIONS', false),
       adminPortalEnabled: this.parseFlag('FEATURE_ADMIN_PORTAL', false),
       anonymousUsageEnabled: this.parseFlag('FEATURE_ANONYMOUS_USAGE', true),
+      anonymousClaim: this.parseFlag('FEATURE_ANONYMOUS_CLAIM', false),
       teamsEnabled: this.parseFlag('FEATURE_TEAMS', false),
       apiKeysEnabled: this.parseFlag('FEATURE_API_KEYS', false),
       ...blogStudioFlags((key) => this.config.get<string>(key)),

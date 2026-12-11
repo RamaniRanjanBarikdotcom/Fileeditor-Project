@@ -36,20 +36,19 @@ export class AnonymousQuotaService {
    * Generates or extracts signed anonymous identity from cookies & headers.
    */
   getOrCreateAnonId(cookies?: Record<string, string>): { anonId: string; isNew: boolean } {
-    const existing = cookies?.[ANON_COOKIE_NAME] || cookies?.[LEGACY_ANON_COOKIE_NAME];
-    if (existing && existing.includes('.')) {
-      const parts = existing.split('.');
-      if (parts.length === 2 && parts[0] && parts[1]) {
-        const [id, signature] = parts;
-        const expectedSig = this.signAnonId(id);
-        if (signature === expectedSig) {
-          return { anonId: id, isNew: false };
-        }
-      }
-    }
+    const anonId = this.readAnonId(cookies);
+    return anonId ? { anonId, isNew: false } : { anonId: crypto.randomUUID(), isNew: true };
+  }
 
-    const newId = crypto.randomUUID();
-    return { anonId: newId, isNew: true };
+  readAnonId(cookies?: Record<string, string>): string | undefined {
+    const value = cookies?.[ANON_COOKIE_NAME] || cookies?.[LEGACY_ANON_COOKIE_NAME];
+    const parts = value?.split('.');
+    if (parts?.length !== 2) return undefined;
+    const [id, signature] = parts;
+    if (!id || !signature || !/^[a-f0-9]{16}$/.test(signature)) return undefined;
+
+    const expected = this.signAnonId(id);
+    return crypto.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expected, 'hex')) ? id : undefined;
   }
 
   /**

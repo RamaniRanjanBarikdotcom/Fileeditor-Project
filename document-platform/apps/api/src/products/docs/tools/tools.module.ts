@@ -1,3 +1,4 @@
+import { AnonymousClaimService } from './anonymous-claim.service';
 import { Module } from '@nestjs/common';
 import { ToolsService } from './tools.service';
 import { ToolsController } from './tools.controller';
@@ -10,7 +11,7 @@ import { OptionalJwtAuthGuard } from '@docconv/platform-sdk';
 @Module({
   imports: [FilesModule, ConversionsModule],
   controllers: [ToolsController],
-  providers: [ToolsService, AnonymousQuotaService, AnonymousToolsService, OptionalJwtAuthGuard],
-  exports: [ToolsService, AnonymousQuotaService],
+  providers: [AnonymousClaimService, ToolsService, AnonymousQuotaService, AnonymousToolsService, OptionalJwtAuthGuard],
+  exports: [AnonymousClaimService, ToolsService, AnonymousQuotaService],
 })
 export class ToolsModule {}

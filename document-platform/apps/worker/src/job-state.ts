@@ -30,8 +30,9 @@ export function claimConversion(
 }
 
 export function conversionOutputKey(
-  job: { id: string; organizationId: string; userId: string; targetFormat: string; attemptCount: number },
+  job: { id: string; organizationId: string; userId: string; targetFormat: string; attemptCount: number; outputStoragePrefix?: string | null },
 ): string {
   const extension = job.targetFormat === 'markdown' ? 'md' : job.targetFormat;
-  return `organizations/${job.organizationId}/users/${job.userId}/outputs/${job.id}-${job.attemptCount}.${extension}`;
+  const prefix = job.outputStoragePrefix ?? `organizations/${job.organizationId}/users/${job.userId}/outputs`;
+  return `${prefix}/${job.id}-${job.attemptCount}.${extension}`;
 }

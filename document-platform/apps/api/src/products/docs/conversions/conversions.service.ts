@@ -95,6 +95,7 @@ export class ConversionsService implements OnModuleInit {
     req: CreateConversionRequest,
     secrets: ConversionSecrets = {},
     toolSlug?: string,
+    anonymousOwnerHash?: string,
   ) {
     if (process.env.REDIS_ENABLED === 'false') {
       throw new ServiceUnavailableException({
@@ -282,6 +283,10 @@ export class ConversionsService implements OnModuleInit {
           organizationId: orgId,
           userId,
           sourceFileId: sourceFile.id,
+          ...(anonymousOwnerHash && {
+            anonymousOwnerHash,
+            outputStoragePrefix: `organizations/${orgId}/users/${userId}/outputs`,
+          }),
           sourceFormat: inputFormat,
           targetFormat,
           engine: resolvedAdapter.engine,

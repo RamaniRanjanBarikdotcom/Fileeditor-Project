@@ -37,3 +37,11 @@ test('output object keys are repeatable for an attempt and distinct across attem
   assert.notEqual(conversionOutputKey(job), conversionOutputKey({ ...job, attemptCount: 2 }));
   assert.match(conversionOutputKey(job), /\.md$/);
 });
+
+test('anonymous output retains its storage path after transfer to a personal workspace', () => {
+  const job = {
+    id: 'job', organizationId: 'anonymous', userId: 'guest', targetFormat: 'pdf', attemptCount: 1,
+    outputStoragePrefix: 'organizations/anonymous/users/guest/outputs',
+  };
+  assert.equal(conversionOutputKey({ ...job, organizationId: 'personal', userId: 'customer' }), conversionOutputKey(job));
+});

@@ -1,6 +1,7 @@
 import { ConversionEventsService } from '../events/conversion-events.service';
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Param,
@@ -18,10 +19,11 @@ import { TierUploadInterceptor } from '../files/tier-upload.interceptor';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ToolsService } from './tools.service';
 import { AnonymousQuotaService } from './anonymous-quota.service';
+import { AnonymousClaimService } from './anonymous-claim.service';
 import { AnonymousToolsService } from './anonymous-tools.service';
 import { Request, Response } from 'express';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { OptionalJwtAuthGuard } from '@docconv/platform-sdk';
+import { JwtAuthGuard, OptionalJwtAuthGuard, RequireFeatures } from '@docconv/platform-sdk';
 import { ConversionsService } from '../conversions/conversions.service';
 import { Observable } from 'rxjs';
 import { jobStatusStream } from '../conversions/job-status-stream';
@@ -64,6 +66,7 @@ export class ToolsController {
     private readonly anonymousToolsService: AnonymousToolsService,
     private readonly conversionsService: ConversionsService,
     private readonly conversionEvents: ConversionEventsService,
+    private readonly anonymousClaim: AnonymousClaimService,
   ) {}
 
   @Get()
@@ -117,6 +120,15 @@ export class ToolsController {
           file,
         });
     return { success: true, data: conversion };
+  }
+
+  @Post('jobs/claim')
+  @RequireFeatures('anonymousClaim')
+  @UseGuards(JwtAuthGuard)
+  async claimAnonymousJobs(@Req() req: Request) {
+    const user = (req as Request & { user?: { userId: string; orgId?: string } }).user;
+    if (!user?.orgId) throw new ForbiddenException('A workspace is required to claim conversions.');
+    return { success: true, data: { claimedJobs: await this.anonymousClaim.claim(req.cookies, user.userId, user.orgId) } };
   }
 
   @Get('jobs/:jobId')

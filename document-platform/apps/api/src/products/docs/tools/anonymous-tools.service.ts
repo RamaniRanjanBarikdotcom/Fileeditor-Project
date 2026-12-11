@@ -5,7 +5,8 @@ import { FilesService } from '../files/files.service';
 import { ConversionsService } from '../conversions/conversions.service';
 import { ToolsService } from './tools.service';
 import { AnonymousQuotaService } from './anonymous-quota.service';
-import { OutputFormat, isServerPdfOperation, uploadLimit } from '@docconv/shared-types';
+import { anonymousOwnerHash } from './anonymous-claim.service';
+import { OutputFormat, featureEnabled, isServerPdfOperation, uploadLimit } from '@docconv/shared-types';
 import { getExtension } from '@docconv/file-validation';
 import { getToolDefinition } from '@docconv/tool-registry';
 import { PlatformRole } from '@prisma/client';
@@ -102,6 +103,7 @@ export class AnonymousToolsService {
         },
         { password: params.password },
         params.slug,
+        featureEnabled(process.env.FEATURE_ANONYMOUS_CLAIM) ? anonymousOwnerHash(params.anonId) : undefined,
       );
 
       await this.redis.set(this.jobOwnerKey(conversion.id), params.anonId, JOB_TTL_SECONDS);

@@ -7,6 +7,8 @@ import {
   Request,
   HttpCode,
   HttpStatus,
+  Logger,
+  Optional,
   Req,
   Res,
 } from '@nestjs/common';
@@ -19,7 +21,7 @@ import {
   ResetPasswordDto,
   VerifyEmailDto,
 } from './auth.service';
-import { JwtAuthGuard } from '@docconv/platform-sdk';
+import { JwtAuthGuard, PlatformAnonymousClaim } from '@docconv/platform-sdk';
 import { featureEnabled } from '@docconv/shared-types';
 import { CookieOptions, Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -44,7 +46,12 @@ const TOKEN_THROTTLE = {
 export class AuthController {
   private readonly cookieOptions = refreshCookieOptions(process.env);
 
-  constructor(private readonly authService: AuthService) {}
+  private readonly logger = new Logger(AuthController.name);
+
+  constructor(
+    private readonly authService: AuthService,
+    @Optional() private readonly anonymousClaim?: PlatformAnonymousClaim,
+  ) {}
 
   @Post('register')
   @Throttle(CREDENTIAL_THROTTLE)
@@ -60,6 +67,13 @@ export class AuthController {
     };
 
     const result = await this.authService.register(dto, meta);
+    const orgId = result.user.defaultOrganizationId;
+    const claimedJobs = orgId
+      ? await this.anonymousClaim?.claim(req.cookies, result.user.id, orgId).catch(() => {
+        this.logger.warn('The browser can retry its anonymous tool claim after signup.');
+        return 0;
+      })
+      : 0;
     this.setRefreshTokenCookie(res, result.refreshToken);
 
     return {
@@ -67,6 +81,7 @@ export class AuthController {
       data: {
         accessToken: result.accessToken,
         user: result.user,
+        ...(claimedJobs && { claimedJobs }),
       },
     };
   }
