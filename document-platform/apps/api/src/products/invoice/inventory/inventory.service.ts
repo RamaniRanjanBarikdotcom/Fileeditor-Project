@@ -55,7 +55,7 @@ export class InventoryService {
     return this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) await tx.invWarehouse.updateMany({ where: { organizationId }, data: { isDefault: false } });
       return tx.invWarehouse.update({
-        where: { id },
+        where: { organizationId, id },
         data: {
           name: dto.name?.trim() || current.name,
           code: dto.code === undefined ? current.code : dto.code?.trim() || null,
@@ -72,7 +72,7 @@ export class InventoryService {
     await this.warehouse(organizationId, id);
     const stocked = await this.prisma.invStockLevel.count({ where: { warehouseId: id, onHand: { not: 0 } } });
     if (stocked) throw new ConflictException('Move or adjust the stock in this warehouse to zero first.');
-    return this.prisma.invWarehouse.update({ where: { id }, data: { archivedAt: new Date(), isDefault: false } });
+    return this.prisma.invWarehouse.update({ where: { organizationId, id }, data: { archivedAt: new Date(), isDefault: false } });
   }
 
   private async warehouse(organizationId: string, id: string) {
@@ -202,11 +202,11 @@ export class InventoryService {
       if (order) {
         for (const line of dto.lines) {
           await tx.invDocumentLine.update({
-            where: { id: line.purchaseOrderLineId! },
+            where: { id: line.purchaseOrderLineId!, organizationId },
             data: { receivedQuantity: { increment: line.quantity } },
           });
         }
-        await this.refreshOrderStatus(tx, order.id);
+        await this.refreshOrderStatus(tx, organizationId, order.id);
       }
       return receipt;
     });
@@ -221,7 +221,7 @@ export class InventoryService {
       if (!receipt) throw new NotFoundException('Goods receipt not found.');
       if (receipt.status !== 'POSTED') throw new ConflictException('This receipt is already cancelled.');
       if (receipt.purchaseOrderId) {
-        const order = await tx.invDocument.findUniqueOrThrow({ where: { id: receipt.purchaseOrderId }, select: { status: true } });
+        const order = await tx.invDocument.findUniqueOrThrow({ where: { organizationId, id: receipt.purchaseOrderId }, select: { status: true } });
         if (order.status === 'CLOSED') throw new ConflictException('The purchase order has been billed; issue a purchase return instead.');
       }
       await this.stock.reverse(tx, organizationId, { receiptId: id }, userId, 'Goods receipt cancelled', policy);
@@ -229,23 +229,23 @@ export class InventoryService {
         for (const line of receipt.linesJson as Array<{ purchaseOrderLineId?: string; quantity: string }>) {
           if (line.purchaseOrderLineId) {
             await tx.invDocumentLine.update({
-              where: { id: line.purchaseOrderLineId },
+              where: { id: line.purchaseOrderLineId, organizationId },
               data: { receivedQuantity: { decrement: line.quantity } },
             });
           }
         }
-        await this.refreshOrderStatus(tx, receipt.purchaseOrderId);
+        await this.refreshOrderStatus(tx, organizationId, receipt.purchaseOrderId);
       }
-      return tx.invGoodsReceipt.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+      return tx.invGoodsReceipt.update({ where: { organizationId, id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
     });
   }
 
-  private async refreshOrderStatus(tx: Prisma.TransactionClient, orderId: string) {
-    const lines = await tx.invDocumentLine.findMany({ where: { documentId: orderId }, select: { quantity: true, receivedQuantity: true } });
+  private async refreshOrderStatus(tx: Prisma.TransactionClient, organizationId: string, orderId: string) {
+    const lines = await tx.invDocumentLine.findMany({ where: { documentId: orderId, organizationId }, select: { quantity: true, receivedQuantity: true } });
     const received = lines.filter((line) => Dec.of(line.receivedQuantity.toString()).cmp(line.quantity.toString()) >= 0).length;
     const any = lines.some((line) => !Dec.of(line.receivedQuantity.toString()).isZero());
     const status = received === lines.length ? 'RECEIVED' : any ? 'PARTIALLY_RECEIVED' : 'ISSUED';
-    await tx.invDocument.update({ where: { id: orderId }, data: { status } });
+    await tx.invDocument.update({ where: { organizationId, id: orderId }, data: { status } });
   }
 
   listReceipts(organizationId: string, purchaseOrderId?: string) {

@@ -23,6 +23,7 @@ const backupConfirmed = process.argv.includes('--confirm-backup');
 const deployAfterAdoption = new Set([
   '20261212000000_platform_schemas',
   '20261212001000_product_roles',
+  '20261212002100_tenant_inheritance',
 ]);
 
 try {

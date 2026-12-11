@@ -30,8 +30,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | B1 Platform SDK | DONE | e8bf41e | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
 | B2 API boundaries | DONE | dc0e694 | Core-only Nest bootstrap and product import boundary | Dedicated product modules; disabled product routes, providers, and queues are omitted. The first check exposed the legacy blog subscription controller; conditional registration passed the repeat. |
 | C1 Prisma multi-schema | DONE | 9a8d795 | Prisma generation, additive SQL test, fresh and adopted local Postgres paths | 78 existing model mappings stay in public. Prisma db push omits empty schemas, so adoption leaves the SQL-only migration pending for deploy. All four checks passed on the repeat. |
-| C2 Schema roles | DONE | task commit | PostgreSQL denies commerce writes to platform subscriptions, allows commerce writes and read-only organization view | Seven isolated roles and opt-in connection URLs. Existing public repositories use the legacy connection until their approved cutover. All four checks and local migrations passed. |
-| C3 Tenant scoping and database hygiene | TODO | | | |
+| C2 Schema roles | DONE | fb32c2a | PostgreSQL denies commerce writes to platform subscriptions, allows commerce writes and read-only organization view | Seven isolated roles and opt-in connection URLs. Existing public repositories use the legacy connection until their approved cutover. All four checks and local migrations passed. |
+| C3 Tenant scoping and database hygiene | DONE | task commit | Scope helper and wrong-tenant write tests, database trigger and isolation tests | Tenant IDs and indexes for inherited records, query scoping for existing product paths, and pool sizing. Cross-tenant scheduler and recovery scans are operational. All four checks and local migrations passed. |
 | D1 Organizations | TODO | | | |
 | D2 SSO | TODO | | | |
 | D3 Anonymous claim | TODO | | | |
@@ -55,6 +55,19 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | L1 Commerce storage | TODO | | | |
 | L2 Commerce credentials and privacy | TODO | | | |
 | L3 Commerce sync | TODO | | | |
+
+## Local query observations
+
+C3 used `pg_stat_statements` in the disposable Postgres instance. Each query
+ran 25 times with a limit of 50. The product collection contained 500
+synthetic rows. The other three queries sampled empty tables.
+
+| Tenant list shape ordered by creation time | Mean execution |
+| --- | --- |
+| Blog collection products | 0.0114 ms |
+| Conversions | 0.0049 ms |
+| Blog documents | 0.0046 ms |
+| Invoice documents | 0.0045 ms |
 
 ## NEEDS HUMAN
 

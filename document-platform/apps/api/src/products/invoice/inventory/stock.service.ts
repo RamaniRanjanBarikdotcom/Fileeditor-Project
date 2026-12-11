@@ -101,15 +101,15 @@ export class StockService {
         const totals = await tx.invStockLevel.aggregate({ where: { itemId: move.itemId }, _sum: { onHand: true } });
         const onHand = Dec.of(totals._sum.onHand?.toString() ?? '0');
         const existingQty = onHand.isNegative() ? Dec.ZERO : onHand;
-        const current = await tx.invItem.findUniqueOrThrow({ where: { id: move.itemId }, select: { averageCost: true } });
+        const current = await tx.invItem.findUniqueOrThrow({ where: { organizationId, id: move.itemId }, select: { averageCost: true } });
         const newQty = existingQty.add(move.quantity);
         const average = newQty.cmp(0) > 0
           ? existingQty.mul(current.averageCost.toString()).add(move.quantity.mul(move.unitCost)).div(newQty, 4)
           : move.unitCost.round(4);
-        await tx.invItem.update({ where: { id: move.itemId }, data: { averageCost: average.toFixed(4) } });
+        await tx.invItem.update({ where: { organizationId, id: move.itemId }, data: { averageCost: average.toFixed(4) } });
       }
 
-      await tx.invStockLevel.update({ where: { id: level.id }, data: { onHand: after.toFixed(4) } });
+      await tx.invStockLevel.update({ where: { organizationId, id: level.id }, data: { onHand: after.toFixed(4) } });
       await tx.invStockMovement.create({
         data: {
           organizationId,

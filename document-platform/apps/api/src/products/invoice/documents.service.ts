@@ -203,9 +203,9 @@ export class DocumentsService {
         throw new ConflictException('This document was changed elsewhere. Reload it before saving.');
       }
       if (current.documentType !== prepared.fields.documentType) throw new BadRequestException('The document type cannot be changed.');
-      await tx.invDocumentLine.deleteMany({ where: { documentId: id } });
+      await tx.invDocumentLine.deleteMany({ where: { documentId: id, organizationId } });
       return tx.invDocument.update({
-        where: { id },
+        where: { organizationId, id },
         data: { ...prepared.fields, version: { increment: 1 }, lines: { create: prepared.lines } },
         include: { lines: { orderBy: { position: 'asc' } } },
       });
@@ -217,7 +217,7 @@ export class DocumentsService {
     const document = await this.get(organizationId, id);
     if (document.status !== 'DRAFT') throw new ConflictException('Only drafts can be deleted. Void issued documents instead.');
     if (document.referencedBy.length) throw new ConflictException('Other documents refer to this draft.');
-    await this.prisma.invDocument.delete({ where: { id } });
+    await this.prisma.invDocument.delete({ where: { organizationId, id } });
     return { deleted: true };
   }
 
@@ -390,7 +390,7 @@ export class DocumentsService {
         const document = await this.lockDocument(tx, organizationId, id);
         if (document.status !== 'DRAFT') throw new ConflictException('This document has already been issued.');
         const type = documentType(document.documentType);
-        const business = await tx.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+        const business = await tx.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
         if (type.side === 'purchase') {
           await this.entitlements.assertFeature(organizationId, INVOICE_STUDIO_SLUG, 'purchasing', 'Purchasing', tx);
         }
@@ -398,7 +398,7 @@ export class DocumentsService {
           await this.entitlements.consume(tx, organizationId, INVOICE_STUDIO_SLUG, 'invoicesPerMonth', 'Invoices');
         }
 
-        const lines = await tx.invDocumentLine.findMany({ where: { documentId: id }, orderBy: { position: 'asc' } });
+        const lines = await tx.invDocumentLine.findMany({ where: { documentId: id, organizationId }, orderBy: { position: 'asc' } });
         const seller = businessSnapshot(business);
         const calculation = calculationFor(business, document, document.buyerJson as unknown as PartySnapshot, lines);
         const number = await this.nextNumber(tx, business, document.documentType, document.issueDate);
@@ -419,7 +419,7 @@ export class DocumentsService {
 
         for (const [index, line] of lines.entries()) {
           await tx.invDocumentLine.update({
-            where: { id: line.id },
+            where: { id: line.id, organizationId },
             data: {
               taxable: calculation.lines[index]!.taxable,
               taxesJson: calculation.lines[index]!.taxes as unknown as Prisma.InputJsonValue,
@@ -428,7 +428,7 @@ export class DocumentsService {
           });
         }
         const issued = await tx.invDocument.update({
-          where: { id },
+          where: { organizationId, id },
           data: {
             status: 'ISSUED',
             number,
@@ -447,7 +447,7 @@ export class DocumentsService {
         });
         if (document.referenceDocumentId && type.id === 'PURCHASE_BILL') {
           await tx.invDocument.updateMany({
-            where: { id: document.referenceDocumentId, documentType: 'PURCHASE_ORDER', status: { in: ['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED'] } },
+            where: { organizationId, id: document.referenceDocumentId, documentType: 'PURCHASE_ORDER', status: { in: ['ISSUED', 'PARTIALLY_RECEIVED', 'RECEIVED'] } },
             data: { status: 'CLOSED' },
           });
         }
@@ -530,11 +530,11 @@ export class DocumentsService {
       const receipts = await tx.invGoodsReceipt.count({ where: { purchaseOrderId: id, status: 'POSTED' } });
       if (receipts) throw new ConflictException('Cancel the goods receipts for this purchase order first.');
       if (document.stockPosted) {
-        const business = await tx.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+        const business = await tx.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
         await this.stock.reverse(tx, organizationId, { documentId: id }, userId, `Void: ${reason}`, business.negativeStockPolicy as NegativeStockPolicy);
       }
       const voided = await tx.invDocument.update({
-        where: { id },
+        where: { organizationId, id },
         data: { status: 'VOID', voidedAt: new Date(), voidReason: reason.trim(), version: { increment: 1 } },
       });
       await tx.auditLog.create({
@@ -649,7 +649,7 @@ export class DocumentsService {
         },
       });
       return tx.invDocument.update({
-        where: { id },
+        where: { organizationId, id },
         data: { amountPaid: paid.toFixed(4), status: paid.eq(total) ? 'PAID' : 'PARTIALLY_PAID', version: { increment: 1 } },
         include: { payments: true },
       });
@@ -660,13 +660,13 @@ export class DocumentsService {
     await this.access.assertCanManage(userId, organizationId);
     return this.prisma.$transaction(async (tx) => {
       const document = await this.lockDocument(tx, organizationId, id);
-      const payment = await tx.invPayment.findFirst({ where: { id: paymentId, documentId: id } });
+      const payment = await tx.invPayment.findFirst({ where: { organizationId, id: paymentId, documentId: id } });
       if (!payment) throw new NotFoundException('Payment not found.');
       if (document.status === 'VOID') throw new ConflictException('This document is void.');
-      await tx.invPayment.delete({ where: { id: paymentId } });
+      await tx.invPayment.delete({ where: { organizationId, id: paymentId } });
       const paid = Dec.of(document.amountPaid.toString()).sub(payment.amount.toString());
       return tx.invDocument.update({
-        where: { id },
+        where: { organizationId, id },
         data: { amountPaid: paid.toFixed(4), status: paid.isZero() ? 'ISSUED' : 'PARTIALLY_PAID', version: { increment: 1 } },
       });
     });
@@ -681,7 +681,7 @@ export class DocumentsService {
   private async htmlFor(organizationId: string, business: InvBusiness, document: DocumentWithLines) {
     let originalDocumentNumber: string | undefined;
     if (document.referenceDocumentId) {
-      const reference = await this.prisma.invDocument.findUnique({ where: { id: document.referenceDocumentId }, select: { number: true } });
+      const reference = await this.prisma.invDocument.findUnique({ where: { organizationId, id: document.referenceDocumentId }, select: { number: true } });
       originalDocumentNumber = reference?.number ?? undefined;
     }
     const model = await this.render.renderModel(business, document, {
@@ -693,14 +693,14 @@ export class DocumentsService {
 
   async html(organizationId: string, id: string) {
     const document = await this.get(organizationId, id);
-    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
     return this.htmlFor(organizationId, business, document);
   }
 
   /** PDF of the document as it is now (with draft / paid / void stamp). */
   async pdf(organizationId: string, id: string) {
     const document = await this.get(organizationId, id);
-    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
     const html = await this.htmlFor(organizationId, business, document);
     return { pdf: await this.render.pdf(document, html), filename: pdfFilename(document) };
   }
@@ -710,7 +710,7 @@ export class DocumentsService {
     let document = await this.get(organizationId, id);
     if (document.status === 'DRAFT') throw new ConflictException('Drafts have no issued copy.');
     if (!document.pdfStorageKey) {
-      const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+      const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
       await this.archivePdf(organizationId, userId, business, document);
       document = await this.get(organizationId, id);
     }
@@ -727,7 +727,7 @@ export class DocumentsService {
     const pdf = await this.render.pdf(document, html);
     const archived = await this.render.archive(organizationId, userId, pdf);
     const updated = await this.prisma.invDocument.updateMany({
-      where: { id: document.id, pdfStorageKey: null },
+      where: { organizationId, id: document.id, pdfStorageKey: null },
       data: { pdfStorageKey: archived.storageKey, pdfSha256: archived.sha256 },
     });
     // Another request archived it first: drop this duplicate copy.
@@ -785,7 +785,7 @@ export class DocumentsService {
     await this.access.assertCanWrite(userId, organizationId);
     const document = await this.get(organizationId, id);
     if (document.status === 'DRAFT') throw new ConflictException('Issue the document before emailing it.');
-    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
+    const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { organizationId, id: document.businessId } });
     const link = await this.createShareLink(userId, organizationId, id, { expiresInDays: 60 });
     const { pdf, filename } = await this.pdf(organizationId, id);
     const calculation = document.calculationJson as unknown as CalculationResult;
@@ -812,7 +812,7 @@ export class DocumentsService {
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM inv_documents WHERE id = ${id} AND organization_id = ${organizationId} FOR UPDATE`;
     if (!rows.length) throw new NotFoundException('Document not found.');
-    return tx.invDocument.findUniqueOrThrow({ where: { id } });
+    return tx.invDocument.findUniqueOrThrow({ where: { organizationId, id } });
   }
 
   private async withSerializableRetry<T>(work: () => Promise<T>): Promise<T> {

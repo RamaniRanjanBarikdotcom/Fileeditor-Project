@@ -114,13 +114,13 @@ export class ContactsService {
       notes: current.notes,
       ...Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined)),
     };
-    return this.prisma.invContact.update({ where: { id }, data: this.normalize(merged) });
+    return this.prisma.invContact.update({ where: { organizationId, id }, data: this.normalize(merged) });
   }
 
   async archive(userId: string, organizationId: string, id: string) {
     await this.access.assertCanWrite(userId, organizationId);
     await this.get(organizationId, id);
-    return this.prisma.invContact.update({ where: { id }, data: { archivedAt: new Date() } });
+    return this.prisma.invContact.update({ where: { organizationId, id }, data: { archivedAt: new Date() } });
   }
 
   static readonly CSV_HEADER = ['name', 'type', 'country', 'state_code', 'tax_id', 'email', 'phone', 'address', 'city', 'postal_code', 'payment_terms_days'];
@@ -310,13 +310,13 @@ export class ItemsService {
       const stocked = await this.prisma.invStockLevel.count({ where: { itemId: id, onHand: { not: 0 } } });
       if (stocked) throw new ConflictException('This item still has stock. Adjust it to zero before turning off stock tracking.');
     }
-    return this.uniqueSku(() => this.prisma.invItem.update({ where: { id }, data: this.normalize(merged) }));
+    return this.uniqueSku(() => this.prisma.invItem.update({ where: { organizationId, id }, data: this.normalize(merged) }));
   }
 
   async archive(userId: string, organizationId: string, id: string) {
     await this.access.assertCanWrite(userId, organizationId);
     await this.get(organizationId, id);
-    return this.prisma.invItem.update({ where: { id }, data: { archivedAt: new Date() } });
+    return this.prisma.invItem.update({ where: { organizationId, id }, data: { archivedAt: new Date() } });
   }
 
   static readonly CSV_HEADER = ['name', 'kind', 'sku', 'barcode', 'unit', 'hsn_sac', 'tax_rate', 'sale_price', 'purchase_price', 'track_stock', 'reorder_level'];

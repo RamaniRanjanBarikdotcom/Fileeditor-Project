@@ -1,3 +1,4 @@
+import { tenantWhere } from '../../common/tenant-scope';
 import {
   BadGatewayException,
   BadRequestException,
@@ -53,9 +54,9 @@ export class BlogProductsService {
 
   async getCollection(organizationId: string, collectionId: string) {
     const collection = await this.prisma.blogProductCollection.findUnique({
-      where: { id: collectionId },
+      where: tenantWhere(organizationId, { id: collectionId }),
     });
-    if (!collection || collection.organizationId !== organizationId) {
+    if (!collection) {
       throw new NotFoundException('Product collection not found');
     }
     return collection;
@@ -78,14 +79,14 @@ export class BlogProductsService {
 
   async deleteCollection(organizationId: string, collectionId: string) {
     await this.getCollection(organizationId, collectionId);
-    await this.prisma.blogProductCollection.delete({ where: { id: collectionId } });
+    await this.prisma.blogProductCollection.delete({ where: tenantWhere(organizationId, { id: collectionId }) });
     return { deleted: true };
   }
 
   async listProducts(organizationId: string, collectionId: string) {
     await this.getCollection(organizationId, collectionId);
     return this.prisma.blogProduct.findMany({
-      where: { collectionId },
+      where: tenantWhere(organizationId, { collectionId }),
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -97,6 +98,7 @@ export class BlogProductsService {
     return this.prisma.blogProduct.create({
       data: {
         collectionId,
+        organizationId,
         title: dto.title,
         externalId: dto.externalId,
         description: dto.description,
@@ -112,12 +114,10 @@ export class BlogProductsService {
   }
 
   async deleteProduct(organizationId: string, collectionId: string, productId: string) {
-    await this.getCollection(organizationId, collectionId);
-    const product = await this.prisma.blogProduct.findUnique({ where: { id: productId } });
-    if (!product || product.collectionId !== collectionId) {
-      throw new NotFoundException('Product not found in this collection');
-    }
-    await this.prisma.blogProduct.delete({ where: { id: productId } });
+    const deleted = await this.prisma.blogProduct.deleteMany({
+      where: tenantWhere(organizationId, { id: productId, collectionId }),
+    });
+    if (deleted.count !== 1) throw new NotFoundException('Product not found in this collection');
     return { deleted: true };
   }
 
@@ -154,13 +154,13 @@ export class BlogProductsService {
         lastScrapedAt: new Date(),
       };
       const existing = await this.prisma.blogProduct.findUnique({
-        where: { collectionId_externalId: { collectionId, externalId } },
+        where: tenantWhere(organizationId, { collectionId_externalId: { collectionId, externalId } }),
       });
       if (existing) {
-        await this.prisma.blogProduct.update({ where: { id: existing.id }, data });
+        await this.prisma.blogProduct.update({ where: tenantWhere(organizationId, { id: existing.id }), data });
         updated += 1;
       } else {
-        await this.prisma.blogProduct.create({ data: { collectionId, externalId, ...data } });
+        await this.prisma.blogProduct.create({ data: { collectionId, organizationId, externalId, ...data } });
         inserted += 1;
       }
     }

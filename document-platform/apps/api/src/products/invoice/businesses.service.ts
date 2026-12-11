@@ -75,13 +75,13 @@ export class BusinessesService {
       ...stripUndefined(dto),
     } as unknown as BusinessDto;
     const data = this.normalize(merged);
-    return this.prisma.invBusiness.update({ where: { id }, data });
+    return this.prisma.invBusiness.update({ where: { organizationId, id }, data });
   }
 
   async archive(userId: string, organizationId: string, id: string) {
     await this.access.assertCanManage(userId, organizationId);
     await this.get(organizationId, id);
-    return this.prisma.invBusiness.update({ where: { id }, data: { archivedAt: new Date() } });
+    return this.prisma.invBusiness.update({ where: { organizationId, id }, data: { archivedAt: new Date() } });
   }
 
   async setImage(userId: string, organizationId: string, id: string, kind: 'logo' | 'signature', buffer: Buffer) {
@@ -90,7 +90,7 @@ export class BusinessesService {
     const stored = await this.files.storeBrandingImage(organizationId, userId, buffer);
     const field = kind === 'logo' ? 'logoStorageKey' : 'signatureStorageKey';
     const previous = business[field];
-    const updated = await this.prisma.invBusiness.update({ where: { id }, data: { [field]: stored.storageKey } });
+    const updated = await this.prisma.invBusiness.update({ where: { organizationId, id }, data: { [field]: stored.storageKey } });
     if (previous) await this.files.deleteGeneratedAsset(previous).catch(() => undefined);
     return updated;
   }

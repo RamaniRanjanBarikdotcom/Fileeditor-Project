@@ -124,7 +124,7 @@ export class BlogSettingsService {
 
   async getPromptTemplate(organizationId: string, templateId: string) {
     const template = await this.prisma.blogPromptTemplate.findUnique({
-      where: { id: templateId },
+      where: { organizationId, id: templateId },
     });
 
     if (!template || template.organizationId !== organizationId) {

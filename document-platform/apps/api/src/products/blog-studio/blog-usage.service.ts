@@ -355,7 +355,7 @@ export class BlogUsageService {
       if (!window) throw new ConflictException('The usage window could not be loaded.');
       if (!usage.unlimited) {
         const update = await tx.saasUsageWindow.updateMany({
-          where: {
+          where: { organizationId,
             id: window.id,
             creditsConsumed: { lte: window.creditLimit - credits },
           },

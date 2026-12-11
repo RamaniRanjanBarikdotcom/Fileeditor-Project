@@ -116,7 +116,7 @@ export class BlogPublishingService {
     const response = await this.updateRemote(destination, post.remoteId, dto);
     const remote = response.data?.article || response.data || {};
     return this.prisma.blogRemotePost.update({
-      where: { id: postId },
+      where: { organizationId, id: postId },
       data: {
         ...(dto.title !== undefined ? { remoteTitle: dto.title.trim() } : {}),
         ...(dto.status !== undefined
@@ -133,7 +133,7 @@ export class BlogPublishingService {
     const post = await this.getRemotePost(organizationId, postId);
     const destination = await this.getDestination(organizationId, post.destinationId);
     await this.deleteRemote(destination, post.remoteId);
-    await this.prisma.blogRemotePost.delete({ where: { id: postId } });
+    await this.prisma.blogRemotePost.delete({ where: { organizationId, id: postId } });
     return { deleted: true };
   }
 
@@ -184,7 +184,7 @@ export class BlogPublishingService {
   async listCategoryMappings(organizationId: string, destinationId: string) {
     await this.getDestination(organizationId, destinationId);
     return this.prisma.blogCategoryMapping.findMany({
-      where: { destinationId },
+      where: { destinationId, organizationId },
       orderBy: { localCategory: 'asc' },
     });
   }
@@ -198,10 +198,11 @@ export class BlogPublishingService {
     const localCategory = dto.localCategory.trim();
     if (!localCategory) throw new BadRequestException('A local category is required.');
     return this.prisma.blogCategoryMapping.upsert({
-      where: { destinationId_localCategory: { destinationId, localCategory } },
+      where: { destinationId_localCategory: { destinationId, localCategory }, organizationId },
       update: { remoteId: dto.remoteId.trim(), remoteName: dto.remoteName.trim() },
       create: {
         destinationId,
+        organizationId,
         localCategory,
         remoteId: dto.remoteId.trim(),
         remoteName: dto.remoteName.trim(),
@@ -212,7 +213,7 @@ export class BlogPublishingService {
   async deleteCategoryMapping(organizationId: string, destinationId: string, mappingId: string) {
     await this.getDestination(organizationId, destinationId);
     const deleted = await this.prisma.blogCategoryMapping.deleteMany({
-      where: { id: mappingId, destinationId },
+      where: { id: mappingId, destinationId, organizationId },
     });
     if (deleted.count !== 1) throw new NotFoundException('Category mapping not found');
     return { deleted: true };
@@ -277,7 +278,7 @@ export class BlogPublishingService {
   }
 
   async getDestination(organizationId: string, destinationId: string) {
-    const destination = await this.prisma.blogDestination.findUnique({ where: { id: destinationId } });
+    const destination = await this.prisma.blogDestination.findUnique({ where: { organizationId, id: destinationId } });
     if (!destination || destination.organizationId !== organizationId) {
       throw new NotFoundException('Destination not found');
     }
@@ -292,7 +293,7 @@ export class BlogPublishingService {
     await this.getDestination(organizationId, destinationId);
     if (dto.endpointUrl) await this.urlSecurity.validateUrl(dto.endpointUrl);
     const updated = await this.prisma.blogDestination.update({
-      where: { id: destinationId },
+      where: { organizationId, id: destinationId },
       data: {
         ...(dto.label !== undefined && { label: dto.label }),
         ...(dto.endpointUrl !== undefined && { endpointUrl: dto.endpointUrl }),
@@ -311,7 +312,7 @@ export class BlogPublishingService {
 
   async deleteDestination(organizationId: string, destinationId: string) {
     await this.getDestination(organizationId, destinationId);
-    await this.prisma.blogDestination.delete({ where: { id: destinationId } });
+    await this.prisma.blogDestination.delete({ where: { organizationId, id: destinationId } });
     return { deleted: true };
   }
 
@@ -327,7 +328,7 @@ export class BlogPublishingService {
       message = this.errorMessage(error);
     }
     await this.prisma.blogDestination.update({
-      where: { id: destination.id },
+      where: { organizationId, id: destination.id },
       data: { lastTestedAt: new Date(), lastTestSuccess: success },
     });
     return { success, message };
@@ -341,7 +342,7 @@ export class BlogPublishingService {
     publishedAs: 'draft' | 'live' = 'draft',
   ) {
     const [blog, destination] = await Promise.all([
-      this.prisma.blogDocument.findUnique({ where: { id: blogId } }),
+      this.prisma.blogDocument.findUnique({ where: { organizationId, id: blogId } }),
       this.getDestination(organizationId, destinationId),
     ]);
     if (!blog || blog.organizationId !== organizationId) {
@@ -365,6 +366,7 @@ export class BlogPublishingService {
       const categoryMappings = await this.prisma.blogCategoryMapping.findMany({
         where: {
           destinationId,
+          organizationId,
           localCategory: { in: blog.keywords },
         },
         select: { remoteId: true },
@@ -381,7 +383,7 @@ export class BlogPublishingService {
         publishedAs,
       });
       const updated = await this.prisma.blogPublication.update({
-        where: { id: publication.id },
+        where: { organizationId, id: publication.id },
         data: {
           status: 'PUBLISHED',
           remotePostId: result.id,
@@ -416,7 +418,7 @@ export class BlogPublishingService {
     } catch (error) {
       const message = this.errorMessage(error);
       await this.prisma.blogPublication.update({
-        where: { id: publication.id },
+        where: { organizationId, id: publication.id },
         data: { status: 'FAILED', errorMessage: message.slice(0, 1000) },
       });
       this.logger.error({ event: 'blog_publish_failed', publicationId: publication.id, message });

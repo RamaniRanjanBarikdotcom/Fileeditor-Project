@@ -108,7 +108,7 @@ export class BlogProvidersService {
 
   async getProvider(organizationId: string, providerId: string) {
     const provider = await this.prisma.blogProviderCredential.findUnique({
-      where: { id: providerId },
+      where: { organizationId, id: providerId },
     });
 
     if (!provider || provider.organizationId !== organizationId) {
@@ -157,7 +157,7 @@ export class BlogProvidersService {
     }
 
     const updated = await this.prisma.blogProviderCredential.update({
-      where: { id: providerId },
+      where: { organizationId, id: providerId },
       data: updateData,
     });
 
@@ -180,7 +180,7 @@ export class BlogProvidersService {
     await this.getProvider(organizationId, providerId); // Ensure it exists and belongs to org
     
     await this.prisma.blogProviderCredential.delete({
-      where: { id: providerId },
+      where: { organizationId, id: providerId },
     });
     
     return { success: true };
@@ -196,7 +196,7 @@ export class BlogProvidersService {
       endpoint: provider.customEndpoint || undefined,
     });
     await this.prisma.blogProviderCredential.update({
-      where: { id: provider.id },
+      where: { organizationId, id: provider.id },
       data: { lastTestedAt: new Date(), lastTestSuccess: testResult.success },
     });
     return testResult;

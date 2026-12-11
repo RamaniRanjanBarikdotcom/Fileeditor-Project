@@ -548,6 +548,7 @@ model Subscription {
 }
 
 model SubscriptionEvent {
+  organizationId String? @map("org_id")
   id             String   @id @default(uuid())
   subscriptionId String   @map("subscription_id")
   eventType      String   @map("event_type")
@@ -557,6 +558,7 @@ model SubscriptionEvent {
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
   @@index([subscriptionId])
+  @@index([organizationId, createdAt])
   @@map("subscription_events")
   @@schema("public")
 }
@@ -826,6 +828,7 @@ model BlogRevision {
   blog BlogDocument @relation(fields: [blogId], references: [id], onDelete: Cascade)
 
   @@index([blogId, version])
+  @@index([organizationId, createdAt])
   @@map("blog_revisions")
   @@schema("public")
 }
@@ -927,6 +930,7 @@ model BlogDestination {
 }
 
 model BlogCategoryMapping {
+  organizationId String? @map("org_id")
   id            String   @id @default(uuid())
   destinationId String   @map("destination_id")
   localCategory String   @map("local_category")
@@ -937,6 +941,7 @@ model BlogCategoryMapping {
   destination BlogDestination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
 
   @@unique([destinationId, localCategory])
+  @@index([organizationId, createdAt])
   @@map("blog_category_mappings")
   @@schema("public")
 }
@@ -1031,6 +1036,7 @@ model BlogSchedule {
 }
 
 model BlogScheduleRun {
+  organizationId String? @map("org_id")
   id           String    @id @default(uuid())
   scheduleId   String    @map("schedule_id")
   startedAt    DateTime  @map("started_at")
@@ -1043,6 +1049,7 @@ model BlogScheduleRun {
   schedule BlogSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
 
   @@index([scheduleId, createdAt])
+  @@index([organizationId, createdAt])
   @@map("blog_schedule_runs")
   @@schema("public")
 }
@@ -1092,6 +1099,7 @@ model BlogProductCollection {
 }
 
 model BlogProduct {
+  organizationId String? @map("org_id")
   id            String    @id @default(uuid())
   collectionId  String    @map("collection_id")
   externalId    String?   @map("external_id")
@@ -1112,6 +1120,7 @@ model BlogProduct {
 
   @@unique([collectionId, externalId])
   @@index([collectionId])
+  @@index([organizationId, createdAt])
   @@map("blog_products")
   @@schema("public")
 }
@@ -1594,6 +1603,7 @@ model ConversionJob {
 }
 
 model ConversionEvent {
+  organizationId String? @map("org_id")
   id              String   @id @default(uuid())
   conversionJobId String   @map("conversion_job_id")
   eventType       String   @map("event_type")
@@ -1604,11 +1614,13 @@ model ConversionEvent {
   conversionJob ConversionJob @relation(fields: [conversionJobId], references: [id], onDelete: Cascade)
 
   @@index([conversionJobId])
+  @@index([organizationId, createdAt])
   @@map("conversion_events")
   @@schema("public")
 }
 
 model OutboxEvent {
+  organizationId String? @map("org_id")
   id            String       @id @default(uuid())
   aggregateType String       @map("aggregate_type")
   aggregateId   String       @map("aggregate_id")
@@ -1624,6 +1636,7 @@ model OutboxEvent {
 
   @@unique([aggregateType, aggregateId, eventType])
   @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
   @@map("outbox_events")
   @@schema("public")
 }
@@ -1642,6 +1655,7 @@ model Template {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId, createdAt])
   @@map("templates")
   @@schema("public")
 }
@@ -1660,6 +1674,7 @@ model ConversionPreset {
   organization Organization @relation(fields: [organizationId], references: [id])
   user         User         @relation(fields: [userId], references: [id])
 
+  @@index([organizationId, createdAt])
   @@map("conversion_presets")
   @@schema("public")
 }
@@ -1679,6 +1694,7 @@ model ApiKey {
   organization Organization @relation(fields: [organizationId], references: [id])
   createdBy    User         @relation(fields: [createdByUserId], references: [id])
 
+  @@index([organizationId, createdAt])
   @@map("api_keys")
   @@schema("public")
 }
@@ -2101,6 +2117,7 @@ model InvDocument {
 }
 
 model InvDocumentLine {
+  organizationId String? @map("org_id")
   id               String   @id @default(uuid())
   documentId       String   @map("document_id")
   position         Int
@@ -2129,6 +2146,7 @@ model InvDocumentLine {
 
   @@index([documentId, position])
   @@index([itemId])
+  @@index([organizationId, position])
   @@map("inv_document_lines")
   @@schema("public")
 }

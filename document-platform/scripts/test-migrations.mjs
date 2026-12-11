@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { loadEnvFile } from 'node:process';
@@ -74,6 +75,34 @@ async function assertSchemaRoles(client) {
   }), (error) => error.meta?.code === '42501');
 }
 
+async function assertTenantInheritance(client) {
+  const collectionId = randomUUID();
+  const productId = randomUUID();
+  const orgId = randomUUID();
+  const userId = randomUUID();
+  await client.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      INSERT INTO public.users (id, email, password_hash, updated_at)
+      VALUES (${userId}, ${`schema-test-${userId}@example.test`}, 'fixture', now())
+    `;
+    await tx.$executeRaw`
+      INSERT INTO public.organizations (id, slug, name, owner_user_id, updated_at)
+      VALUES (${orgId}, ${orgId}, 'Fixture workspace', ${userId}, now())
+    `;
+    await tx.$executeRaw`
+      INSERT INTO public.blog_product_collections (id, organization_id, name, updated_at)
+      VALUES (${collectionId}, ${orgId}, 'Fixture collection', now())
+    `;
+    await tx.$executeRaw`
+      INSERT INTO public.blog_products (id, collection_id, title, org_id, updated_at)
+      VALUES (${productId}, ${collectionId}, 'Fixture product', 'untrusted', now())
+    `;
+    const tenantView = await tx.blogProduct.findMany({ where: { organizationId: orgId }, select: { id: true } });
+    assert.deepEqual(tenantView, [{ id: productId }]);
+    assert.equal(await tx.blogProduct.count({ where: { id: productId, organizationId: 'untrusted' } }), 0);
+  });
+}
+
 async function assertReady(url) {
   const client = new PrismaClient({ datasourceUrl: url });
   try {
@@ -85,6 +114,7 @@ async function assertReady(url) {
     assert.deepEqual(namespaces.map(({ schema_name }) => schema_name),
       ['blog', 'commerce', 'docs', 'invoice', 'memory', 'platform', 'scraper']);
     await assertSchemaRoles(client);
+    await assertTenantInheritance(client);
     const familyColumns = await client.$queryRawUnsafe(
       "SELECT count(*)::int AS count FROM information_schema.columns WHERE table_schema='public' AND table_name='refresh_sessions' AND column_name='family_id' AND is_nullable='NO'",
     );

@@ -279,11 +279,11 @@ export class BlogStudioProcessor extends WorkerHost {
     }
     await this.prisma.$transaction([
       this.prisma.blogSchedule.update({
-        where: { id: schedule.scheduleId },
+        where: { id: schedule.scheduleId, organizationId: record.organizationId },
         data: { status: 'COMPLETED', blogId },
       }),
       this.prisma.blogScheduleRun.update({
-        where: { id: schedule.runId },
+        where: { id: schedule.runId, organizationId: record.organizationId },
         data: {
           completedAt: new Date(),
           succeeded: true,
@@ -294,7 +294,7 @@ export class BlogStudioProcessor extends WorkerHost {
   }
 
   private async failScheduledGeneration(
-    record: { inputJson: Prisma.JsonValue },
+    record: { organizationId: string; inputJson: Prisma.JsonValue },
     error: unknown,
   ) {
     const schedule = (record.inputJson as any)?.__schedule;
@@ -302,11 +302,11 @@ export class BlogStudioProcessor extends WorkerHost {
     const message = error instanceof Error ? error.message : 'Generation failed.';
     await this.prisma.$transaction([
       this.prisma.blogSchedule.update({
-        where: { id: schedule.scheduleId },
+        where: { id: schedule.scheduleId, organizationId: record.organizationId },
         data: { status: 'FAILED' },
       }),
       this.prisma.blogScheduleRun.update({
-        where: { id: schedule.runId },
+        where: { id: schedule.runId, organizationId: record.organizationId },
         data: { completedAt: new Date(), succeeded: false, errorMessage: message.slice(0, 1000) },
       }),
     ]);

@@ -68,7 +68,7 @@ export class BlogSchedulerService {
     );
 
     await this.prisma.blogSchedule.update({
-      where: { id: schedule.id },
+      where: { id: schedule.id, organizationId },
       data: { queueJobId: job.id },
     });
 
@@ -77,7 +77,7 @@ export class BlogSchedulerService {
 
   async cancelSchedule(organizationId: string, scheduleId: string) {
     const schedule = await this.prisma.blogSchedule.findUnique({
-      where: { id: scheduleId },
+      where: { id: scheduleId, organizationId },
     });
 
     if (!schedule || schedule.organizationId !== organizationId) {
@@ -100,7 +100,7 @@ export class BlogSchedulerService {
     }
 
     return this.prisma.blogSchedule.update({
-      where: { id: scheduleId },
+      where: { id: scheduleId, organizationId },
       data: { status: 'CANCELLED' },
     });
   }
@@ -126,7 +126,7 @@ export class BlogSchedulerService {
       if (previousJob) await previousJob.remove();
     }
     const updated = await this.prisma.blogSchedule.update({
-      where: { id: scheduleId },
+      where: { id: scheduleId, organizationId },
       data: {
         scheduledAt,
         ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
@@ -145,7 +145,7 @@ export class BlogSchedulerService {
       },
     );
     return this.prisma.blogSchedule.update({
-      where: { id: updated.id },
+      where: { organizationId, id: updated.id },
       data: { queueJobId: queueJob.id },
     });
   }
@@ -162,7 +162,7 @@ export class BlogSchedulerService {
       const queueJob = await this.blogQueue.getJob(schedule.queueJobId);
       if (queueJob) await queueJob.remove().catch(() => undefined);
     }
-    await this.prisma.blogSchedule.delete({ where: { id: scheduleId } });
+    await this.prisma.blogSchedule.delete({ where: { id: scheduleId, organizationId } });
     return { deleted: true };
   }
 
@@ -172,10 +172,10 @@ export class BlogSchedulerService {
     });
     if (!schedule) return { skipped: true };
     const run = await this.prisma.blogScheduleRun.create({
-      data: { scheduleId, startedAt: new Date() },
+      data: { scheduleId, organizationId, startedAt: new Date() },
     });
     await this.prisma.blogSchedule.update({
-      where: { id: scheduleId },
+      where: { id: scheduleId, organizationId },
       data: { status: 'RUNNING' },
     });
     try {
@@ -190,7 +190,7 @@ export class BlogSchedulerService {
           schedule.destinationId,
           schedule.autoPublish ? 'live' : 'draft',
         );
-        await this.finishSchedule(schedule.id, run.id, { publicationId: publication.id });
+        await this.finishSchedule(organizationId, schedule.id, run.id, { publicationId: publication.id });
         return { publicationId: publication.id };
       }
 
@@ -225,11 +225,11 @@ export class BlogSchedulerService {
       const message = error instanceof Error ? error.message : 'Scheduled operation failed.';
       await this.prisma.$transaction([
         this.prisma.blogSchedule.update({
-          where: { id: schedule.id },
+          where: { id: schedule.id, organizationId },
           data: { status: 'FAILED' },
         }),
         this.prisma.blogScheduleRun.update({
-          where: { id: run.id },
+          where: { id: run.id, organizationId },
           data: { completedAt: new Date(), succeeded: false, errorMessage: message.slice(0, 1000) },
         }),
       ]);
@@ -237,11 +237,11 @@ export class BlogSchedulerService {
     }
   }
 
-  private async finishSchedule(scheduleId: string, runId: string, result: Record<string, unknown>) {
+  private async finishSchedule(organizationId: string, scheduleId: string, runId: string, result: Record<string, unknown>) {
     await this.prisma.$transaction([
-      this.prisma.blogSchedule.update({ where: { id: scheduleId }, data: { status: 'COMPLETED' } }),
+      this.prisma.blogSchedule.update({ where: { id: scheduleId, organizationId }, data: { status: 'COMPLETED' } }),
       this.prisma.blogScheduleRun.update({
-        where: { id: runId },
+        where: { id: runId, organizationId },
         data: { completedAt: new Date(), succeeded: true, resultJson: result as any },
       }),
     ]);
@@ -284,7 +284,7 @@ export class BlogSchedulerService {
               },
             });
             await this.prisma.blogSchedule.update({
-              where: { id: created.id },
+              where: { organizationId, id: created.id },
               data: { csvImportId: importRecord.id },
             });
             createdCount++;
@@ -296,7 +296,7 @@ export class BlogSchedulerService {
     }
 
     return this.prisma.blogCsvImport.update({
-      where: { id: importRecord.id },
+      where: { organizationId, id: importRecord.id },
       data: {
         status: 'completed',
         validCount: createdCount,

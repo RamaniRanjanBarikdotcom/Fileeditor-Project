@@ -79,7 +79,7 @@ export class RecurringService {
     const profile = await this.prisma.invRecurringProfile.findFirst({ where: { id, organizationId } });
     if (!profile) throw new NotFoundException('Recurring invoice not found.');
     return this.prisma.invRecurringProfile.update({
-      where: { id },
+      where: { organizationId, id },
       data: {
         active: dto.active ?? profile.active,
         autoIssue: dto.autoIssue ?? profile.autoIssue,

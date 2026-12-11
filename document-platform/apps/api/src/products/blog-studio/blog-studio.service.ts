@@ -196,7 +196,7 @@ export class BlogStudioService {
   async deleteBlog(userId: string, organizationId: string, id: string) {
     await this.getBlog(userId, organizationId, id);
     await this.prisma.blogDocument.update({
-      where: { id },
+      where: { organizationId, id },
       data: { status: BlogDocumentStatus.DELETED, deletedAt: new Date() },
     });
     await this.audit(organizationId, userId, 'BLOG_DELETED', id);
@@ -277,7 +277,7 @@ export class BlogStudioService {
           userId, organizationId, fullHtml(blog.title, blog.html), dto.format,
         );
         await this.prisma.blogExport.update({
-          where: { id: exportRecord.id },
+          where: { organizationId, id: exportRecord.id },
           data: { status: 'QUEUED', storageKey: `conversion:${conversion.id}` },
         });
         await this.audit(organizationId, userId, 'BLOG_EXPORT_QUEUED', id, {
@@ -298,7 +298,7 @@ export class BlogStudioService {
       const key = this.storage.generateStorageKey(organizationId, userId, 'outputs', extension);
       await this.storage.upload('outputs', key, body, mimeType);
       await this.prisma.blogExport.update({
-        where: { id: exportRecord.id },
+        where: { organizationId, id: exportRecord.id },
         data: { status: 'COMPLETED', storageKey: key, mimeType, completedAt: new Date() },
       });
       const url = await this.storage.getSignedDownloadUrl(
@@ -317,7 +317,7 @@ export class BlogStudioService {
       };
     } catch (error) {
       await this.prisma.blogExport.update({
-        where: { id: exportRecord.id },
+        where: { organizationId, id: exportRecord.id },
         data: {
           status: 'FAILED',
           errorMessage: error instanceof Error ? error.message.slice(0, 1_000) : 'Export failed.',
@@ -346,7 +346,7 @@ export class BlogStudioService {
       if (conversion.status === 'COMPLETED') {
         const url = await this.conversions.getDownloadUrl(conversionId, organizationId, userId);
         await this.prisma.blogExport.updateMany({
-          where: { id: record.id, status: { not: 'COMPLETED' } },
+          where: { organizationId, id: record.id, status: { not: 'COMPLETED' } },
           data: { status: 'COMPLETED', completedAt: new Date(), errorMessage: null },
         });
         return {
@@ -361,7 +361,7 @@ export class BlogStudioService {
       if (['FAILED', 'CANCELLED', 'EXPIRED'].includes(conversion.status)) {
         const message = conversion.errorMessage || `Document conversion ${conversion.status.toLowerCase()}.`;
         await this.prisma.blogExport.updateMany({
-          where: { id: record.id, status: { not: 'FAILED' } },
+          where: { organizationId, id: record.id, status: { not: 'FAILED' } },
           data: { status: 'FAILED', errorMessage: message, completedAt: new Date() },
         });
         return { id: record.id, format: record.format, status: 'FAILED', error: message };

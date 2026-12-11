@@ -47,7 +47,7 @@ export class BlogImagesService {
         where: { organizationId, blogId, isFeatured: true },
         data: { isFeatured: false },
       });
-      return tx.blogImage.update({ where: { id: image.id }, data: { isFeatured: true } });
+      return tx.blogImage.update({ where: { organizationId, id: image.id }, data: { isFeatured: true } });
     });
   }
 
@@ -57,7 +57,7 @@ export class BlogImagesService {
     blogId: string,
     dto: BlogImageDto,
   ) {
-    const blog = await this.prisma.blogDocument.findUnique({ where: { id: blogId } });
+    const blog = await this.prisma.blogDocument.findUnique({ where: { organizationId, id: blogId } });
     if (!blog || blog.organizationId !== organizationId) throw new NotFoundException('Blog not found');
 
     const apiKey = this.config.get<string>('AI_API_KEY');
@@ -164,12 +164,12 @@ export class BlogImagesService {
   async deleteImage(organizationId: string, blogId: string, imageId: string) {
     const image = await this.getImage(organizationId, blogId, imageId);
     await this.filesService.deleteGeneratedAsset(image.storageKey).catch(() => undefined);
-    await this.prisma.blogImage.delete({ where: { id: imageId } });
+    await this.prisma.blogImage.delete({ where: { organizationId, id: imageId } });
     return { deleted: true };
   }
 
   private async getImage(organizationId: string, blogId: string, imageId: string) {
-    const image = await this.prisma.blogImage.findUnique({ where: { id: imageId } });
+    const image = await this.prisma.blogImage.findUnique({ where: { organizationId, id: imageId } });
     if (!image || image.organizationId !== organizationId || image.blogId !== blogId) {
       throw new NotFoundException('Image not found for this blog');
     }
