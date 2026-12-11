@@ -20,8 +20,8 @@ Web build baseline is 3,836,605 bytes across generated static JavaScript chunks.
 
 | Task | Status | Commit | Tests | Notes |
 | --- | --- | --- | --- | --- |
-| A1 Current inventory | DONE | task commit | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
-| A2 Architecture and ADRs | TODO | | | |
+| A1 Current inventory | DONE | f5a1efb | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
+| A2 Architecture and ADRs | DONE | task commit | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
 | B1 Platform SDK | TODO | | | |
 | B2 API boundaries | TODO | | | |
 | C1 Prisma multi-schema | TODO | | | |

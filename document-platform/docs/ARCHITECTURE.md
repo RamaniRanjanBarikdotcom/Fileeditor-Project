@@ -1,4 +1,41 @@
-# AppToolkitLab architecture
+# AppToolkitLab target architecture
+
+AppToolkitLab has one platform core and independently deployable products.
+The core owns identity, organizations, billing, entitlements, usage, credits,
+notifications, feature flags, admin and audit. Products use the
+`@docconv/platform-sdk` contract for these services. Product code owns its routes,
+data and worker lifecycle.
+
+| Product | Data schema | Runtime |
+| --- | --- | --- |
+| Public document tools | `docs` | Next.js landing pages and browser tools, docs API and conversion workers |
+| Blog Studio | `blog` | Opt-in API and generation workers |
+| Invoice Studio | `invoice` | Opt-in API and scheduled automation |
+| AI memory | `memory` | Opt-in API and maintenance workers |
+| Scraper | `scraper` | Isolated API queue, worker and filtered egress |
+| Commerce Seller Tools | `commerce` | Opt-in connectors, tenant sync workers and signed exports |
+| Platform core | `platform` | NestJS API, billing events and shared SDK services |
+
+The product registry describes routes, flags and access entitlements for the
+launcher. PostgreSQL holds durable state, Redis carries queues and caches, and
+S3-compatible storage holds files and time-limited exports. Products exchange
+organization and user IDs through core contracts. Queue ownership, tenant
+fairness and resource ceilings are deployment settings.
+
+## Decisions
+
+- [ADR 001 Hub-and-spoke core](adr/001-platform-core.md)
+- [ADR 002 Entitlements](adr/002-entitlements.md)
+- [ADR 003 Postgres schemas](adr/003-postgres-schemas.md)
+- [ADR 004 Queue ownership and fairness](adr/004-queues.md)
+- [ADR 005 Scraper isolation](adr/005-scraper-isolation.md)
+- [ADR 006 Commerce deployment](adr/006-commerce-deployment.md)
+
+## Current deployment
+
+See [the baseline inventory](CURRENT-STATE.md) for existing ownership and
+[Docker networks](NETWORKS.md) for the verified local topology. The following
+runtime details apply during the transition.
 
 AppToolkitLab is a pnpm workspace. The Next.js web app handles local tools in the
 browser and calls the NestJS API for accounts, files, server conversion, optional
