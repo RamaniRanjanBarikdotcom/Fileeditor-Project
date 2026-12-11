@@ -1,3 +1,5 @@
+import { conversionPreviousStates } from '@docconv/shared-types';
+import { ReservationStatus } from '@prisma/client';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FileStatus, JobStatus } from '@prisma/client';
@@ -55,24 +57,29 @@ export class TempFileCleanupService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // Only mark unfinished jobs that were stuck in QUEUED or PROCESSING past their expiry as EXPIRED.
-    // Completed jobs retain COMPLETED status in user history while their expired file assets are cleared.
-    const expiredJobs = await this.prisma.conversionJob.updateMany({
-      where: {
-        expiresAt: { lte: now },
-        status: { in: [JobStatus.QUEUED, JobStatus.PROCESSING] },
-      },
-      data: {
-        status: JobStatus.EXPIRED,
-        completedAt: now,
-        errorCode: 'EXPIRED',
-        errorMessage: 'The conversion job timed out before completion.',
-      },
+    const expired = await this.prisma.$transaction(async (tx) => {
+      const jobs = await tx.conversionJob.updateManyAndReturn({
+        where: { expiresAt: { lte: now }, status: { in: conversionPreviousStates('EXPIRED') } },
+        data: {
+          status: JobStatus.EXPIRED,
+          completedAt: now,
+          errorCode: 'EXPIRED',
+          errorMessage: 'The conversion expired before a worker could start it.',
+        },
+        select: { id: true },
+      });
+      if (jobs.length) {
+        await tx.quotaReservation.updateMany({
+          where: { conversionJobId: { in: jobs.map(({ id }) => id) }, status: ReservationStatus.RESERVED },
+          data: { status: ReservationStatus.RELEASED, settledAt: now },
+        });
+      }
+      return jobs.length;
     });
-    if (deletedFiles || expiredJobs.count) {
-      apiLogger.info({ deletedFiles, expiredJobs: expiredJobs.count }, 'Temporary data cleanup completed');
+    if (deletedFiles || expired) {
+      apiLogger.info({ deletedFiles, expiredJobs: expired }, 'Temporary data cleanup completed');
     }
-    return { files: deletedFiles, jobs: expiredJobs.count };
+    return { files: deletedFiles, jobs: expired };
   }
 
   private bucketForKey(key: string): BucketType {

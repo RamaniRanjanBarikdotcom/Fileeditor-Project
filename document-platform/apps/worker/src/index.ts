@@ -27,6 +27,8 @@ import { streamToValidatedBuffer } from './output-validator';
 import IORedis from 'ioredis';
 import { addAbortSignal, Readable } from 'stream';
 import { conversionTimeoutMs } from './child-process';
+import { claimConversion, conversionOutputKey, transitionConversion } from './job-state';
+import { startJobRecovery } from './job-recovery';
 import { text } from 'stream/consumers';
 import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
@@ -74,14 +76,13 @@ const processJob = async (job: Job) => {
     include: { sourceFile: true },
   });
 
-  if (!conversionJob || !conversionJob.sourceFile) {
-    throw new Error(`Job ${jobId} or associated file not found in DB`);
+  const startedAt = new Date(processingStartedAt);
+  if (!conversionJob || !await claimConversion(prisma, jobId, conversionJob.attemptCount, startedAt)) {
+    logger.info({ jobId, status: conversionJob?.status }, 'Skipping unclaimed conversion delivery');
+    return { skipped: true };
   }
-
-  if (conversionJob.status === JobStatus.CANCELLED || conversionJob.status === JobStatus.COMPLETED) {
-    logger.info({ jobId, status: conversionJob.status }, 'Skipping terminal conversion job');
-    return { success: conversionJob.status === JobStatus.COMPLETED, cancelled: conversionJob.status === JobStatus.CANCELLED };
-  }
+  const owner = { id: jobId, startedAt, attemptCount: conversionJob.attemptCount + 1 };
+  let uncommittedOutput: string | undefined;
 
   const cancellationKey = `conversion:cancel:${jobId}`;
   // Out-of-band password for Protect/Unlock (see ConversionsService).
@@ -95,26 +96,17 @@ const processJob = async (job: Job) => {
     checkingCancellation = true;
     try {
       if ((await redis.exists(cancellationKey)) > 0) cancellationController.abort();
+    } catch (err) {
+      logger.warn({ jobId, err }, 'Conversion cancellation check failed');
     } finally {
       checkingCancellation = false;
     }
   };
-  await checkCancellation();
-  if (cancellationController.signal.aborted) return { success: false, cancelled: true };
   const cancellationInterval = setInterval(() => void checkCancellation(), 500);
   cancellationInterval.unref();
 
   try {
-    // 2. Update status to PROCESSING
-    await prisma.conversionJob.update({
-      where: { id: jobId },
-      data: {
-        status: JobStatus.PROCESSING,
-        startedAt: new Date(),
-        progress: 10,
-        attemptCount: { increment: 1 },
-      },
-    });
+    conversionSignal.throwIfAborted();
 
     // 3. Download the original file stream
     const fileStream = addAbortSignal(
@@ -122,8 +114,8 @@ const processJob = async (job: Job) => {
       await storage.download('inputs', conversionJob.sourceFile.storageKey, conversionSignal),
     );
 
-    await prisma.conversionJob.update({
-      where: { id: jobId },
+    await prisma.conversionJob.updateMany({
+      where: { ...owner, status: JobStatus.PROCESSING },
       data: { progress: 30 },
     });
 
@@ -262,16 +254,10 @@ const processJob = async (job: Job) => {
       throw new Error(`Unsupported engine: ${engine} for ${sFmt} -> ${tFmt}`);
     }
 
-    const latest = await prisma.conversionJob.findUnique({ where: { id: jobId }, select: { status: true } });
-    if (latest?.status === JobStatus.CANCELLED) {
-      logger.info({ jobId }, 'Discarding output for cancelled job');
-      return { success: false, cancelled: true };
+    if (!await transitionConversion(prisma, owner, 'OUTPUT_VALIDATION', { progress: 70 })) {
+      outputStream.destroy();
+      return { skipped: true };
     }
-
-    await prisma.conversionJob.update({
-      where: { id: jobId },
-      data: { status: JobStatus.OUTPUT_VALIDATION, progress: 70 },
-    });
 
     // Buffer with a hard limit so the output can be validated before it is
     // persisted or marked successful.
@@ -288,23 +274,18 @@ const processJob = async (job: Job) => {
       '.' +
       outputExtension;
     const mimeType = MIME_TYPES[targetFmt] || 'application/octet-stream';
-    const outputKey = storage.generateStorageKey(
-      conversionJob.organizationId,
-      conversionJob.userId,
-      'outputs',
-      outputExtension,
-    );
-
+    const outputKey = conversionOutputKey({ ...conversionJob, attemptCount: owner.attemptCount });
+    uncommittedOutput = outputKey;
     await storage.upload('outputs', outputKey, outputBuffer, mimeType, undefined, conversionSignal);
-    await checkCancellation();
-    if (conversionSignal.aborted) {
-      await storage.delete('outputs', outputKey).catch(() => undefined);
-      throw new Error('Conversion cancelled');
-    }
+    conversionSignal.throwIfAborted();
 
-    let outputFile;
-    try {
-      outputFile = await prisma.storedFile.create({
+    // The output row, terminal state, quota and usage become visible together.
+    const completed = await prisma.$transaction(async (tx) => {
+      const completedAt = new Date();
+      if (!await transitionConversion(tx, owner, 'COMPLETED', { completedAt, progress: 100 })) {
+        return false;
+      }
+      const outputFile = await tx.storedFile.create({
         data: {
           organizationId: conversionJob.organizationId,
           userId: conversionJob.userId,
@@ -319,46 +300,23 @@ const processJob = async (job: Job) => {
           ),
         },
       });
-    } catch (error) {
-      await storage.delete('outputs', outputKey).catch(() => undefined);
-      throw error;
-    }
-
-    await checkCancellation();
-    if (conversionSignal.aborted) {
-      await prisma.storedFile.delete({ where: { id: outputFile.id } }).catch(() => undefined);
-      await storage.delete('outputs', outputKey).catch(() => undefined);
-      throw new Error('Conversion cancelled');
-    }
-
-    const reservation = await prisma.quotaReservation.findFirst({
-      where: { conversionJobId: jobId },
-      select: { unitsReserved: true },
-    });
-
-    // 7. Update DB with completion, settle quota, and persist billable usage.
-    await prisma.$transaction([
-      prisma.conversionJob.update({
-        where: { id: jobId },
-        data: {
-          status: JobStatus.COMPLETED,
-          completedAt: new Date(),
-          outputFileId: outputFile.id,
-          progress: 100,
-        },
-      }),
-      prisma.quotaReservation.updateMany({
+      await tx.conversionJob.update({ where: { id: jobId }, data: { outputFileId: outputFile.id } });
+      const reservation = await tx.quotaReservation.findFirst({
+        where: { conversionJobId: jobId },
+        select: { unitsReserved: true },
+      });
+      await tx.quotaReservation.updateMany({
         where: { conversionJobId: jobId, status: ReservationStatus.RESERVED },
-        data: { status: ReservationStatus.SETTLED, settledAt: new Date() },
-      }),
-      prisma.conversionEvent.create({
+        data: { status: ReservationStatus.SETTLED, settledAt: completedAt },
+      });
+      await tx.conversionEvent.create({
         data: {
           conversionJobId: jobId,
           eventType: 'CONVERSION_COMPLETED',
           message: 'Conversion completed successfully and quota settled.',
         },
-      }),
-      prisma.usageRecord.upsert({
+      });
+      await tx.usageRecord.upsert({
         where: { conversionJobId: jobId },
         update: {
           outputBytes: outputBuffer.length,
@@ -376,8 +334,11 @@ const processJob = async (job: Job) => {
           processingMs: Date.now() - processingStartedAt,
           units: reservation?.unitsReserved || 1,
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!completed) return { skipped: true };
+    uncommittedOutput = undefined;
 
     await redis.del(secretKey).catch(() => undefined);
     logger.info({ jobId }, 'Job completed successfully');
@@ -399,54 +360,47 @@ const processJob = async (job: Job) => {
     // waiting instead of reporting a failure that a retry may still recover.
     const retriable = !userMessage && RETRIABLE_ERROR_CODES.has(errorCode);
     const maxAttempts = Math.max(1, Number(job.opts.attempts || 1));
-    if (retriable && job.attemptsMade + 1 < maxAttempts) {
-      await prisma.$transaction([
-        prisma.conversionJob.update({
-          where: { id: jobId },
-          data: { status: JobStatus.QUEUED, progress: 0 },
-        }),
-        prisma.conversionEvent.create({
-          data: {
-            conversionJobId: jobId,
-            eventType: 'CONVERSION_RETRYING',
-            message: safeErrorMessage(errorCode, error),
-            metadataJson: { errorCode, attempt: job.attemptsMade + 1, maxAttempts },
-          },
-        }),
-      ]);
-      throw error;
-    }
-
-    await redis.del(secretKey).catch(() => undefined);
-    await prisma.$transaction([
-      prisma.conversionJob.update({
-        where: { id: jobId },
-        data: {
-          status: JobStatus.FAILED,
-          completedAt: new Date(),
-          errorCode,
-          errorMessage: failureMessage,
-        },
-      }),
-      prisma.quotaReservation.updateMany({
-        where: { conversionJobId: jobId, status: ReservationStatus.RESERVED },
-        data: { status: ReservationStatus.RELEASED, settledAt: new Date() },
-      }),
-      prisma.conversionEvent.create({
+    const willRetry = retriable && job.attemptsMade + 1 < maxAttempts;
+    const outcome = await prisma.$transaction(async (tx) => {
+      const status = willRetry ? 'QUEUED' : 'FAILED';
+      const changed = await transitionConversion(tx, owner, status, willRetry
+        ? { progress: 0, queuedAt: new Date(), startedAt: null }
+        : { completedAt: new Date(), errorCode, errorMessage: failureMessage });
+      if (!changed) return false;
+      if (!willRetry) {
+        await tx.quotaReservation.updateMany({
+          where: { conversionJobId: jobId, status: ReservationStatus.RESERVED },
+          data: { status: ReservationStatus.RELEASED, settledAt: new Date() },
+        });
+      }
+      await tx.conversionEvent.create({
         data: {
           conversionJobId: jobId,
-          eventType: 'CONVERSION_FAILED',
+          eventType: willRetry ? 'CONVERSION_RETRYING' : 'CONVERSION_FAILED',
           message: failureMessage,
-          metadataJson: { errorCode },
+          metadataJson: { errorCode, attempt: job.attemptsMade + 1, maxAttempts },
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!outcome) return { skipped: true };
+    if (!willRetry) await redis.del(secretKey).catch(() => undefined);
+    if (willRetry) throw error;
 
     // Deterministic failures (unsupported input, invalid output, encrypted
     // files) cannot succeed on retry, so stop BullMQ from re-running them.
-    throw retriable ? error : new UnrecoverableError(error?.message || String(error));
+    throw new UnrecoverableError(failureMessage);
   } finally {
     clearInterval(cancellationInterval);
+    if (uncommittedOutput) {
+      const record = await prisma.conversionJob.findUnique({
+        where: { id: jobId },
+        select: { outputFile: { select: { storageKey: true } } },
+      }).catch(() => undefined);
+      if (record && record.outputFile?.storageKey !== uncommittedOutput) {
+        await storage.delete('outputs', uncommittedOutput).catch(() => undefined);
+      }
+    }
     await redis.del(cancellationKey).catch(() => undefined);
   }
 };
@@ -517,6 +471,8 @@ if (process.env.FEATURE_BLOG_STUDIO_SCRAPING === 'true') {
   workers.push(storefront);
 }
 
+const stopRecovery = startJobRecovery(prisma, redis, storage);
+
 const HEARTBEAT_KEY = `worker:heartbeat:${os.hostname()}:${process.pid}`;
 
 const requiredEngineCommands: Record<string, { command: string; args: string[] }> = {
@@ -563,6 +519,7 @@ heartbeatInterval.unref();
 const shutdown = async () => {
   logger.info('Shutting down workers...');
   clearInterval(heartbeatInterval);
+  await stopRecovery();
   await Promise.all(workers.map((w) => w.close()));
   await redis.del(HEARTBEAT_KEY).catch(() => undefined);
   await redis.quit().catch(() => undefined);

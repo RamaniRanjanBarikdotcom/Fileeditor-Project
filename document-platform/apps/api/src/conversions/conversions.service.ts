@@ -1,4 +1,4 @@
-import { ErrorCode, uploadLimit } from '@docconv/shared-types';
+import { ErrorCode, conversionPreviousStates, uploadLimit } from '@docconv/shared-types';
 import {
   Injectable,
   NotFoundException,
@@ -465,9 +465,6 @@ export class ConversionsService implements OnModuleInit {
     if (job.status === JobStatus.CANCELLED) return { id: job.id, status: job.status };
 
     const queue = this.getQueueForEngine(job.engine || '');
-    await this.redis.set(`conversion:cancel:${job.id}`, '1', 600);
-    const queuedJob = await queue.getJob(job.id);
-    if (queuedJob) await queuedJob.remove().catch(() => undefined);
 
     const cancelled = await this.prisma.$transaction(async (tx) => {
       // Compare-and-set: the worker may have finished between the read above
@@ -475,7 +472,7 @@ export class ConversionsService implements OnModuleInit {
       const claimed = await tx.conversionJob.updateMany({
         where: {
           id: job.id,
-          status: { notIn: [JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.EXPIRED] },
+          status: { in: conversionPreviousStates('CANCELLED') },
         },
         data: {
           status: JobStatus.CANCELLED,
@@ -503,6 +500,11 @@ export class ConversionsService implements OnModuleInit {
       return updatedJob;
     });
 
+    if (cancelled.status === JobStatus.CANCELLED) {
+      await this.redis.set(`conversion:cancel:${job.id}`, '1', 600).catch(() => undefined);
+      const queuedJob = await queue.getJob(job.id).catch(() => null);
+      await queuedJob?.remove().catch(() => undefined);
+    }
     return { id: cancelled.id, status: cancelled.status };
   }
 
