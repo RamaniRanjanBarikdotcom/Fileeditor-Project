@@ -1,3 +1,4 @@
+import { load } from 'cheerio';
 import { Readable } from 'stream';
 import { safeRequest, type BlockedAddressLogger } from '@docconv/url-security';
 import { PandocAdapter } from './pandoc';
@@ -21,8 +22,11 @@ export class WebContentAdapter {
         .trim();
       return Readable.from(Buffer.from(text, 'utf8'));
     }
+    const document = targetFormat === 'docx'
+      ? await localizeWebImages(sanitized, page.url, maxBytes, signal, onBlocked)
+      : sanitized;
     return this.pandoc.convert(
-      Readable.from(Buffer.from(sanitized, 'utf8')),
+      Readable.from(Buffer.from(document, 'utf8')),
       'html',
       targetFormat === 'markdown' ? 'gfm' : targetFormat,
       signal,
@@ -63,9 +67,68 @@ export class WebContentAdapter {
 
 /** Resolve relative resources in captured pages when Chromium renders an uploaded HTML file. */
 export function withPageBase(html: string, url: string): string {
-  const escaped = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const baseTag = `<base href="${escaped}">`;
-  if (/<base\b/i.test(html)) return html.replace(/<base\b[^>]*>/i, baseTag);
-  if (/<head\b/i.test(html)) return html.replace(/<head\b[^>]*>/i, (head) => head + baseTag);
-  return `<head>${baseTag}</head>${html}`;
+  const document = load(html);
+  document('base').remove();
+  document('head').prepend(document('<base>').attr('href', url));
+  return document.html();
+}
+
+const supportedImageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const inlineImage = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i;
+
+export async function localizeWebImages(
+  html: string,
+  base: string,
+  maxBytes: number,
+  signal?: AbortSignal,
+  onBlocked?: BlockedAddressLogger,
+): Promise<string> {
+  const document = load(html);
+  let remaining = Math.min(maxBytes, 8 * 1024 * 1024);
+  let downloads = 0;
+  const localized = new Map<string, string>();
+  for (const image of document('img').toArray()) {
+    signal?.throwIfAborted();
+    const node = document(image);
+    const source = node.attr('src')?.trim();
+    node.removeAttr('srcset');
+    node.removeAttr('src');
+    if (!source || remaining < 1) continue;
+    if (inlineImage.test(source)) {
+      if (source.length <= remaining) {
+        remaining -= source.length;
+        node.attr('src', source);
+      }
+      continue;
+    }
+    try {
+      const url = new URL(source, base);
+      const cached = localized.get(url.href);
+      if (cached) {
+        if (cached.length <= remaining) {
+          remaining -= cached.length;
+          node.attr('src', cached);
+        }
+        continue;
+      }
+      if (++downloads > 24) continue;
+      const response = await safeRequest(url, {
+        signal,
+        onBlocked,
+        timeoutMs: 4_000,
+        maxBytes: Math.min(2 * 1024 * 1024, remaining),
+      });
+      const mime = String(response.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
+      if (response.status < 200 || response.status >= 300 || !mime || !supportedImageTypes.has(mime)) continue;
+      const encoded = `data:${mime};base64,${response.body.toString('base64')}`;
+      if (encoded.length > remaining) continue;
+      remaining -= encoded.length;
+      localized.set(url.href, encoded);
+      node.attr('src', encoded);
+    } catch {
+      // A blocked or unavailable image does not prevent the document from converting.
+    }
+  }
+  signal?.throwIfAborted();
+  return document.html();
 }

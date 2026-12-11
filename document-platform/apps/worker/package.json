@@ -20,6 +20,7 @@
     "@types/pdf-parse": "^1.1.5",
     "axios": "^1.6.8",
     "bullmq": "^5.7.8",
+    "cheerio": "^1.2.0",
     "docx": "^9.7.1",
     "dotenv": "^16.6.1",
     "form-data": "^4.0.0",

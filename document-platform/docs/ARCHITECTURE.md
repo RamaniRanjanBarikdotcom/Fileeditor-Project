@@ -26,7 +26,8 @@ restores missing deliveries. See [Conversion jobs](CONVERSION_JOBS.md).
 
 S3-compatible storage holds quarantine, conversion and generated assets. ClamAV
 scans uploads. Gotenberg provides Chromium and LibreOffice rendering. Pandoc,
-Poppler, Tesseract and PDF-to-DOCX tools run in the conversion worker. Blog
+Poppler, Tesseract and PDF-to-DOCX tools run in the conversion worker. Native deployments need a Pandoc build with embedded
+data files for sandboxed DOCX output. Blog
 generation, storefront scraping and memory jobs register when their products
 are enabled. See [Docker networks](NETWORKS.md) for service connectivity.
 
