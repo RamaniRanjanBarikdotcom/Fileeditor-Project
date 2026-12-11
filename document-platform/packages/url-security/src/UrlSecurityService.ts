@@ -5,6 +5,9 @@ import type { LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 
 const DNS_TIMEOUT_MS = 5_000;
+const GLOBAL_IPV6_NETWORK = ipaddr.IPv6.parse('2000::');
+const INTERNAL_HOSTNAMES = new Set(['localhost', 'metadata', 'metadata.google', 'instance-data']);
+const INTERNAL_HOST_SUFFIXES = ['.localhost', '.internal', '.local', '.home.arpa'];
 
 const messages = {
   INVALID_URL: 'Enter a valid URL without embedded credentials.',
@@ -31,14 +34,18 @@ export class UrlSecurityError extends Error {
 /** Only public unicast addresses may be used as outbound destinations. */
 export function isSafeIp(address: string): boolean {
   try {
-    return ipaddr.process(address).range() === 'unicast';
+    const ip = ipaddr.process(address);
+    if (ip.range() !== 'unicast') return false;
+    // The allocated global IPv6 space excludes deprecated IPv4-compatible
+    // forms and other unassigned space that the range classifier calls unicast.
+    return !(ip instanceof ipaddr.IPv6) || ip.match(GLOBAL_IPV6_NETWORK, 3);
   } catch {
     return false;
   }
 }
 
 function assertPublicHostname(hostname: string, onBlocked?: BlockedAddressLogger): void {
-  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.internal')) {
+  if (INTERNAL_HOSTNAMES.has(hostname) || INTERNAL_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
     throw new UrlSecurityError('BLOCKED_PRIVATE_NETWORK');
   }
   if (ipaddr.isValid(hostname) && !isSafeIp(hostname)) {
@@ -101,11 +108,11 @@ export function createSafeLookup(onBlocked?: BlockedAddressLogger): LookupFuncti
     void resolvePublicAddresses(hostname, onBlocked).then((answers) => {
       const family = Number(options.family) || 0;
       const matching = family ? answers.filter((answer) => answer.family === family) : answers;
-      if (!matching.length) {
+      const [first] = matching;
+      if (!first) {
         callback(new UrlSecurityError('DNS_FAILURE'), '', 0);
         return;
       }
-      const [first] = matching;
       if (options.all) callback(null, matching);
       else callback(null, first.address, first.family);
     }, (error: UrlSecurityError) => callback(error, '', 0));
