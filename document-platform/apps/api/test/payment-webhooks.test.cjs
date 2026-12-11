@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 require('reflect-metadata');
 
 const { BadRequestException } = require('@nestjs/common');
-const { WebhooksController } = require('../dist/payments/webhooks.controller');
+const { WebhooksController } = require('../dist/core/payments/webhooks.controller');
 
 function createHarness(overrides = {}) {
   const fulfilled = [];
@@ -125,7 +125,7 @@ test('Razorpay subscription events synchronize entitlement state once', async ()
   assert.equal(harness.updates.length, 1);
 });
 
-const { SaasSubscriptionsService } = require('../dist/payments/saas-subscriptions.service');
+const { SaasSubscriptionsService } = require('../dist/core/payments/saas-subscriptions.service');
 
 function subscriptionHarness(existing) {
   const upserts = [];

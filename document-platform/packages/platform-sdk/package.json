@@ -10,8 +10,11 @@
     "test": "tsc && node --test test/*.test.cjs"
   },
   "dependencies": {
+    "@docconv/shared-types": "workspace:*",
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
+    "@nestjs/passport": "^11.0.0",
+    "passport": "^0.7.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   }

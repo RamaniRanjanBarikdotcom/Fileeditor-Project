@@ -25,6 +25,7 @@
     "@docconv/invoice-templates": "workspace:*",
     "@docconv/logging": "workspace:*",
     "@docconv/pdf-render": "workspace:*",
+    "@docconv/platform-sdk": "workspace:*",
     "@docconv/processing-core": "workspace:*",
     "@docconv/shared-types": "workspace:*",
     "@docconv/storage": "workspace:*",

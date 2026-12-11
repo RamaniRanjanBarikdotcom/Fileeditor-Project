@@ -11,7 +11,7 @@
     "start": "node scripts/start-platform.mjs",
     "dev": "corepack pnpm -r --parallel --if-present run dev",
     "build": "corepack pnpm db:generate && corepack pnpm -r --if-present run build",
-    "lint": "oxlint apps packages",
+    "lint": "oxlint apps packages && node scripts/check-product-boundaries.mjs",
     "typecheck": "corepack pnpm -r --if-present run typecheck",
     "test": "corepack pnpm -r --if-present run test",
     "test:integration": "corepack pnpm -r --if-present run test:integration",

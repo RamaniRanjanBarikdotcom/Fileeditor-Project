@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { scheduledRun } = require('../dist/invoicing/automation.service');
-const { parseCsv, csvRecords, toCsv } = require('../dist/invoicing/csv');
+const { scheduledRun } = require('../dist/products/invoice/automation.service');
+const { parseCsv, csvRecords, toCsv } = require('../dist/products/invoice/csv');
 
 const day = (value) => value.toISOString().slice(0, 10);
 

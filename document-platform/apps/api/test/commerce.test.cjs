@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { PaymentsService } = require('../dist/payments/payments.service');
-const { WebhooksController } = require('../dist/payments/webhooks.controller');
-const { LicensesService } = require('../dist/licenses/licenses.service');
+const { PaymentsService } = require('../dist/core/payments/payments.service');
+const { WebhooksController } = require('../dist/core/payments/webhooks.controller');
+const { LicensesService } = require('../dist/core/licenses/licenses.service');
 
 function refundHarness(order) {
   const calls = [];

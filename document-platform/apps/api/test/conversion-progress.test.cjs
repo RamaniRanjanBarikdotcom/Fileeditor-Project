@@ -3,8 +3,8 @@ const { EventEmitter } = require('node:events');
 const test = require('node:test');
 const { lastValueFrom, toArray } = require('rxjs');
 const { CONVERSION_PROGRESS_CHANNEL } = require('@docconv/shared-types');
-const { jobStatusStream } = require('../dist/conversions/job-status-stream');
-const { ConversionEventsService } = require('../dist/events/conversion-events.service');
+const { jobStatusStream } = require('../dist/products/docs/conversions/job-status-stream');
+const { ConversionEventsService } = require('../dist/products/docs/events/conversion-events.service');
 
 test('a Redis notification refreshes authorized streams on two API instances', async () => {
   const subscriptions = [];

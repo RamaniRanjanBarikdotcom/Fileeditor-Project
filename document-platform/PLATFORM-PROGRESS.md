@@ -27,8 +27,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | --- | --- | --- | --- | --- |
 | A1 Current inventory | DONE | f5a1efb | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
 | A2 Architecture and ADRs | DONE | ec91be7 | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
-| B1 Platform SDK | DONE | task commit | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
-| B2 API boundaries | TODO | | | |
+| B1 Platform SDK | DONE | e8bf41e | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
+| B2 API boundaries | DONE | task commit | Core-only Nest bootstrap and product import boundary | Dedicated product modules; disabled product routes, providers, and queues are omitted. The first check exposed the legacy blog subscription controller; conditional registration passed the repeat. |
 | C1 Prisma multi-schema | TODO | | | |
 | C2 Schema roles | TODO | | | |
 | C3 Tenant scoping and database hygiene | TODO | | | |

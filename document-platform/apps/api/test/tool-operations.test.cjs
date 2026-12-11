@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { toolSettings } = require('../dist/tools/anonymous-tools.service');
+const { toolSettings } = require('../dist/products/docs/tools/anonymous-tools.service');
 
 test('the executed tool, not the client, decides the server PDF operation', () => {
   // A client cannot run OCR (or any other operation) through a different tool.

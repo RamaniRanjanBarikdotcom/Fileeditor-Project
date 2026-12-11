@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
 const { uploadLimit } = require('@docconv/shared-types');
-const { parseTierUpload } = require('../dist/files/tier-upload.interceptor');
+const { parseTierUpload } = require('../dist/products/docs/files/tier-upload.interceptor');
 
 test('anonymous 30 MiB multipart upload is rejected while streaming', async (t) => {
   const limit = uploadLimit(null, {});

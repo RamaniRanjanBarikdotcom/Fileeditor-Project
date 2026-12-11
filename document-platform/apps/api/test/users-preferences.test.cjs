@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 require('reflect-metadata');
 
 const { ValidationPipe } = require('@nestjs/common');
-const { UpdateProfileDto, UpdatePreferencesDto } = require('../dist/users/users.controller');
-const { UsersService } = require('../dist/users/users.service');
+const { UpdateProfileDto, UpdatePreferencesDto } = require('../dist/core/users/users.controller');
+const { UsersService } = require('../dist/core/users/users.service');
 
 // Same options as main.ts.
 const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });

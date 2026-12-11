@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { normalizeQuotaIp } = require('../dist/tools/anonymous-quota.service');
+const { normalizeQuotaIp } = require('../dist/products/docs/tools/anonymous-quota.service');
 
 test('anonymous quota keeps IPv4 and unwraps IPv4-mapped IPv6 addresses', () => {
   assert.equal(normalizeQuotaIp('203.0.113.7'), '203.0.113.7');

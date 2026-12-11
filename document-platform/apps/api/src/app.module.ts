@@ -1,3 +1,7 @@
+import { docsEnabled, invoiceEnabled } from '@docconv/platform-sdk';
+import { AssetsModule } from './core/assets.module';
+import { AiProviderModule } from './core/ai-provider.module';
+import { DocsProductModule } from './products/docs/docs-product.module';
 import { featureEnabled } from '@docconv/shared-types';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -6,31 +10,27 @@ import { BullModule } from '@nestjs/bullmq';
 import { APP_GUARD } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
-import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { OrganizationsModule } from './organizations/organizations.module';
-import { FilesModule } from './files/files.module';
-import { ConversionsModule } from './conversions/conversions.module';
-import { TemplatesModule } from './templates/templates.module';
-import { PresetsModule } from './presets/presets.module';
-import { HealthModule } from './health/health.module';
-import { EventsModule } from './events/events.module';
-import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
-import { ToolsModule } from './tools/tools.module';
-import { CatalogModule } from './catalog/catalog.module';
-import { CommerceModule } from './commerce/commerce.module';
-import { PaymentsModule } from './payments/payments.module';
-import { LicensesModule } from './licenses/licenses.module';
-import { DownloadsModule } from './downloads/downloads.module';
+import { AuthModule } from './core/auth/auth.module';
+import { UsersModule } from './core/users/users.module';
+import { OrganizationsModule } from './core/organizations/organizations.module';
+import { HealthModule } from './core/health/health.module';
+import { FeatureFlagsModule } from './core/feature-flags/feature-flags.module';
+import { CatalogModule } from './core/catalog/catalog.module';
+import { CommerceModule } from './core/commerce/commerce.module';
+import { PaymentsModule } from './core/payments/payments.module';
+import { LicensesModule } from './core/licenses/licenses.module';
+import { DownloadsModule } from './core/downloads/downloads.module';
 import { PlatformRolesGuard } from './common/guards/platform-roles.guard';
 import { CsrfOriginGuard } from './common/guards/csrf-origin.guard';
-import { CapabilitiesModule } from './capabilities/capabilities.module';
-import { AiMemoryModule } from './ai-memory/ai-memory.module';
-import { FeatureFlagsGuard } from './feature-flags/feature-flags.guard';
-import { BlogStudioModule } from './blog-studio/blog-studio.module';
-import { SaasPlansModule } from './saas-plans/saas-plans.module';
-import { InvoicingModule } from './invoicing/invoicing.module';
+import { AiMemoryModule } from './products/memory/ai-memory.module';
+import { FeatureFlagsGuard } from './core/feature-flags/feature-flags.guard';
+import { BlogStudioModule } from './products/blog-studio/blog-studio.module';
+import { SaasPlansModule } from './core/saas-plans/saas-plans.module';
+import { InvoicingModule } from './products/invoice/invoicing.module';
 
+const blogEnabled = featureEnabled(process.env.FEATURE_BLOG_STUDIO);
+const memoryEnabled = featureEnabled(process.env.MEMORY_ENABLED);
+const invoiceOn = invoiceEnabled(process.env);
 const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
 
 @Module({
@@ -77,8 +77,6 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
 
     // ─── Core Platform Modules ──────────────────────────────
     FeatureFlagsModule,
-    CapabilitiesModule,
-    ToolsModule,
     CatalogModule,
     CommerceModule,
     PaymentsModule,
@@ -87,16 +85,14 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     AuthModule,
     UsersModule,
     OrganizationsModule,
-    FilesModule,
-    ConversionsModule,
-    TemplatesModule,
-    PresetsModule,
     HealthModule,
-    EventsModule,
-    ...(featureEnabled(process.env.MEMORY_ENABLED) ? [AiMemoryModule] : []),
-    ...(featureEnabled(process.env.FEATURE_BLOG_STUDIO) ? [BlogStudioModule] : []),
+    ...(docsEnabled(process.env) ? [DocsProductModule] : []),
+    ...(blogEnabled || invoiceOn ? [AssetsModule] : []),
+    ...(blogEnabled || memoryEnabled ? [AiProviderModule] : []),
+    ...(memoryEnabled ? [AiMemoryModule] : []),
+    ...(blogEnabled ? [BlogStudioModule] : []),
     SaasPlansModule,
-    InvoicingModule,
+    ...(invoiceOn ? [InvoicingModule] : []),
   ],
   providers: [
     {

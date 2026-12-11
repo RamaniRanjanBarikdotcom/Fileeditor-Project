@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { conversionQualityLevel } = require('@docconv/shared-types');
-const { ConversionsService } = require('../dist/conversions/conversions.service');
+const { ConversionsService } = require('../dist/products/docs/conversions/conversions.service');
 
 test('conversion quality accounts for editable PDF, OCR, tables and webpages', () => {
   for (const [sourceFormat, targetFormat, settingsJson] of [

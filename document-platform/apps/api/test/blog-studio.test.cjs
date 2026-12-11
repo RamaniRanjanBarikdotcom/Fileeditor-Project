@@ -3,18 +3,18 @@ const assert = require('node:assert/strict');
 require('reflect-metadata');
 
 const { SubscriptionPlanTier, CurrencyCode, PaymentProvider } = require('@prisma/client');
-const { getBlogStudioAllowance } = require('../dist/blog-studio/blog-usage.service');
-const { subscriptionProviderForCurrency } = require('../dist/payments/saas-subscriptions.service');
-const { BlogOutboxService } = require('../dist/blog-studio/blog-outbox.service');
-const { buildImageGenerationRequest } = require('../dist/blog-studio/blog-images.service');
-const { getBlogModelCatalogUpgrade } = require('../dist/blog-studio/blog-settings.service');
+const { getBlogStudioAllowance } = require('../dist/products/blog-studio/blog-usage.service');
+const { subscriptionProviderForCurrency } = require('../dist/core/payments/saas-subscriptions.service');
+const { BlogOutboxService } = require('../dist/products/blog-studio/blog-outbox.service');
+const { buildImageGenerationRequest } = require('../dist/products/blog-studio/blog-images.service');
+const { getBlogModelCatalogUpgrade } = require('../dist/products/blog-studio/blog-settings.service');
 const {
   detectStorePlatform,
   extractStoreProductsFromHtml,
   isProtectedStorefrontHtml,
   normalizeSourceType,
   storefrontAccessError,
-} = require('../dist/blog-studio/blog-products.service');
+} = require('../dist/products/blog-studio/blog-products.service');
 
 test('product context recognizes JTL, React and custom-coded storefronts', () => {
   assert.equal(normalizeSourceType('JTL-Shop'), 'jtl');

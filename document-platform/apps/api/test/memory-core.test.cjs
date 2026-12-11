@@ -11,7 +11,7 @@ const {
   resolveMemoryWrite,
   takeWithinTokenBudget,
   validateExtractionPayload,
-} = require('../dist/ai-memory/memory-core');
+} = require('../dist/products/memory/memory-core');
 
 test('persistent memory can be retrieved in a later conversation by relevance', () => {
   const memories = [

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
-const { ConversionOutboxService } = require('../dist/conversions/conversion-outbox.service');
+const { ConversionOutboxService } = require('../dist/products/docs/conversions/conversion-outbox.service');
 
 test('outbox publishes with a stable queue id and records success', async () => {
   const queueCalls = [];

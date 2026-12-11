@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
-const { ConversionsService } = require('../dist/conversions/conversions.service');
+const { ConversionsService } = require('../dist/products/docs/conversions/conversions.service');
 
 test('server conversion fails closed before database or queue access when Redis is disabled', async () => {
   const previous = process.env.REDIS_ENABLED;

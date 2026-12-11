@@ -54,6 +54,9 @@ importers:
       '@docconv/pdf-render':
         specifier: workspace:*
         version: link:../../packages/pdf-render
+      '@docconv/platform-sdk':
+        specifier: workspace:*
+        version: link:../../packages/platform-sdk
       '@docconv/processing-core':
         specifier: workspace:*
         version: link:../../packages/processing-core
@@ -459,12 +462,21 @@ importers:
 
   packages/platform-sdk:
     dependencies:
+      '@docconv/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
       '@nestjs/common':
         specifier: ^11.0.0
         version: 11.2.3(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
       '@nestjs/core':
         specifier: ^11.0.0
         version: 11.2.3(@nestjs/common@11.2.3(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@11.2.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/passport':
+        specifier: ^11.0.0
+        version: 11.0.5(@nestjs/common@11.2.3(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(passport@0.7.0)
+      passport:
+        specifier: ^0.7.0
+        version: 0.7.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { SaasEntitlementsService } = require('../dist/saas-plans/saas-entitlements.service');
+const { SaasEntitlementsService } = require('../dist/core/saas-plans/saas-entitlements.service');
 
 const FREE = {
   id: 'plan-free',
