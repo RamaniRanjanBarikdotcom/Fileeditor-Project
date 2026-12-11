@@ -1,6 +1,7 @@
 services:
   # ─── PostgreSQL ──────────────────────────────────────────────
   postgres:
+    networks: [data]
     image: postgres:16-alpine
     container_name: docconv-postgres
     restart: always
@@ -20,6 +21,7 @@ services:
 
   # ─── Redis ───────────────────────────────────────────────────
   redis:
+    networks: [data]
     image: redis:7-alpine
     container_name: docconv-redis
     restart: always
@@ -36,6 +38,7 @@ services:
 
   # ─── MinIO (S3-compatible object storage) ────────────────────
   minio:
+    networks: [data]
     image: minio/minio:latest
     container_name: docconv-minio
     restart: always
@@ -56,6 +59,7 @@ services:
 
   # ─── MinIO bucket initialization ─────────────────────────────
   minio-init:
+    networks: [data]
     image: minio/mc:latest
     container_name: docconv-minio-init
     depends_on:
@@ -75,6 +79,7 @@ services:
 
   # ─── Gotenberg (Chromium + LibreOffice document conversion) ──
   gotenberg:
+    networks: [convert, egress]
     image: gotenberg/gotenberg:8.37.0
     container_name: docconv-gotenberg
     restart: always
@@ -100,6 +105,7 @@ services:
 
   # ─── ClamAV malware scanner ─────────────────────────────────
   clamav:
+    networks: [convert]
     # The Debian image is the official multi-architecture build (amd64/arm64).
     image: clamav/clamav-debian:stable
     container_name: docconv-clamav
@@ -117,6 +123,7 @@ services:
 
   # ─── Database migration and required reference-data seed ───
   db-init:
+    networks: [data]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -138,6 +145,7 @@ services:
 
   # ─── NestJS API ─────────────────────────────────────────────
   api:
+    networks: [data, convert, egress, frontend]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -181,7 +189,7 @@ services:
       FEATURE_BLOG_STUDIO_FULL_SUITE: ${FEATURE_BLOG_STUDIO_FULL_SUITE:-true}
       FEATURE_BLOG_STUDIO_PUBLISHING: ${FEATURE_BLOG_STUDIO_PUBLISHING:-true}
       FEATURE_BLOG_STUDIO_SCHEDULER: ${FEATURE_BLOG_STUDIO_SCHEDULER:-true}
-      FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-true}
+      FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-false}
       FEATURE_BLOG_STUDIO_BYOK: ${FEATURE_BLOG_STUDIO_BYOK:-true}
       FEATURE_BLOG_STUDIO_SYNC: ${FEATURE_BLOG_STUDIO_SYNC:-true}
       FEATURE_BLOG_STUDIO_ANALYTICS: ${FEATURE_BLOG_STUDIO_ANALYTICS:-true}
@@ -273,6 +281,7 @@ services:
 
   # ─── Conversion Worker ──────────────────────────────────────
   worker:
+    networks: [data, convert, egress, blog-render]
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
@@ -281,7 +290,8 @@ services:
     environment:
       NODE_ENV: development
       DEPLOYMENT_MODE: DOCKER_NATIVE
-      FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-true}
+      FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-false}
+      BLOG_RENDERER_URL: http://blog-renderer:4311
       BLOG_SCRAPER_MAX_BROWSERS: ${BLOG_SCRAPER_MAX_BROWSERS:-2}
       PROCESSING_BROWSER_ENABLED: 'true'
       PROCESSING_NODE_ENABLED: 'true'
@@ -312,6 +322,7 @@ services:
 
   # ─── React Web Application ──────────────────────────────────
   web:
+    networks: [frontend]
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -340,6 +351,30 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+
+  blog-renderer:
+    profiles: [blog-scraping]
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    networks: [blog-render, browser-egress]
+    restart: unless-stopped
+    init: true
+    environment:
+      BLOG_SCRAPER_MAX_BROWSERS: ${BLOG_SCRAPER_MAX_BROWSERS:-2}
+    command: ['node', 'apps/worker/dist/blog-renderer.js']
+
+networks:
+  data:
+    internal: true
+  convert:
+    internal: true
+  frontend:
+    internal: true
+  blog-render:
+    internal: true
+  browser-egress:
+  egress:
 
 volumes:
   postgres-data:
