@@ -1,3 +1,5 @@
+import { BLOG_SCRAPE_QUEUE } from '@docconv/blog-engine';
+import { BlogScrapeQueue } from './blog-scrape.queue';
 import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Module, ServiceUnavailableException } from '@nestjs/common';
 import { AiMemoryModule } from '../ai-memory/ai-memory.module';
@@ -26,6 +28,7 @@ import { BlogNotificationsService } from './blog-notifications.service';
 import { BlogResearchService } from './blog-research.service';
 
 const queuesEnabled = process.env.REDIS_ENABLED !== 'false';
+const scrapeQueueEnabled = queuesEnabled && process.env.FEATURE_BLOG_STUDIO_SCRAPING === 'true';
 const disabledQueue = {
   add: async () => {
     throw new ServiceUnavailableException(
@@ -40,6 +43,7 @@ const disabledQueue = {
     FilesModule,
     ConversionsModule,
     ...(queuesEnabled ? [BullModule.registerQueue({ name: BLOG_STUDIO_QUEUE })] : []),
+    ...(scrapeQueueEnabled ? [BullModule.registerQueue({ name: BLOG_SCRAPE_QUEUE })] : []),
   ],
   controllers: [BlogStudioController],
   providers: [
@@ -54,6 +58,8 @@ const disabledQueue = {
     BlogPublishingService,
     BlogSchedulerService,
     BlogProductsService,
+    BlogScrapeQueue,
+    ...(!scrapeQueueEnabled ? [{ provide: getQueueToken(BLOG_SCRAPE_QUEUE), useValue: null }] : []),
     BlogImagesService,
     BlogAnalyticsService,
     BlogLogsService,

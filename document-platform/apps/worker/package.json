@@ -10,6 +10,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@docconv/blog-engine": "workspace:*",
     "@docconv/conversion-router": "workspace:*",
     "@docconv/logging": "workspace:*",
     "@docconv/shared-types": "workspace:*",
@@ -28,6 +29,7 @@
     "pdf-parse": "^2.4.5",
     "pdf2docx": "^0.0.0",
     "pino": "^8.20.0",
+    "puppeteer": "^25.11.0",
     "sheetjs-style": "^0.15.8"
   },
   "devDependencies": {

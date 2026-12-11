@@ -142,9 +142,6 @@ importers:
       pino:
         specifier: ^9.6.0
         version: 9.14.0
-      puppeteer:
-        specifier: ^25.11.0
-        version: 25.11.0
       razorpay:
         specifier: ^2.9.8
         version: 2.9.8(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -337,6 +334,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@docconv/blog-engine':
+        specifier: workspace:*
+        version: link:../../packages/blog-engine
       '@docconv/conversion-router':
         specifier: workspace:*
         version: link:../../packages/conversion-router
@@ -391,6 +391,9 @@ importers:
       pino:
         specifier: ^8.20.0
         version: 8.21.0
+      puppeteer:
+        specifier: ^25.11.0
+        version: 25.11.0
       sheetjs-style:
         specifier: ^0.15.8
         version: 0.15.8
@@ -410,6 +413,9 @@ importers:
       '@docconv/url-security':
         specifier: workspace:*
         version: link:../url-security
+      cheerio:
+        specifier: ^1.2.0
+        version: 1.2.0
 
   packages/conversion-router:
     dependencies:

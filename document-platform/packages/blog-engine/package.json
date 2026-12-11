@@ -11,6 +11,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@docconv/url-security": "workspace:*"
+    "@docconv/url-security": "workspace:*",
+    "cheerio": "^1.2.0"
   }
 }

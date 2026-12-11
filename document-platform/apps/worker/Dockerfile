@@ -2,14 +2,12 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
-# Puppeteer is present through the API workspace used for Prisma generation,
-# but browser rendering in this image is handled by Gotenberg. Do not download
-# an unused browser while installing the worker dependency graph.
-ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-      openssl pandoc poppler-utils python3 python3-venv \
+      openssl chromium pandoc poppler-utils python3 python3-venv \
       tesseract-ocr tesseract-ocr-hin tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa \
       tesseract-ocr-ita tesseract-ocr-por tesseract-ocr-ara tesseract-ocr-chi-sim \
       libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw \

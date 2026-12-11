@@ -9,6 +9,7 @@ import { ImagePdfAdapter } from './adapters/image-pdf';
 import { PdfExtractorAdapter } from './adapters/pdf-extractor';
 import { PdfOpsAdapter, UserFacingConversionError } from './adapters/pdf-ops';
 import { WebContentAdapter } from './adapters/web-content';
+import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
 import {
   MIME_TYPES,
@@ -492,6 +493,12 @@ const workers = Object.values(QUEUE_NAMES).map((queueName) => {
   return worker;
 });
 
+
+if (process.env.FEATURE_BLOG_STUDIO_SCRAPING === 'true') {
+  const storefront = startStorefrontWorker(redis);
+  storefront.on('error', (err) => logger.error({ err }, 'Storefront worker error'));
+  workers.push(storefront);
+}
 
 const HEARTBEAT_KEY = `worker:heartbeat:${os.hostname()}:${process.pid}`;
 

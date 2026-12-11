@@ -202,7 +202,6 @@ services:
       CORS_ORIGIN: http://localhost:5173,http://localhost:3000
       IP_HMAC_SECRET: local-anonymous-quota-secret-change-before-production
       AUTH_THROTTLE_PER_MINUTE: ${AUTH_THROTTLE_PER_MINUTE:-10}
-      BLOG_SCRAPER_MAX_BROWSERS: ${BLOG_SCRAPER_MAX_BROWSERS:-2}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-AppToolkitLab <onboarding@resend.dev>}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -282,6 +281,8 @@ services:
     environment:
       NODE_ENV: development
       DEPLOYMENT_MODE: DOCKER_NATIVE
+      FEATURE_BLOG_STUDIO_SCRAPING: ${FEATURE_BLOG_STUDIO_SCRAPING:-true}
+      BLOG_SCRAPER_MAX_BROWSERS: ${BLOG_SCRAPER_MAX_BROWSERS:-2}
       PROCESSING_BROWSER_ENABLED: 'true'
       PROCESSING_NODE_ENABLED: 'true'
       PROCESSING_NATIVE_ENABLED: 'true'
