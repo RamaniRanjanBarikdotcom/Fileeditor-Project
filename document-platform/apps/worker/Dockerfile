@@ -1,4 +1,7 @@
 FROM pandoc/core:3.8.3@sha256:c7127705b9d84c1b4acbbe411a86e3a6d67ac57870654dc378b6fe636ab747df AS pandoc-binary
+RUN mkdir /pandoc-runtime \
+    && cp -L /lib/ld-musl-*.so.1 /usr/lib/libz.so.1 /usr/lib/liblua-5.4.so.0 \
+      /usr/lib/libgmp.so.10 /usr/lib/libffi.so.8 /pandoc-runtime/
 
 FROM node:22-bookworm-slim
 
@@ -22,7 +25,13 @@ RUN apt-get update \
     && corepack enable
 
 # Embedded data keeps the DOCX writer usable with Pandoc's I/O sandbox.
-COPY --from=pandoc-binary /usr/local/bin/pandoc /usr/local/bin/pandoc
+# Keep the pinned binary's Alpine runtime separate from Debian's libraries.
+COPY --from=pandoc-binary /usr/local/bin/pandoc /opt/pandoc/bin/pandoc
+COPY --from=pandoc-binary /pandoc-runtime/ /opt/pandoc/lib/
+RUN printf '%s\n' '#!/bin/sh' 'set -- /opt/pandoc/lib/ld-musl-*.so.1 "$@"' \
+      'loader="$1"' 'shift' 'exec "$loader" --library-path /opt/pandoc/lib /opt/pandoc/bin/pandoc "$@"' \
+      > /usr/local/bin/pandoc \
+    && chmod 0755 /usr/local/bin/pandoc
 RUN printf '<p>Sandbox check</p>' | pandoc --sandbox -f html -t docx -o /tmp/pandoc-check.docx \
     && test -s /tmp/pandoc-check.docx \
     && rm /tmp/pandoc-check.docx
