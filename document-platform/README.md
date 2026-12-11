@@ -261,7 +261,7 @@ AI_PROVIDER=openai-compatible
 AI_BASE_URL=https://api.openai.com/v1
 AI_API_KEY=
 AI_CHAT_MODEL=gpt-6-luna
-BLOG_STUDIO_ENCRYPTION_KEY=replace-with-an-independent-32-byte-secret
+BLOG_STUDIO_ENCRYPTION_KEY=
 TAVILY_API_KEY=
 BLOG_IMAGE_MODEL=gpt-image-2.5-flare
 ```

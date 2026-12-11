@@ -19,7 +19,7 @@ async function register(label) {
   const response = await fetch(`${API}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
-    body: JSON.stringify({ email: `inv-${label}-${Date.now()}@example.com`, password: 'Invoice-2026-pass', firstName: 'Inv', lastName: label }),
+    body: JSON.stringify({ email: `inv-${label}-${Date.now()}@example.com`, password: require('node:crypto').randomUUID() + 'A!', firstName: 'Inv', lastName: label }),
   }).catch((error) => {
     throw new Error(`register failed: ${error.cause?.code ?? ''} ${error.cause?.message ?? error.message}`);
   });
