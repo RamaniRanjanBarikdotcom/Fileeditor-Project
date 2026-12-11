@@ -1026,3 +1026,4 @@ export { uploadLimit, urlDownloadLimit } from './upload-limits';
 export { CONVERSION_PROGRESS_CHANNEL, conversionPreviousStates } from './conversion-state';
 export { featureEnabled, storefrontScrapingEnabled } from './feature-environment';
 export { conversionQualityLevel, type ConversionQualityLevel } from './conversion-quality';
+export { productDatabaseUrl, type ProductSchema } from './product-database';

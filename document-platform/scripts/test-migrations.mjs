@@ -51,6 +51,29 @@ async function dropDatabase(name) {
   await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
 }
 
+async function assertSchemaRoles(client) {
+  // C2 can run before E1 creates this relation. Either way, test the exact
+  // platform resource and assert the underlying Postgres privilege failure.
+  await client.$executeRaw`CREATE TABLE IF NOT EXISTS platform.subscriptions (id text PRIMARY KEY)`;
+  await client.$executeRaw`CREATE TABLE commerce.plan_grant_probe (id text PRIMARY KEY)`;
+  await assert.rejects(client.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL ROLE commerce_app`;
+    await tx.$executeRaw`DELETE FROM platform.subscriptions WHERE false`;
+  }), (error) => error.meta?.code === '42501');
+
+  await client.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL ROLE commerce_app`;
+    await tx.$executeRaw`INSERT INTO commerce.plan_grant_probe VALUES ('synthetic')`;
+    const rows = await tx.$queryRaw`SELECT id FROM commerce.plan_grant_probe`;
+    assert.deepEqual(rows, [{ id: 'synthetic' }]);
+    await tx.$queryRaw`SELECT id, slug, name FROM platform.v_org_basic LIMIT 1`;
+  });
+  await assert.rejects(client.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL ROLE commerce_app`;
+    await tx.$queryRaw`SELECT * FROM public.organizations LIMIT 1`;
+  }), (error) => error.meta?.code === '42501');
+}
+
 async function assertReady(url) {
   const client = new PrismaClient({ datasourceUrl: url });
   try {
@@ -61,6 +84,7 @@ async function assertReady(url) {
     `;
     assert.deepEqual(namespaces.map(({ schema_name }) => schema_name),
       ['blog', 'commerce', 'docs', 'invoice', 'memory', 'platform', 'scraper']);
+    await assertSchemaRoles(client);
     const familyColumns = await client.$queryRawUnsafe(
       "SELECT count(*)::int AS count FROM information_schema.columns WHERE table_schema='public' AND table_name='refresh_sessions' AND column_name='family_id' AND is_nullable='NO'",
     );

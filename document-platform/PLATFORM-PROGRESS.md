@@ -29,8 +29,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | A2 Architecture and ADRs | DONE | ec91be7 | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
 | B1 Platform SDK | DONE | e8bf41e | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
 | B2 API boundaries | DONE | dc0e694 | Core-only Nest bootstrap and product import boundary | Dedicated product modules; disabled product routes, providers, and queues are omitted. The first check exposed the legacy blog subscription controller; conditional registration passed the repeat. |
-| C1 Prisma multi-schema | DONE | task commit | Prisma generation, additive SQL test, fresh and adopted local Postgres paths | 78 existing model mappings stay in public. Prisma db push omits empty schemas, so adoption leaves the SQL-only migration pending for deploy. All four checks passed on the repeat. |
-| C2 Schema roles | TODO | | | |
+| C1 Prisma multi-schema | DONE | 9a8d795 | Prisma generation, additive SQL test, fresh and adopted local Postgres paths | 78 existing model mappings stay in public. Prisma db push omits empty schemas, so adoption leaves the SQL-only migration pending for deploy. All four checks passed on the repeat. |
+| C2 Schema roles | DONE | task commit | PostgreSQL denies commerce writes to platform subscriptions, allows commerce writes and read-only organization view | Seven isolated roles and opt-in connection URLs. Existing public repositories use the legacy connection until their approved cutover. All four checks and local migrations passed. |
 | C3 Tenant scoping and database hygiene | TODO | | | |
 | D1 Organizations | TODO | | | |
 | D2 SSO | TODO | | | |
