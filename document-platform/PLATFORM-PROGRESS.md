@@ -1,0 +1,62 @@
+# Platform restructuring progress
+
+Branch `feat/platform-core` starts at `72ebb8e` on the verified hardening branch.
+`PROGRESS.md` records all eight P0 prerequisites as DONE. Existing workspace
+edits are included in local baseline checks and excluded from plan commits.
+
+## Baseline
+
+| Check | Before | After |
+| --- | --- | --- |
+| Frozen pnpm install | Passed | Pending |
+| Typecheck | Passed | Pending |
+| Lint | Passed | Pending |
+| Test | 182 passed, two Poppler skips | Pending |
+| Build | Passed | Pending |
+
+Web build baseline is 3,836,605 bytes across generated static JavaScript chunks.
+
+## Task register
+
+| Task | Status | Commit | Tests | Notes |
+| --- | --- | --- | --- | --- |
+| A1 Current inventory | DONE | task commit | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
+| A2 Architecture and ADRs | TODO | | | |
+| B1 Platform SDK | TODO | | | |
+| B2 API boundaries | TODO | | | |
+| C1 Prisma multi-schema | TODO | | | |
+| C2 Schema roles | TODO | | | |
+| C3 Tenant scoping and database hygiene | TODO | | | |
+| D1 Organizations | TODO | | | |
+| D2 SSO | TODO | | | |
+| D3 Anonymous claim | TODO | | | |
+| E1 Entitlements and usage | TODO | | | |
+| E2 Plan checks | TODO | | | |
+| E3 Credits | TODO | | | |
+| F1 Billing providers | TODO | | | |
+| F2 Billing webhooks | TODO | | | |
+| F3 Self-serve billing | TODO | | | |
+| G1 Registry | TODO | | | |
+| H1 Queue ownership | TODO | | | |
+| H2 Fairness | TODO | | | |
+| H3 Worker deployment | TODO | | | |
+| J Product extraction | TODO | | | |
+| I Free tools | TODO | | | |
+| N Observability and cost guards | TODO | | | |
+| M Admin and support | TODO | | | |
+| O CI/CD and contributing | TODO | | | |
+| P Performance | TODO | | | |
+| K Scraper | TODO | | | |
+| L1 Commerce storage | TODO | | | |
+| L2 Commerce credentials and privacy | TODO | | | |
+| L3 Commerce sync | TODO | | | |
+
+## NEEDS HUMAN
+
+| Item | Status | Action |
+| --- | --- | --- |
+| Existing table relocation | NEEDS HUMAN | Approve a backup, maintenance window, and migration plan. |
+| Non-local migrations | NEEDS HUMAN | Release operator owns database target and rollout. |
+| Live billing, production DNS and cookies | NEEDS HUMAN | Validate in sandbox, then review release settings separately. |
+| Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |
+| Customer data, marketplace accounts and policy | NEEDS HUMAN | Use fixtures and fake providers until the owner approves production use. |
