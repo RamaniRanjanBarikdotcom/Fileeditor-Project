@@ -334,8 +334,14 @@ services:
       PDF2DOCX_BIN: /usr/local/bin/pdf2docx
       DOCX_COMPATIBILITY_VALIDATION_REQUIRED: 'true'
     depends_on:
-      api:
+      postgres:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       gotenberg:
         condition: service_healthy
 
