@@ -15,14 +15,19 @@ edits are included in local baseline checks and excluded from plan commits.
 | Build | Passed | Pending |
 
 Web build baseline is 3,836,605 bytes across generated static JavaScript chunks.
+The existing local API started in 2.76 seconds and reported 184.3 MiB of
+container memory at idle. With 5 warmups and 25 successful sequential samples
+per route, p95 measured 6.89 ms for `/health/live`, 6.33 ms for
+`/feature-flags`, 12.47 ms for `/tools`, 8.01 ms for `/tools/categories`,
+and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 
 ## Task register
 
 | Task | Status | Commit | Tests | Notes |
 | --- | --- | --- | --- | --- |
 | A1 Current inventory | DONE | f5a1efb | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
-| A2 Architecture and ADRs | DONE | task commit | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
-| B1 Platform SDK | TODO | | | |
+| A2 Architecture and ADRs | DONE | ec91be7 | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
+| B1 Platform SDK | DONE | task commit | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
 | B2 API boundaries | TODO | | | |
 | C1 Prisma multi-schema | TODO | | | |
 | C2 Schema roles | TODO | | | |
