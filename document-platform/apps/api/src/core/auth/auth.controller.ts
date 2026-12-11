@@ -20,7 +20,8 @@ import {
   VerifyEmailDto,
 } from './auth.service';
 import { JwtAuthGuard } from '@docconv/platform-sdk';
-import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
+import { featureEnabled } from '@docconv/shared-types';
+import { CookieOptions, Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Throttle } from '@nestjs/throttler';
 
 const REFRESH_COOKIE_NAME = 'toolsuite_refresh';
@@ -41,6 +42,8 @@ const TOKEN_THROTTLE = {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  private readonly cookieOptions = refreshCookieOptions(process.env);
+
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
@@ -179,30 +182,35 @@ export class AuthController {
   // ─── Private Cookie Helpers ─────────────────────────────────
 
   private setRefreshTokenCookie(res: ExpressResponse, refreshToken: string) {
-    const useSecureCookie = this.useSecureCookies();
+    this.clearHostOnlyCookie(res);
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      httpOnly: true,
-      secure: useSecureCookie,
-      sameSite: 'lax',
-      path: '/api/v1/auth',
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      ...this.cookieOptions,
+      maxAge: 30 * 24 * 60 * 60 * 1000,
     });
   }
 
   private clearRefreshTokenCookie(res: ExpressResponse) {
-    const useSecureCookie = this.useSecureCookies();
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      secure: useSecureCookie,
-      sameSite: 'lax',
-      path: '/api/v1/auth',
-    });
+    this.clearHostOnlyCookie(res);
+    res.clearCookie(REFRESH_COOKIE_NAME, this.cookieOptions);
   }
 
-  private useSecureCookies() {
-    if (process.env.COOKIE_SECURE !== undefined) {
-      return process.env.COOKIE_SECURE === 'true';
-    }
-    return (process.env.PUBLIC_WEB_URL || process.env.APP_URL || '').startsWith('https://');
+  private clearHostOnlyCookie(res: ExpressResponse) {
+    if (!this.cookieOptions.domain) return;
+    const { domain: _domain, ...hostOnlyOptions } = this.cookieOptions;
+    res.clearCookie(REFRESH_COOKIE_NAME, hostOnlyOptions);
   }
+}
+
+export function refreshCookieOptions(env: NodeJS.ProcessEnv): CookieOptions {
+  const domain = featureEnabled(env.FEATURE_PLATFORM_SSO)
+    ? (env.AUTH_COOKIE_DOMAIN?.trim() || '.apptoolkitlab.com')
+    : undefined;
+  if (domain && !/^\.?(?=.{1,253}$)(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(domain)) {
+    throw new Error('AUTH_COOKIE_DOMAIN must be a parent DNS domain.');
+  }
+  const secure = env.COOKIE_SECURE === undefined
+    ? (env.PUBLIC_WEB_URL || env.APP_URL || '').startsWith('https://')
+    : env.COOKIE_SECURE === 'true';
+
+  return { domain, secure: Boolean(domain) || secure, httpOnly: true, sameSite: 'lax', path: '/api/v1/auth' };
 }

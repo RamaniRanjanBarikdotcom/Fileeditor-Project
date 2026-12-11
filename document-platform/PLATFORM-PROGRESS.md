@@ -32,8 +32,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | C1 Prisma multi-schema | DONE | 9a8d795 | Prisma generation, additive SQL test, fresh and adopted local Postgres paths | 78 existing model mappings stay in public. Prisma db push omits empty schemas, so adoption leaves the SQL-only migration pending for deploy. All four checks passed on the repeat. |
 | C2 Schema roles | DONE | fb32c2a | PostgreSQL denies commerce writes to platform subscriptions, allows commerce writes and read-only organization view | Seven isolated roles and opt-in connection URLs. Existing public repositories use the legacy connection until their approved cutover. All four checks and local migrations passed. |
 | C3 Tenant scoping and database hygiene | DONE | 90d089c | Scope helper and wrong-tenant write tests, database trigger and isolation tests | Tenant IDs and indexes for inherited records, query scoping for existing product paths, and pool sizing. Cross-tenant scheduler and recovery scans are operational. All four checks and local migrations passed. |
-| D1 Organizations | DONE | task commit | Personal workspace signup, organization role changes and revocation, feature-flag defaults | Existing organization billing and signup flows preserved. JWT validation now uses current membership. The checkout exposes the team flag and has no invite routes. All four checks passed. |
-| D2 SSO | TODO | | | |
+| D1 Organizations | DONE | aae5eef | Personal workspace signup, organization role changes and revocation, feature-flag defaults | Existing organization billing and signup flows preserved. JWT validation now uses current membership. The checkout exposes the team flag and has no invite routes. All four checks passed. |
+| D2 SSO | DONE | task commit | HTTP login through Docs and Invoicing, parent cookie flags, rotation and replay | Shared cookie scope is opt-in through FEATURE_PLATFORM_SSO. Verified on loopback with synthetic hostnames. All four checks passed. |
 | D3 Anonymous claim | TODO | | | |
 | E1 Entitlements and usage | TODO | | | |
 | E2 Plan checks | TODO | | | |
@@ -75,6 +75,6 @@ synthetic rows. The other three queries sampled empty tables.
 | --- | --- | --- |
 | Existing table relocation | NEEDS HUMAN | Review [the 78 mappings and maintenance commands](docs/SCHEMA-MIGRATION-PLAN.md), approve a backup and schedule the window. |
 | Non-local migrations | NEEDS HUMAN | Release operator owns database target and rollout. |
-| Live billing, production DNS and cookies | NEEDS HUMAN | Validate in sandbox, then review release settings separately. |
+| Live billing, production DNS and cookies | NEEDS HUMAN | Validate billing in sandbox. For approved HTTPS sibling hosts set `FEATURE_PLATFORM_SSO=true AUTH_COOKIE_DOMAIN=.apptoolkitlab.com COOKIE_SECURE=true` in the server environment, add each exact origin to `CORS_ORIGIN`, then restart the approved deployment. |
 | Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |
 | Customer data, marketplace accounts and policy | NEEDS HUMAN | Use fixtures and fake providers until the owner approves production use. |
