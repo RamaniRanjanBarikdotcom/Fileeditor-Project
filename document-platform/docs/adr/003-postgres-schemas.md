@@ -7,4 +7,5 @@ map to `public` during the additive transition. The schemas `platform`, `docs`,
 **Consequences.** Product connections can use different roles and shared core
 views. Table moves require a backup, rehearsal and owner-approved maintenance
 window. APIs exchange identifiers and access product records through the owning
-schema connection.
+schema connection. [The relocation plan](../SCHEMA-MIGRATION-PLAN.md) records the
+78 existing mappings and requires owner review.

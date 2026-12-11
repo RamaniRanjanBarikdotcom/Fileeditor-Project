@@ -19,6 +19,11 @@ const schemaPath = join(apiDirectory, 'prisma', 'schema.prisma');
 const dryRun = process.argv.includes('--dry-run');
 const backupConfirmed = process.argv.includes('--confirm-backup');
 
+// Prisma db push cannot create empty namespaces or apply SQL-only migrations.
+const deployAfterAdoption = new Set([
+  '20261212000000_platform_schemas',
+]);
+
 try {
   loadEnvFile(join(repositoryRoot, '.env'));
 } catch (error) {
@@ -109,15 +114,21 @@ try {
     .sort();
   if (!migrationNames.length) throw new Error('No migration directories were found.');
 
+  const adoptable = migrationNames.filter((name) => !deployAfterAdoption.has(name));
+  const pending = migrationNames.filter((name) => deployAfterAdoption.has(name));
   console.log(
-    `${dryRun ? 'Would adopt' : 'Adopting'} ${migrationNames.length} migrations on an identical schema.`,
+    `${dryRun ? 'Would adopt' : 'Adopting'} ${adoptable.length} migrations on an identical schema.`,
   );
-  for (const migrationName of migrationNames) {
+  for (const migrationName of adoptable) {
     console.log(`  ${dryRun ? 'would mark' : 'marking'} ${migrationName}`);
     if (!dryRun) runPrisma(['migrate', 'resolve', '--applied', migrationName]);
   }
 
-  if (!dryRun) runPrisma(['migrate', 'status']);
+  if (pending.length) {
+    console.log(`Run pnpm db:migrate to apply SQL-only migrations: ${pending.join(', ')}`);
+  } else if (!dryRun) {
+    runPrisma(['migrate', 'status']);
+  }
   console.log(dryRun ? 'Dry run complete; no migration history was changed.' : 'Migration adoption complete.');
 } catch (error) {
   console.error(`Migration adoption failed: ${error instanceof Error ? error.message : error}`);

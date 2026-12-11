@@ -28,8 +28,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | A1 Current inventory | DONE | f5a1efb | Manifest, module and model coverage assertions | 16 workspaces, 24 modules, 78 models and 200 environment names. |
 | A2 Architecture and ADRs | DONE | ec91be7 | ADR link assertions | Target architecture and six ADRs. All four checks passed. |
 | B1 Platform SDK | DONE | e8bf41e | Tenant authentication, usage rollover and idempotency, credits, Nest metadata and 402 mapping | SDK contracts and in-memory implementation. All four checks passed. |
-| B2 API boundaries | DONE | task commit | Core-only Nest bootstrap and product import boundary | Dedicated product modules; disabled product routes, providers, and queues are omitted. The first check exposed the legacy blog subscription controller; conditional registration passed the repeat. |
-| C1 Prisma multi-schema | TODO | | | |
+| B2 API boundaries | DONE | dc0e694 | Core-only Nest bootstrap and product import boundary | Dedicated product modules; disabled product routes, providers, and queues are omitted. The first check exposed the legacy blog subscription controller; conditional registration passed the repeat. |
+| C1 Prisma multi-schema | DONE | task commit | Prisma generation, additive SQL test, fresh and adopted local Postgres paths | 78 existing model mappings stay in public. Prisma db push omits empty schemas, so adoption leaves the SQL-only migration pending for deploy. All four checks passed on the repeat. |
 | C2 Schema roles | TODO | | | |
 | C3 Tenant scoping and database hygiene | TODO | | | |
 | D1 Organizations | TODO | | | |
@@ -60,7 +60,7 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 
 | Item | Status | Action |
 | --- | --- | --- |
-| Existing table relocation | NEEDS HUMAN | Approve a backup, maintenance window, and migration plan. |
+| Existing table relocation | NEEDS HUMAN | Review [the 78 mappings and maintenance commands](docs/SCHEMA-MIGRATION-PLAN.md), approve a backup and schedule the window. |
 | Non-local migrations | NEEDS HUMAN | Release operator owns database target and rollout. |
 | Live billing, production DNS and cookies | NEEDS HUMAN | Validate in sandbox, then review release settings separately. |
 | Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |

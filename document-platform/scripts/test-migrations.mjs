@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { loadEnvFile } from 'node:process';
@@ -53,6 +54,13 @@ async function dropDatabase(name) {
 async function assertReady(url) {
   const client = new PrismaClient({ datasourceUrl: url });
   try {
+    const namespaces = await client.$queryRaw`
+      SELECT schema_name FROM information_schema.schemata
+      WHERE schema_name IN ('platform', 'docs', 'blog', 'invoice', 'memory', 'scraper', 'commerce')
+      ORDER BY schema_name
+    `;
+    assert.deepEqual(namespaces.map(({ schema_name }) => schema_name),
+      ['blog', 'commerce', 'docs', 'invoice', 'memory', 'platform', 'scraper']);
     const familyColumns = await client.$queryRawUnsafe(
       "SELECT count(*)::int AS count FROM information_schema.columns WHERE table_schema='public' AND table_name='refresh_sessions' AND column_name='family_id' AND is_nullable='NO'",
     );

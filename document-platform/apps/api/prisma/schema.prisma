@@ -10,6 +10,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  schemas  = ["public", "platform", "docs", "blog", "invoice", "memory", "scraper", "commerce"]
 }
 
 // ─── Platform Roles & Enums ──────────────────────────────────
@@ -18,12 +19,14 @@ enum PlatformRole {
   CUSTOMER
   SUPPORT
   ADMIN
+  @@schema("public")
 }
 
 enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+  @@schema("public")
 }
 
 enum OrgRole {
@@ -31,12 +34,14 @@ enum OrgRole {
   ADMIN
   MEMBER
   VIEWER
+  @@schema("public")
 }
 
 enum SubscriptionPlanTier {
   FREE
   PRO
   BUSINESS
+  @@schema("public")
 }
 
 enum SubscriptionStatus {
@@ -45,6 +50,7 @@ enum SubscriptionStatus {
   PAST_DUE
   CANCELED
   UNPAID
+  @@schema("public")
 }
 
 enum ProductType {
@@ -52,26 +58,31 @@ enum ProductType {
   SOFTWARE
   AUTOMATION
   SAAS
+  @@schema("public")
 }
 
 enum CurrencyCode {
   USD
   INR
+  @@schema("public")
 }
 
 enum PaymentProvider {
   STRIPE
   RAZORPAY
+  @@schema("public")
 }
 
 enum BillingType {
   ONE_TIME
   RECURRING
+  @@schema("public")
 }
 
 enum BillingInterval {
   MONTH
   YEAR
+  @@schema("public")
 }
 
 enum OrderStatus {
@@ -79,12 +90,14 @@ enum OrderStatus {
   PAID
   FAILED
   REFUNDED
+  @@schema("public")
 }
 
 enum EntitlementType {
   LIFETIME_DOWNLOAD
   LICENSE_KEY
   SUBSCRIPTION
+  @@schema("public")
 }
 
 enum LicenseStatus {
@@ -92,6 +105,7 @@ enum LicenseStatus {
   SUSPENDED
   EXPIRED
   REVOKED
+  @@schema("public")
 }
 
 enum ReservationStatus {
@@ -99,6 +113,7 @@ enum ReservationStatus {
   SETTLED
   RELEASED
   EXPIRED
+  @@schema("public")
 }
 
 enum OutboxStatus {
@@ -106,6 +121,7 @@ enum OutboxStatus {
   PROCESSING
   PUBLISHED
   FAILED
+  @@schema("public")
 }
 
 enum BlogDocumentStatus {
@@ -113,6 +129,7 @@ enum BlogDocumentStatus {
   READY
   ARCHIVED
   DELETED
+  @@schema("public")
 }
 
 enum BlogGenerationStatus {
@@ -121,6 +138,7 @@ enum BlogGenerationStatus {
   COMPLETED
   FAILED
   CANCELLED
+  @@schema("public")
 }
 
 enum BlogExportStatus {
@@ -128,6 +146,7 @@ enum BlogExportStatus {
   PROCESSING
   COMPLETED
   FAILED
+  @@schema("public")
 }
 
 enum BlogDestinationType {
@@ -135,6 +154,7 @@ enum BlogDestinationType {
   SHOPIFY
   CUSTOM
   JTL
+  @@schema("public")
 }
 
 enum BlogPublicationStatus {
@@ -142,6 +162,7 @@ enum BlogPublicationStatus {
   PUBLISHED
   FAILED
   RETRYING
+  @@schema("public")
 }
 
 enum BlogScheduleStatus {
@@ -151,6 +172,7 @@ enum BlogScheduleStatus {
   FAILED
   PAUSED
   CANCELLED
+  @@schema("public")
 }
 
 enum BlogNotificationType {
@@ -162,6 +184,7 @@ enum BlogNotificationType {
   PROVIDER_FAILURE
   SUBSCRIPTION_LIMIT
   UPSTREAM_RELEASE
+  @@schema("public")
 }
 
 enum BlogProviderType {
@@ -179,6 +202,7 @@ enum BlogProviderType {
   SARVAM
   TAVILY
   CUSTOM
+  @@schema("public")
 }
 
 enum FileStatus {
@@ -190,6 +214,7 @@ enum FileStatus {
   READY
   EXPIRED
   DELETED
+  @@schema("public")
 }
 
 enum MalwareScanStatus {
@@ -199,6 +224,7 @@ enum MalwareScanStatus {
   INFECTED
   SKIPPED
   ERROR
+  @@schema("public")
 }
 
 enum JobStatus {
@@ -214,6 +240,7 @@ enum JobStatus {
   FAILED
   CANCELLED
   EXPIRED
+  @@schema("public")
 }
 
 enum TemplateType {
@@ -221,16 +248,19 @@ enum TemplateType {
   HTML_TEMPLATE
   CSS_STYLESHEET
   HEADER_FOOTER
+  @@schema("public")
 }
 
 enum AiProjectStatus {
   ACTIVE
   ARCHIVED
+  @@schema("public")
 }
 
 enum AiConversationStatus {
   ACTIVE
   ARCHIVED
+  @@schema("public")
 }
 
 enum AiMessageRole {
@@ -238,6 +268,7 @@ enum AiMessageRole {
   ASSISTANT
   SYSTEM
   TOOL
+  @@schema("public")
 }
 
 enum MemoryType {
@@ -254,6 +285,7 @@ enum MemoryType {
   CODE_KNOWLEDGE
   SESSION_SUMMARY
   PROJECT_SUMMARY
+  @@schema("public")
 }
 
 enum MemoryStatus {
@@ -261,6 +293,7 @@ enum MemoryStatus {
   SUPERSEDED
   ARCHIVED
   DELETED
+  @@schema("public")
 }
 
 enum MemorySourceType {
@@ -268,17 +301,20 @@ enum MemorySourceType {
   USER_CREATED
   IMPORTED
   SYSTEM_GENERATED
+  @@schema("public")
 }
 
 enum MemoryDomain {
   PROJECT_MEMORY
   CODE_KNOWLEDGE
   DOCUMENT_KNOWLEDGE
+  @@schema("public")
 }
 
 enum MemoryVisibility {
   PROJECT
   USER
+  @@schema("public")
 }
 
 enum MemoryTrustLevel {
@@ -287,6 +323,7 @@ enum MemoryTrustLevel {
   ASSISTANT
   IMPORTED
   EXTERNAL
+  @@schema("public")
 }
 
 // ─── Users ───────────────────────────────────────────────────
@@ -338,6 +375,7 @@ model User {
   blogNotifications       BlogNotification[]
 
   @@map("users")
+  @@schema("public")
 }
 
 // ─── Auth Tokens & Sessions ──────────────────────────────────
@@ -358,6 +396,7 @@ model RefreshSession {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_sessions")
+  @@schema("public")
 }
 
 model EmailVerificationToken {
@@ -372,6 +411,7 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+  @@schema("public")
 }
 
 model PasswordResetToken {
@@ -386,6 +426,7 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+  @@schema("public")
 }
 
 // ─── Organizations & Subscriptions ───────────────────────────
@@ -406,6 +447,7 @@ model SubscriptionPlan {
   subscriptions Subscription[]
 
   @@map("subscription_plans")
+  @@schema("public")
 }
 
 model Organization {
@@ -464,6 +506,7 @@ model Organization {
   invRecurringProfiles    InvRecurringProfile[]
 
   @@map("organizations")
+  @@schema("public")
 }
 
 model OrganizationMember {
@@ -478,6 +521,7 @@ model OrganizationMember {
 
   @@unique([organizationId, userId])
   @@map("organization_members")
+  @@schema("public")
 }
 
 model Subscription {
@@ -500,6 +544,7 @@ model Subscription {
 
   @@index([organizationId])
   @@map("subscriptions")
+  @@schema("public")
 }
 
 model SubscriptionEvent {
@@ -513,6 +558,7 @@ model SubscriptionEvent {
 
   @@index([subscriptionId])
   @@map("subscription_events")
+  @@schema("public")
 }
 
 // ─── Server-Authoritative Tool Registry ───────────────────────
@@ -541,6 +587,7 @@ model Tool {
 
   @@index([isPublished, category])
   @@map("tools")
+  @@schema("public")
 }
 
 // ─── Atomic Quota Reservation ────────────────────────────────
@@ -569,6 +616,7 @@ model QuotaReservation {
   @@index([anonymousId, status])
   @@index([expiresAt, status])
   @@map("quota_reservations")
+  @@schema("public")
 }
 
 // ─── Commerce, Catalog, Products & Carts ──────────────────────
@@ -600,6 +648,7 @@ model Product {
 
   @@index([isPublished, type])
   @@map("products")
+  @@schema("public")
 }
 
 model Price {
@@ -620,6 +669,7 @@ model Price {
 
   @@unique([productId, currency])
   @@map("prices")
+  @@schema("public")
 }
 
 // ─── Blog Studio SaaS ────────────────────────────────────────
@@ -658,6 +708,7 @@ model BlogDocument {
   @@unique([organizationId, slug])
   @@index([organizationId, status, updatedAt])
   @@map("blog_documents")
+  @@schema("public")
 }
 
 model BlogGenerationJob {
@@ -690,6 +741,7 @@ model BlogGenerationJob {
   @@index([organizationId, status, createdAt])
   @@index([userId, createdAt])
   @@map("blog_generation_jobs")
+  @@schema("public")
 }
 
 model BlogSource {
@@ -707,6 +759,7 @@ model BlogSource {
 
   @@index([organizationId, blogId])
   @@map("blog_sources")
+  @@schema("public")
 }
 
 model BlogImage {
@@ -730,6 +783,7 @@ model BlogImage {
 
   @@index([organizationId, blogId])
   @@map("blog_images")
+  @@schema("public")
 }
 
 model BlogExport {
@@ -751,6 +805,7 @@ model BlogExport {
 
   @@index([organizationId, blogId, createdAt])
   @@map("blog_exports")
+  @@schema("public")
 }
 
 // ─── Blog Studio Revisions ───────────────────────────────────
@@ -772,6 +827,7 @@ model BlogRevision {
 
   @@index([blogId, version])
   @@map("blog_revisions")
+  @@schema("public")
 }
 
 // ─── Blog Studio Provider Credentials ────────────────────────
@@ -796,6 +852,7 @@ model BlogProviderCredential {
   @@unique([organizationId, providerType, label])
   @@index([organizationId, isActive])
   @@map("blog_provider_credentials")
+  @@schema("public")
 }
 
 // ─── Blog Studio Prompt Templates ────────────────────────────
@@ -817,6 +874,7 @@ model BlogPromptTemplate {
   @@unique([organizationId, stage, version])
   @@index([organizationId, stage, isDefault])
   @@map("blog_prompt_templates")
+  @@schema("public")
 }
 
 // ─── Blog Studio Organization Settings ───────────────────────
@@ -836,6 +894,7 @@ model BlogStudioSetting {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("blog_studio_settings")
+  @@schema("public")
 }
 
 // ─── Blog Studio Publishing Destinations ─────────────────────
@@ -864,6 +923,7 @@ model BlogDestination {
   @@unique([organizationId, type, label])
   @@index([organizationId, isActive])
   @@map("blog_destinations")
+  @@schema("public")
 }
 
 model BlogCategoryMapping {
@@ -878,6 +938,7 @@ model BlogCategoryMapping {
 
   @@unique([destinationId, localCategory])
   @@map("blog_category_mappings")
+  @@schema("public")
 }
 
 // ─── Blog Studio Publications & Remote Posts ─────────────────
@@ -908,6 +969,7 @@ model BlogPublication {
   @@index([organizationId, blogId, status])
   @@index([destinationId, status])
   @@map("blog_publications")
+  @@schema("public")
 }
 
 model BlogRemotePost {
@@ -931,6 +993,7 @@ model BlogRemotePost {
   @@unique([destinationId, remoteId])
   @@index([organizationId, destinationId])
   @@map("blog_remote_posts")
+  @@schema("public")
 }
 
 // ─── Blog Studio Scheduler ───────────────────────────────────
@@ -964,6 +1027,7 @@ model BlogSchedule {
   @@index([organizationId, status, scheduledAt])
   @@index([queueJobId])
   @@map("blog_schedules")
+  @@schema("public")
 }
 
 model BlogScheduleRun {
@@ -980,6 +1044,7 @@ model BlogScheduleRun {
 
   @@index([scheduleId, createdAt])
   @@map("blog_schedule_runs")
+  @@schema("public")
 }
 
 model BlogCsvImport {
@@ -1003,6 +1068,7 @@ model BlogCsvImport {
 
   @@index([organizationId, createdAt])
   @@map("blog_csv_imports")
+  @@schema("public")
 }
 
 // ─── Blog Studio Product Context ─────────────────────────────
@@ -1022,6 +1088,7 @@ model BlogProductCollection {
 
   @@index([organizationId])
   @@map("blog_product_collections")
+  @@schema("public")
 }
 
 model BlogProduct {
@@ -1046,6 +1113,7 @@ model BlogProduct {
   @@unique([collectionId, externalId])
   @@index([collectionId])
   @@map("blog_products")
+  @@schema("public")
 }
 
 // ─── Blog Studio Notifications ───────────────────────────────
@@ -1068,6 +1136,7 @@ model BlogNotification {
   @@index([organizationId, userId, readAt])
   @@index([organizationId, createdAt])
   @@map("blog_notifications")
+  @@schema("public")
 }
 
 // ─── Blog Studio Permissions ─────────────────────────────────
@@ -1086,6 +1155,7 @@ model BlogStudioPermission {
   @@unique([organizationId, roleOrUserId, action])
   @@index([organizationId])
   @@map("blog_studio_permissions")
+  @@schema("public")
 }
 
 model SaasSubscription {
@@ -1112,6 +1182,7 @@ model SaasSubscription {
   @@unique([organizationId, productId])
   @@index([organizationId, status])
   @@map("saas_subscriptions")
+  @@schema("public")
 }
 
 // ─── Generic SaaS plans (shared by every SaaS app) ─────────────
@@ -1139,6 +1210,7 @@ model SaasPlan {
 
   @@unique([productId, key])
   @@map("saas_plans")
+  @@schema("public")
 }
 
 model SaasPlanPrice {
@@ -1157,6 +1229,7 @@ model SaasPlanPrice {
 
   @@unique([planId, currency, interval])
   @@map("saas_plan_prices")
+  @@schema("public")
 }
 
 /// Metered usage per organization, product, metric and UTC month.
@@ -1174,6 +1247,7 @@ model SaasUsageCounter {
 
   @@unique([organizationId, productId, metric, windowStart])
   @@map("saas_usage_counters")
+  @@schema("public")
 }
 
 model SaasUsageWindow {
@@ -1197,6 +1271,7 @@ model SaasUsageWindow {
   @@unique([organizationId, productId, windowStart])
   @@index([organizationId, windowEnd])
   @@map("saas_usage_windows")
+  @@schema("public")
 }
 
 model SaasUsageReservation {
@@ -1217,6 +1292,7 @@ model SaasUsageReservation {
 
   @@index([organizationId, status, expiresAt])
   @@map("saas_usage_reservations")
+  @@schema("public")
 }
 
 model SaasUsageRecord {
@@ -1240,6 +1316,7 @@ model SaasUsageRecord {
   @@unique([generationJobId, usageType])
   @@index([organizationId, createdAt])
   @@map("saas_usage_records")
+  @@schema("public")
 }
 
 model AiModelPrice {
@@ -1257,6 +1334,7 @@ model AiModelPrice {
   @@unique([provider, model, version])
   @@index([provider, model, effectiveFrom])
   @@map("ai_model_prices")
+  @@schema("public")
 }
 
 model ProductRelease {
@@ -1275,6 +1353,7 @@ model ProductRelease {
 
   @@index([productId, isCurrent])
   @@map("product_releases")
+  @@schema("public")
 }
 
 model Cart {
@@ -1287,6 +1366,7 @@ model Cart {
   items CartItem[]
 
   @@map("carts")
+  @@schema("public")
 }
 
 model CartItem {
@@ -1302,6 +1382,7 @@ model CartItem {
 
   @@unique([cartId, productId])
   @@map("cart_items")
+  @@schema("public")
 }
 
 // ─── Orders, Payments & Invoices ─────────────────────────────
@@ -1327,6 +1408,7 @@ model Order {
 
   @@index([userId, status])
   @@map("orders")
+  @@schema("public")
 }
 
 model OrderItem {
@@ -1342,6 +1424,7 @@ model OrderItem {
   price   Price   @relation(fields: [priceId], references: [id])
 
   @@map("order_items")
+  @@schema("public")
 }
 
 // ─── Entitlements, Licenses & Downloads ───────────────────────
@@ -1361,6 +1444,7 @@ model Entitlement {
 
   @@unique([userId, productId, type])
   @@map("entitlements")
+  @@schema("public")
 }
 
 model LicenseKey {
@@ -1386,6 +1470,7 @@ model LicenseKey {
   @@unique([orderId, productId])
   @@index([userId, productId])
   @@map("license_keys")
+  @@schema("public")
 }
 
 model LicenseActivation {
@@ -1401,6 +1486,7 @@ model LicenseActivation {
 
   @@unique([licenseKeyId, machineHash])
   @@map("license_activations")
+  @@schema("public")
 }
 
 model DownloadLog {
@@ -1416,6 +1502,7 @@ model DownloadLog {
 
   @@index([userId, releaseId])
   @@map("download_logs")
+  @@schema("public")
 }
 
 // ─── Webhook Idempotency & Events ────────────────────────────
@@ -1431,6 +1518,7 @@ model WebhookEvent {
 
   @@index([provider, eventId])
   @@map("webhook_events")
+  @@schema("public")
 }
 
 // ─── Stored Files & Conversion Jobs ──────────────────────────
@@ -1463,6 +1551,7 @@ model StoredFile {
   @@index([status])
   @@index([expiresAt])
   @@map("stored_files")
+  @@schema("public")
 }
 
 model ConversionJob {
@@ -1501,6 +1590,7 @@ model ConversionJob {
   @@index([status])
   @@index([createdAt])
   @@map("conversion_jobs")
+  @@schema("public")
 }
 
 model ConversionEvent {
@@ -1515,6 +1605,7 @@ model ConversionEvent {
 
   @@index([conversionJobId])
   @@map("conversion_events")
+  @@schema("public")
 }
 
 model OutboxEvent {
@@ -1534,6 +1625,7 @@ model OutboxEvent {
   @@unique([aggregateType, aggregateId, eventType])
   @@index([status, nextAttemptAt])
   @@map("outbox_events")
+  @@schema("public")
 }
 
 model Template {
@@ -1551,6 +1643,7 @@ model Template {
   organization Organization @relation(fields: [organizationId], references: [id])
 
   @@map("templates")
+  @@schema("public")
 }
 
 model ConversionPreset {
@@ -1568,6 +1661,7 @@ model ConversionPreset {
   user         User         @relation(fields: [userId], references: [id])
 
   @@map("conversion_presets")
+  @@schema("public")
 }
 
 model ApiKey {
@@ -1586,6 +1680,7 @@ model ApiKey {
   createdBy    User         @relation(fields: [createdByUserId], references: [id])
 
   @@map("api_keys")
+  @@schema("public")
 }
 
 model UsageRecord {
@@ -1609,6 +1704,7 @@ model UsageRecord {
   @@index([userId])
   @@index([createdAt])
   @@map("usage_records")
+  @@schema("public")
 }
 
 model AuditLog {
@@ -1631,6 +1727,7 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+  @@schema("public")
 }
 
 // ─── Persistent AI Memory ────────────────────────────────────
@@ -1659,6 +1756,7 @@ model AiProject {
   @@index([organizationId, status])
   @@index([organizationId, updatedAt])
   @@map("ai_projects")
+  @@schema("public")
 }
 
 model AiConversation {
@@ -1683,6 +1781,7 @@ model AiConversation {
   @@index([organizationId, projectId, status])
   @@index([userId, updatedAt])
   @@map("ai_conversations")
+  @@schema("public")
 }
 
 model AiMessage {
@@ -1704,6 +1803,7 @@ model AiMessage {
   @@index([organizationId, conversationId, createdAt])
   @@index([conversationId, createdAt])
   @@map("ai_messages")
+  @@schema("public")
 }
 
 model AiMemory {
@@ -1751,6 +1851,7 @@ model AiMemory {
   @@index([createdByUserId, visibility, status])
   @@index([updatedAt])
   @@map("ai_memories")
+  @@schema("public")
 }
 
 model AiSessionSummary {
@@ -1773,6 +1874,7 @@ model AiSessionSummary {
   @@index([organizationId, projectId, createdAt])
   @@index([conversationId, updatedAt])
   @@map("ai_session_summaries")
+  @@schema("public")
 }
 
 // ─── Invoice Studio + Inventory ────────────────────────────────
@@ -1833,6 +1935,7 @@ model InvBusiness {
 
   @@index([organizationId])
   @@map("inv_businesses")
+  @@schema("public")
 }
 
 /// Number counter per business, document type and period (financial year…).
@@ -1848,6 +1951,7 @@ model InvSeries {
 
   @@unique([businessId, documentType, periodKey])
   @@map("inv_series")
+  @@schema("public")
 }
 
 /// Customer and/or supplier.
@@ -1880,6 +1984,7 @@ model InvContact {
 
   @@index([organizationId, name])
   @@map("inv_contacts")
+  @@schema("public")
 }
 
 /// Product (goods) or service.
@@ -1916,6 +2021,7 @@ model InvItem {
   @@index([organizationId, name])
   @@index([organizationId, barcode])
   @@map("inv_items")
+  @@schema("public")
 }
 
 /// Every sales and purchase document (type from the invoice-engine registry).
@@ -1991,6 +2097,7 @@ model InvDocument {
   @@index([organizationId, contactId])
   @@index([organizationId, issueDate])
   @@map("inv_documents")
+  @@schema("public")
 }
 
 model InvDocumentLine {
@@ -2023,6 +2130,7 @@ model InvDocumentLine {
   @@index([documentId, position])
   @@index([itemId])
   @@map("inv_document_lines")
+  @@schema("public")
 }
 
 /// Payment recorded against a document (manual in release 1).
@@ -2044,6 +2152,7 @@ model InvPayment {
   @@index([organizationId, paidOn])
   @@index([documentId])
   @@map("inv_payments")
+  @@schema("public")
 }
 
 /// Public, expiring, revocable link to view and download an issued document.
@@ -2062,6 +2171,7 @@ model InvShareLink {
 
   @@index([documentId])
   @@map("inv_share_links")
+  @@schema("public")
 }
 
 model InvWarehouse {
@@ -2084,6 +2194,7 @@ model InvWarehouse {
 
   @@index([organizationId])
   @@map("inv_warehouses")
+  @@schema("public")
 }
 
 /// Current quantity per item and warehouse. Always equal to the sum of the
@@ -2102,6 +2213,7 @@ model InvStockLevel {
   @@unique([itemId, warehouseId])
   @@index([organizationId])
   @@map("inv_stock_levels")
+  @@schema("public")
 }
 
 /// Append-only stock ledger.
@@ -2132,6 +2244,7 @@ model InvStockMovement {
   @@index([itemId, warehouseId, createdAt])
   @@index([documentId])
   @@map("inv_stock_movements")
+  @@schema("public")
 }
 
 /// Goods received into a warehouse, usually against a purchase order.
@@ -2157,6 +2270,7 @@ model InvGoodsReceipt {
   @@index([organizationId, receivedOn])
   @@index([purchaseOrderId])
   @@map("inv_goods_receipts")
+  @@schema("public")
 }
 
 /// Repeats an invoice on a schedule (copied from a source document).
@@ -2187,4 +2301,5 @@ model InvRecurringProfile {
   @@index([active, nextRunOn])
   @@index([organizationId])
   @@map("inv_recurring_profiles")
+  @@schema("public")
 }
