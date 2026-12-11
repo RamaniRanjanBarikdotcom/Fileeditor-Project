@@ -1,4 +1,4 @@
-import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, uploadLimit } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, uploadLimit } from '@docconv/shared-types';
 import {
   Injectable,
   NotFoundException,
@@ -355,7 +355,7 @@ export class ConversionsService implements OnModuleInit {
     // retries it; the accepted job must not be falsely marked as failed.
     await this.outbox.publish(outboxEvent.id);
 
-    return { id: job.id, status: job.status, engine: job.engine };
+    return { id: job.id, status: job.status, engine: job.engine, qualityLevel: conversionQualityLevel(job) };
   }
 
   async getQuotaStatus(userId: string, orgId: string) {
@@ -420,6 +420,9 @@ export class ConversionsService implements OnModuleInit {
         id: true,
         status: true,
         progress: true,
+        sourceFormat: true,
+        targetFormat: true,
+        settingsJson: true,
         errorCode: true,
         errorMessage: true,
         outputFileId: true,
@@ -430,8 +433,10 @@ export class ConversionsService implements OnModuleInit {
     });
 
     if (!job) throw new NotFoundException('Job not found');
+    const { sourceFormat, targetFormat, settingsJson, ...status } = job;
     return {
-      ...job,
+      ...status,
+      qualityLevel: conversionQualityLevel({ sourceFormat, targetFormat, settingsJson }),
       outputFilename: job.outputFile?.originalFilename || null,
       outputFile: undefined,
     };
@@ -535,6 +540,7 @@ export class ConversionsService implements OnModuleInit {
         targetFormat: job.targetFormat,
         status: job.status,
         progress: job.progress,
+        qualityLevel: conversionQualityLevel(job),
         createdAt: job.createdAt,
         completedAt: job.completedAt,
         errorMessage: job.errorMessage,

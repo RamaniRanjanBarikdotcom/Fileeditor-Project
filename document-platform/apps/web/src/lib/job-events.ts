@@ -1,3 +1,4 @@
+import type { ConversionQualityLevel } from '@docconv/shared-types';
 import { fetchWithAuth, getAccessToken, restoreAccessToken, setAccessToken } from './api';
 import { parseSseEvents } from './sse';
 
@@ -6,6 +7,7 @@ export const TERMINAL_JOB_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED'
 export interface JobStatusEvent {
   status: string;
   progress?: number;
+  qualityLevel?: ConversionQualityLevel;
   errorMessage?: string | null;
   outputFilename?: string | null;
   [key: string]: unknown;

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { fetchWithAuth } from '../../lib/api';
+import { ConversionQualityWarning } from '../../components/ConversionQualityWarning';
 import { followJobEvents, JobEventsError, JobStatusEvent } from '../../lib/job-events';
 import {
   UploadCloud,
@@ -116,6 +117,7 @@ export default function WorkspaceConverterPage() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [qualityLevel, setQualityLevel] = useState<JobStatusEvent['qualityLevel']>();
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
@@ -174,6 +176,7 @@ export default function WorkspaceConverterPage() {
           fail('Conversion completed, but the download link could not be created.');
           return;
         }
+        setQualityLevel(job.qualityLevel);
         setDownloadUrl(downloadData.data.url);
         setStatus('success');
       };
@@ -359,6 +362,7 @@ export default function WorkspaceConverterPage() {
             </h3>
             <p className="text-xs text-slate-500">Your output document is ready for download.</p>
             <div className="flex items-center justify-center gap-3 pt-2">
+              <ConversionQualityWarning qualityLevel={qualityLevel} />
               <a
                 href={downloadUrl || '#'}
                 download

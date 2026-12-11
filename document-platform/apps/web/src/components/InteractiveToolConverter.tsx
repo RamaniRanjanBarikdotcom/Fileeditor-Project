@@ -17,9 +17,10 @@ import {
   X,
   FileText,
 } from 'lucide-react';
-import { SERVER_PDF_OPERATIONS, ToolDto } from '@docconv/shared-types';
+import { SERVER_PDF_OPERATIONS, ToolDto, type ConversionQualityLevel } from '@docconv/shared-types';
 import { fetchApi, restoreAccessToken } from '../lib/api';
 import { ToolOptionsForm } from './ToolOptionsForm';
+import { ConversionQualityWarning } from './ConversionQualityWarning';
 import { TOOL_OPTION_FIELDS, defaultToolOptions, visibleToolOptions } from '../lib/tool-options';
 import { followJobEvents, JobEventsError, JobStatusEvent } from '../lib/job-events';
 import {
@@ -46,7 +47,7 @@ export function InteractiveToolConverter({ tool }: Props) {
   const [jobStatus, setJobStatus] = useState<'idle' | 'converting' | 'completed' | 'failed'>(
     'idle',
   );
-  const [downloadItems, setDownloadItems] = useState<Array<{ url: string; name: string }>>([]);
+  const [downloadItems, setDownloadItems] = useState<Array<{ url: string; name: string; qualityLevel?: ConversionQualityLevel }>>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quotaRemaining, setQuotaRemaining] = useState<number | null>(null);
   const [quotaLimit, setQuotaLimit] = useState<number | null>(null);
@@ -157,7 +158,7 @@ export function InteractiveToolConverter({ tool }: Props) {
           (tool.operation === 'pdf.toImages'
             ? `converted-${outputFormat}-pages.zip`
             : `converted.${outputFormat}`);
-        setDownloadItems([{ url: downloadRes.data.url, name: outputName }]);
+        setDownloadItems([{ url: downloadRes.data.url, name: outputName, qualityLevel: status.qualityLevel }]);
         setJobStatus('completed');
         setIsUploading(false);
         setQuotaRemaining((prev) => (prev !== null ? Math.max(0, prev - 1) : null));
@@ -514,6 +515,7 @@ export function InteractiveToolConverter({ tool }: Props) {
               </p>
             </div>
 
+            <ConversionQualityWarning qualityLevel={downloadItems[0]?.qualityLevel} />
             <div className="converter-result-files">
               {downloadItems.map((item, index) => (
                 <a
