@@ -1,171 +1,131 @@
-import * as dns from 'dns';
-import * as http from 'http';
-import * as https from 'https';
+import * as dns from 'node:dns';
+import * as http from 'node:http';
+import * as https from 'node:https';
+import type { LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 
+const DNS_TIMEOUT_MS = 5_000;
+
+const messages = {
+  INVALID_URL: 'Enter a valid URL without embedded credentials.',
+  BLOCKED_PRIVATE_NETWORK: 'Access to this network is forbidden.',
+  DNS_FAILURE: 'Could not resolve the remote hostname.',
+  UNSUPPORTED_PROTOCOL: 'Only HTTP and HTTPS URLs are supported.',
+  REDIRECT_BLOCKED: 'The remote server redirected to a blocked destination.',
+  REDIRECT_LIMIT: 'The remote server returned too many redirects.',
+  RESPONSE_TOO_LARGE: 'The remote response exceeds the allowed size.',
+  REQUEST_TIMEOUT: 'The remote request timed out.',
+  REQUEST_FAILED: 'The remote server could not be reached.',
+} as const;
+
+export type UrlSecurityCode = keyof typeof messages;
+export type BlockedAddressLogger = (details: { hostname: string; address: string }) => void;
+
 export class UrlSecurityError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(readonly code: UrlSecurityCode) {
+    super(messages[code]);
     this.name = 'UrlSecurityError';
   }
 }
 
-/**
- * Checks whether an IP address is safe for outbound communication
- * (must be global public unicast, not private, loopback, link-local, or cloud metadata).
- */
+/** Only public unicast addresses may be used as outbound destinations. */
 export function isSafeIp(address: string): boolean {
   try {
-    let ip = ipaddr.parse(address);
-    if (ip.kind() === 'ipv6') {
-      const ipv6 = ip as ipaddr.IPv6;
-      if (ipv6.isIPv4MappedAddress()) {
-        ip = ipv6.toIPv4Address();
-      }
-    }
-    const range = ip.range();
-    if (range !== 'unicast') {
-      return false;
-    }
-    // Block AWS/GCP/Azure/DigitalOcean metadata endpoints
-    if (address === '169.254.169.254' || address === '100.100.100.200') {
-      return false;
-    }
-    return true;
+    return ipaddr.process(address).range() === 'unicast';
   } catch {
     return false;
   }
 }
 
-/**
- * Safe DNS lookup function that validates resolved IPs at connection time
- * to prevent Time-of-Check to Time-of-Use (TOCTOU) DNS-rebinding attacks.
- */
-export function safeDnsLookup(
-  hostname: string,
-  options: dns.LookupOptions | any,
-  callback: (
-    err: NodeJS.ErrnoException | null,
-    address: string | dns.LookupAddress[] | any,
-    family?: number,
-  ) => void,
-): void {
-  // Normalize args if options is omitted/is callback
-  let actualOptions = options;
-  let actualCallback = callback;
-  if (typeof options === 'function') {
-    actualCallback = options;
-    actualOptions = {};
+function assertPublicHostname(hostname: string, onBlocked?: BlockedAddressLogger): void {
+  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.internal')) {
+    throw new UrlSecurityError('BLOCKED_PRIVATE_NETWORK');
   }
+  if (ipaddr.isValid(hostname) && !isSafeIp(hostname)) {
+    onBlocked?.({ hostname, address: hostname });
+    throw new UrlSecurityError('BLOCKED_PRIVATE_NETWORK');
+  }
+}
 
-  dns.lookup(hostname, actualOptions, (err, address, family) => {
-    if (err) {
-      return actualCallback(err, address, family);
+function normalizedHostname(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+}
+
+export function validateHttpUrl(value: string | URL, onBlocked?: BlockedAddressLogger): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new UrlSecurityError('INVALID_URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new UrlSecurityError('UNSUPPORTED_PROTOCOL');
+  }
+  if (url.username || url.password) throw new UrlSecurityError('INVALID_URL');
+  assertPublicHostname(normalizedHostname(url), onBlocked);
+  return url;
+}
+
+async function resolvePublicAddresses(
+  hostname: string,
+  onBlocked?: BlockedAddressLogger,
+): Promise<dns.LookupAddress[]> {
+  assertPublicHostname(hostname.replace(/\.$/, '').toLowerCase(), onBlocked);
+  let timer: NodeJS.Timeout | undefined;
+  let answers: dns.LookupAddress[];
+  try {
+    answers = await Promise.race([
+      dns.promises.lookup(hostname, { all: true }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new UrlSecurityError('DNS_FAILURE')), DNS_TIMEOUT_MS);
+        timer.unref();
+      }),
+    ]);
+  } catch {
+    throw new UrlSecurityError('DNS_FAILURE');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!answers.length) throw new UrlSecurityError('DNS_FAILURE');
+  for (const { address } of answers) {
+    if (!isSafeIp(address)) {
+      onBlocked?.({ hostname, address });
+      throw new UrlSecurityError('BLOCKED_PRIVATE_NETWORK');
     }
+  }
+  return answers;
+}
 
-    const addressesToCheck: string[] = Array.isArray(address)
-      ? address.map((a: any) => (typeof a === 'string' ? a : a.address))
-      : [String(address)];
-
-    for (const addr of addressesToCheck) {
-      if (!isSafeIp(addr)) {
-        const securityErr: any = new Error(
-          `DNS rebinding/SSRF prevented: ${hostname} resolved to restricted IP ${addr}`,
-        );
-        securityErr.code = 'ENOTFOUND';
-        return actualCallback(securityErr, address, family);
+export function createSafeLookup(onBlocked?: BlockedAddressLogger): LookupFunction {
+  return (hostname, options, callback) => {
+    void resolvePublicAddresses(hostname, onBlocked).then((answers) => {
+      const family = Number(options.family) || 0;
+      const matching = family ? answers.filter((answer) => answer.family === family) : answers;
+      if (!matching.length) {
+        callback(new UrlSecurityError('DNS_FAILURE'), '', 0);
+        return;
       }
-    }
-
-    actualCallback(null, address, family);
-  });
+      const [first] = matching;
+      if (options.all) callback(null, matching);
+      else callback(null, first.address, first.family);
+    }, (error: UrlSecurityError) => callback(error, '', 0));
+  };
 }
 
-/**
- * Creates an HTTP agent configured with safe DNS lookup.
- */
+export const safeDnsLookup = createSafeLookup();
+
 export function createSafeHttpAgent(options?: http.AgentOptions): http.Agent {
-  return new http.Agent({
-    lookup: safeDnsLookup as any,
-    keepAlive: false,
-    ...options,
-  });
+  return new http.Agent({ keepAlive: false, ...options, lookup: safeDnsLookup });
 }
 
-/**
- * Creates an HTTPS agent configured with safe DNS lookup.
- */
 export function createSafeHttpsAgent(options?: https.AgentOptions): https.Agent {
-  return new https.Agent({
-    lookup: safeDnsLookup as any,
-    keepAlive: false,
-    ...options,
-  });
+  return new https.Agent({ keepAlive: false, ...options, lookup: safeDnsLookup });
 }
 
 export class UrlSecurityService {
-  /**
-   * Validates if a URL is safe to process (not an internal/private IP).
-   * Throws a UrlSecurityError if the URL is unsafe.
-   */
-  async validateUrl(urlString: string): Promise<void> {
-    let url: URL;
-    try {
-      url = new URL(urlString);
-    } catch {
-      throw new UrlSecurityError('Invalid URL format');
-    }
-
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throw new UrlSecurityError(`Unsupported protocol: ${url.protocol}`);
-    }
-
-    if (url.username || url.password) {
-      throw new UrlSecurityError('URLs containing embedded credentials are forbidden');
-    }
-    const hostname = url.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
-
-    // Reject obvious localhost strings before DNS lookup
-    if (
-      hostname === 'localhost' ||
-      hostname.endsWith('.localhost') ||
-      hostname.endsWith('.internal')
-    ) {
-      throw new UrlSecurityError('Access to internal hostnames is forbidden');
-    }
-
-    // Resolve DNS
-    const addresses: string[] = [];
-    if (ipaddr.isValid(hostname)) {
-      addresses.push(hostname);
-    } else {
-      try {
-        const ipv4Records = await dns.promises.resolve4(hostname);
-        addresses.push(...ipv4Records);
-      } catch (e: any) {
-        if (e.code !== 'ENODATA' && e.code !== 'ENOTFOUND') {
-          throw new UrlSecurityError(`DNS resolution error: ${e.message}`);
-        }
-      }
-
-      try {
-        const ipv6Records = await dns.promises.resolve6(hostname);
-        addresses.push(...ipv6Records);
-      } catch (e: any) {
-        if (e.code !== 'ENODATA' && e.code !== 'ENOTFOUND') {
-          throw new UrlSecurityError(`DNS resolution error: ${e.message}`);
-        }
-      }
-    }
-
-    if (addresses.length === 0) {
-      throw new UrlSecurityError('Could not resolve hostname');
-    }
-
-    for (const address of addresses) {
-      if (!isSafeIp(address)) {
-        throw new UrlSecurityError(`IP address ${address} is in a restricted range`);
-      }
-    }
+  async validateUrl(urlString: string, onBlocked?: BlockedAddressLogger): Promise<void> {
+    const url = validateHttpUrl(urlString, onBlocked);
+    const hostname = normalizedHostname(url);
+    if (!ipaddr.isValid(hostname)) await resolvePublicAddresses(hostname, onBlocked);
   }
 }
