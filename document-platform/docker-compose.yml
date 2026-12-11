@@ -5,8 +5,6 @@ services:
     image: postgres:16-alpine
     container_name: docconv-postgres
     restart: always
-    ports:
-      - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_USER: docconv
       POSTGRES_PASSWORD: docconv_secret
@@ -25,8 +23,6 @@ services:
     image: redis:7-alpine
     container_name: docconv-redis
     restart: always
-    ports:
-      - '127.0.0.1:6379:6379'
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
@@ -42,9 +38,6 @@ services:
     image: minio/minio:latest
     container_name: docconv-minio
     restart: always
-    ports:
-      - '127.0.0.1:9000:9000' # API
-      - '127.0.0.1:9001:9001' # Console
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
@@ -114,8 +107,6 @@ services:
     image: clamav/clamav-debian:stable
     container_name: docconv-clamav
     restart: always
-    ports:
-      - '127.0.0.1:3310:3310'
     volumes:
       - clamav-data:/var/lib/clamav
     healthcheck:
@@ -357,8 +348,6 @@ services:
         INTERNAL_API_URL: http://api:4201
     container_name: docconv-web
     restart: always
-    ports:
-      - '127.0.0.1:5173:5173'
     environment:
       INTERNAL_API_URL: http://api:4201
       NEXT_PUBLIC_SITE_URL: http://localhost:5173
@@ -395,6 +384,49 @@ services:
       BLOG_SCRAPER_MAX_BROWSERS: ${BLOG_SCRAPER_MAX_BROWSERS:-2}
     command: ['node', 'apps/worker/dist/blog-renderer.js']
 
+  # Docker Desktop cannot publish ports directly from an internal bridge.
+  # Each relay binds only its host-access interface and has fixed upstreams.
+  data-gateway:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    networks:
+      local-data-access:
+        gw_priority: 1
+      data:
+      convert:
+    ports:
+      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
+      - '127.0.0.1:3310:3310'
+    volumes:
+      - ./scripts/loopback-relay.mjs:/loopback-relay.mjs:ro
+    command: ['node', '/loopback-relay.mjs', 'data']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  web-gateway:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    networks:
+      local-web-access:
+        gw_priority: 1
+      frontend:
+    ports:
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - ./scripts/loopback-relay.mjs:/loopback-relay.mjs:ro
+    command: ['node', '/loopback-relay.mjs', 'web']
+    depends_on:
+      web:
+        condition: service_healthy
+
 networks:
   data:
     internal: true
@@ -405,6 +437,8 @@ networks:
   blog-render:
     internal: true
   browser-egress:
+  local-data-access:
+  local-web-access:
   egress:
 
 volumes:
