@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { validateEnvironment } from './common/env.validator';
+import { UrlSecurityFilter } from './common/url-security.filter';
 
 async function bootstrap() {
   const envConfig = validateEnvironment(process.env);
@@ -26,6 +27,7 @@ async function bootstrap() {
   // ─── Security ──────────────────────────────────────────────
   app.use(helmet());
   app.use(cookieParser());
+  app.useGlobalFilters(new UrlSecurityFilter());
 
   const corsOrigins = envConfig.corsOrigins;
 

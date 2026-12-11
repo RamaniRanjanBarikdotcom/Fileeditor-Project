@@ -28,7 +28,7 @@ import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
 import * as os from 'os';
 import { spawnSync } from 'child_process';
-import { UrlSecurityService } from '@docconv/url-security';
+import { UrlSecurityError, UrlSecurityService } from '@docconv/url-security';
 
 // Turborepo runs this package with apps/worker as cwd. Resolve from __dirname
 // so both src (ts-node) and dist builds find the repository-level .env.
@@ -138,12 +138,10 @@ const processJob = async (job: Job) => {
       if (sFmt === 'url') {
         // Read URL string from storage
         const rawUrl = (await text(fileStream)).trim();
-        // Validate URL before passing to Gotenberg
-        if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
-          throw new Error(`Invalid URL for Chromium conversion: ${rawUrl}`);
-        }
-        await urlSecurity.validateUrl(rawUrl);
-        logger.info({ jobId, url: rawUrl }, 'Rendering URL with Chromium');
+        await urlSecurity.validateUrl(rawUrl, (details) => {
+          logger.warn({ jobId, ...details }, 'Blocked outbound URL destination');
+        });
+        logger.info({ jobId }, 'Rendering URL with Chromium');
         if (tFmt === 'pdf') {
           outputStream = await gotenberg.convertUrlToPdf(
             rawUrl,
@@ -455,6 +453,9 @@ const RETRIABLE_ERROR_CODES = new Set<ErrorCode>([
 ]);
 
 function classifyError(error: unknown): ErrorCode {
+  if (error instanceof UrlSecurityError && error.code !== 'REQUEST_TIMEOUT') {
+    return ErrorCode.VALIDATION_ERROR;
+  }
   const message = error instanceof Error ? error.message.toLowerCase() : '';
   if (message.includes('no readable text')) return ErrorCode.NO_TEXT_FOUND;
   if (message.includes('timeout') || message.includes('timed out')) return ErrorCode.CONVERSION_TIMEOUT;
@@ -466,6 +467,7 @@ function classifyError(error: unknown): ErrorCode {
 }
 
 function safeErrorMessage(code: ErrorCode, error: unknown): string {
+  if (error instanceof UrlSecurityError) return error.message;
   const messages: Record<string, string> = {
     [ErrorCode.CONVERSION_TIMEOUT]: 'The conversion took too long. Try a smaller file or simpler page.',
     [ErrorCode.PASSWORD_PROTECTED_FILE]: 'This PDF is password-protected. Remove the password with Unlock PDF, then try again.',
