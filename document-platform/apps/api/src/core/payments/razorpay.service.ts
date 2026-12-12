@@ -91,16 +91,21 @@ export class RazorpayService {
     providerPlanId: string;
     productSlug?: string;
     planId?: string;
+    platformPlanId?: string;
+    trialDays?: number;
   }): Promise<{ subscriptionId: string; keyId: string; checkoutUrl?: string }> {
     if (!this.razorpay) throw new BadRequestException('Razorpay checkout is not configured.');
     const subscription = await (this.razorpay as any).subscriptions.create({
       plan_id: params.providerPlanId,
       total_count: 100,
-      customer_notify: 1,
+      customer_notify: params.platformPlanId ? 0 : 1,
+      ...(params.trialDays && { start_at: Math.floor(Date.now() / 1000) + params.trialDays * 86_400 }),
       notes: {
         organizationId: params.organizationId,
         productId: params.productId,
-        productSlug: params.productSlug ?? 'blog-studio-addon',
+        ...(params.platformPlanId
+          ? { platformPlanId: params.platformPlanId, billingSource: 'platform' }
+          : { productSlug: params.productSlug ?? 'blog-studio-addon' }),
         ...(params.planId ? { planId: params.planId } : {}),
       },
     });
@@ -109,6 +114,11 @@ export class RazorpayService {
       keyId: this.keyId,
       checkoutUrl: subscription.short_url || undefined,
     };
+  }
+
+  async retrieveSubscription(subscriptionId: string) {
+    if (!this.razorpay) throw new BadRequestException('Razorpay checkout is not configured.');
+    return this.razorpay.subscriptions.fetch(subscriptionId);
   }
 
   /** Cancels at the end of the current billing cycle (no mid-cycle cut-off). */
@@ -150,10 +160,9 @@ export class RazorpayService {
   verifyWebhookSignature(payload: string | Buffer, signature: string): boolean {
     if (!this.webhookSecret) return false;
 
-    const bodyString = typeof payload === 'string' ? payload : payload.toString('utf8');
     const expected = crypto
       .createHmac('sha256', this.webhookSecret)
-      .update(bodyString)
+      .update(payload)
       .digest('hex');
 
     try {

@@ -82,22 +82,27 @@ export class StripeService {
     providerPriceId: string;
     successUrl: string;
     cancelUrl: string;
+    platformPlanId?: string;
+    idempotencyKey?: string;
+    trialDays?: number;
   }): Promise<{ sessionId: string; checkoutUrl: string }> {
     if (!this.stripe) throw new BadRequestException('Stripe checkout is not configured.');
     const metadata = {
       organizationId: params.organizationId,
       productId: params.productId,
-      productSlug: 'blog-studio-addon',
+      ...(params.platformPlanId
+        ? { platformPlanId: params.platformPlanId, billingSource: 'platform' }
+        : { productSlug: 'blog-studio-addon' }),
     };
     const session = await this.stripe.checkout.sessions.create({
       mode: 'subscription',
       customer_email: params.userEmail,
       metadata,
-      subscription_data: { metadata },
+      subscription_data: { metadata, trial_period_days: params.trialDays || undefined },
       line_items: [{ price: params.providerPriceId, quantity: 1 }],
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,
-    });
+    }, { idempotencyKey: params.idempotencyKey });
     if (!session.url) throw new BadRequestException('Stripe did not return a checkout page.');
     return { sessionId: session.id, checkoutUrl: session.url };
   }
