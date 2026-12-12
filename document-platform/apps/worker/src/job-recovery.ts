@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
 import type IORedis from 'ioredis';
-import { PrismaClient, ReservationStatus } from '@prisma/client';
+import { PrismaClient, ReservationStatus, type Prisma } from '@prisma/client';
 import { ConversionRouter } from '@docconv/conversion-router';
 import { CONVERSION_PROGRESS_CHANNEL, ConversionEngine, ErrorCode, QUEUE_NAMES, conversionPreviousStates, queueConfiguration, queueFairnessEnabled, queuePriority } from '@docconv/shared-types';
 import type { StorageClient } from '@docconv/storage';
@@ -8,13 +8,19 @@ import { workerLogger as logger } from '@docconv/logging';
 import { conversionTimeoutMs } from './child-process';
 import { conversionOutputKey, transitionConversion } from './job-state';
 
-export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: StorageClient) {
-  const queueKeys = Object.values(QUEUE_NAMES);
+export function startJobRecovery(
+  prisma: PrismaClient, redis: IORedis, storage: StorageClient, queueKeys: readonly string[],
+) {
+  if (!queueKeys.length) return async () => undefined;
   const queues = new Map<string, Queue>(queueKeys.map((key) => {
     const spec = queueConfiguration(key);
     return [key, new Queue(spec.name, { connection: redis, prefix: spec.prefix })];
   }));
   const router = new ConversionRouter();
+  const engines = Object.values(ConversionEngine).filter((engine) => queues.has(router.getQueueName(engine)));
+  const assignment: Prisma.ConversionJobWhereInput = queueKeys.length === Object.keys(QUEUE_NAMES).length
+    ? {}
+    : { engine: { in: engines } };
   const staleQueueMs = Number(process.env.CONVERSION_QUEUE_RECOVERY_MS || 120_000);
   const queueDelay = Number.isSafeInteger(staleQueueMs) && staleQueueMs > 0 ? staleQueueMs : 120_000;
   let running: Promise<void> | undefined;
@@ -26,6 +32,7 @@ export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: 
     const grace = 30_000;
     const timedOut = await prisma.conversionJob.findMany({
       where: {
+        ...assignment,
         status: { in: ['PROCESSING', 'OUTPUT_VALIDATION'] },
         OR: [
           { sourceFormat: 'url', startedAt: { lt: new Date(now - urlTimeout - grace) } },
@@ -62,6 +69,7 @@ export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: 
     const queuedBefore = new Date(now - queueDelay);
     const stale = await prisma.conversionJob.findMany({
       where: {
+        ...assignment,
         status: { in: conversionPreviousStates('PROCESSING') },
         OR: [{ queuedAt: { lt: queuedBefore } }, { queuedAt: null, createdAt: { lt: queuedBefore } }],
         AND: [

@@ -41,3 +41,17 @@ export function queueConfiguration(key: string, env: NodeJS.ProcessEnv = process
     timeoutMs: configuredInteger(env[`${settings}_TIMEOUT_MS`], fallbackTimeout ?? defaultTimeout, 3_600_000),
   };
 }
+
+export function selectWorkerQueues<T extends ProductQueueId>(queues: readonly T[], selectors?: string): T[] {
+  if (!selectors?.trim()) return [...queues];
+  const parsed = selectors.split(',').map((selector) => selector.trim());
+  if (parsed.some((selector) => !/^[a-z][a-z0-9-]*:(?:[a-z][a-z0-9-]*|\*)$/.test(selector))) {
+    throw new Error('WORKER_QUEUES must use product:job or product:* selectors.');
+  }
+  const matches = (id: string, selector: string) =>
+    selector.endsWith(':*') ? id.startsWith(selector.slice(0, -1)) : id === selector;
+  for (const selector of parsed) {
+    if (!QUEUES.some(([, id]) => matches(id, selector))) throw new Error(`Unknown worker queue selector: ${selector}`);
+  }
+  return queues.filter((id) => parsed.some((selector) => matches(id, selector)));
+}

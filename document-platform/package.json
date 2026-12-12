@@ -13,7 +13,7 @@
     "build": "corepack pnpm db:generate && corepack pnpm -r --if-present run build",
     "lint": "oxlint apps packages && node scripts/check-product-boundaries.mjs",
     "typecheck": "corepack pnpm -r --if-present run typecheck",
-    "test": "node --test tests/platform-schemas.test.mjs tests/product-databases.test.mjs tests/queue-configuration.test.mjs && corepack pnpm -r --if-present run test",
+    "test": "node --test tests/platform-schemas.test.mjs tests/product-databases.test.mjs tests/queue-configuration.test.mjs tests/worker-queue-selection.test.mjs && corepack pnpm -r --if-present run test",
     "test:integration": "corepack pnpm -r --if-present run test:integration",
     "test:migrations": "node scripts/test-migrations.mjs",
     "test:memory:e2e": "corepack pnpm --filter @docconv/api run test:memory:e2e",

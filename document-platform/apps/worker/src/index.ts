@@ -14,6 +14,7 @@ import { styleMarkdownHtml } from './markdown-document';
 import {
   CONVERSION_PROGRESS_CHANNEL,
   storefrontScrapingEnabled,
+  featureEnabled,
   productionSecretErrors,
   urlDownloadLimit,
   MIME_TYPES,
@@ -65,7 +66,7 @@ const redis = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
 
 logger.info('Starting conversion worker...');
 
-import { QUEUE_NAMES, queueConfiguration, queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
+import { QUEUE_NAMES, queueConfiguration, queueFairnessEnabled, runTenantQueueJob, selectWorkerQueues } from '@docconv/shared-types';
 
 const processJob = async (job: Job, queueKey: string) => {
   const { conversionId: jobId } = job.data;
@@ -469,7 +470,21 @@ function safeErrorMessage(code: ErrorCode, error: unknown): string {
   return messages[code] || 'The conversion could not be completed.';
 }
 
-const workers = Object.values(QUEUE_NAMES).map((queueName) => {
+const documentQueues = Object.values(QUEUE_NAMES);
+const selectedQueues = selectWorkerQueues([
+  ...documentQueues.map((key) => queueConfiguration(key).id),
+  'blog:scrape-storefront',
+], process.env.WORKER_QUEUES);
+const enabledDocumentQueues = featureEnabled(process.env.FEATURE_DOCS ?? process.env.FEATURE_PUBLIC_TOOLS ?? 'true')
+  ? documentQueues.filter((key) => selectedQueues.includes(queueConfiguration(key).id))
+  : [];
+const enabledStorefront = selectedQueues.includes('blog:scrape-storefront') && storefrontScrapingEnabled(process.env);
+if (!enabledDocumentQueues.length && !enabledStorefront) throw new Error('WORKER_QUEUES selects no enabled worker queues.');
+logger.info({
+  queues: [...enabledDocumentQueues.map((key) => queueConfiguration(key).id), ...(enabledStorefront ? ['blog:scrape-storefront'] : [])],
+}, 'Worker assignments registered');
+
+const workers = enabledDocumentQueues.map((queueName) => {
   const spec = queueConfiguration(queueName);
   const worker = new Worker(spec.name, async (job, token) => {
     if (!queueFairnessEnabled()) return processJob(job, queueName);
@@ -490,15 +505,15 @@ const workers = Object.values(QUEUE_NAMES).map((queueName) => {
 });
 
 
-if (storefrontScrapingEnabled(process.env)) {
+if (enabledStorefront) {
   const storefront = startStorefrontWorker(redis);
   storefront.on('error', (err) => logger.error({ err }, 'Storefront worker error'));
   workers.push(storefront);
 }
 
-const stopRecovery = startJobRecovery(prisma, redis, storage);
+const stopRecovery = startJobRecovery(prisma, redis, storage, enabledDocumentQueues);
 
-const HEARTBEAT_KEY = `worker:heartbeat:${os.hostname()}:${process.pid}`;
+const HEARTBEAT_KEY = `worker:${enabledDocumentQueues.length ? 'heartbeat' : 'role-heartbeat'}:${os.hostname()}:${process.pid}`;
 
 const requiredEngineCommands: Record<string, { command: string; args: string[] }> = {
   pdftoppm: { command: 'pdftoppm', args: ['-v'] },
@@ -511,7 +526,7 @@ const requiredEngineCommands: Record<string, { command: string; args: string[] }
 };
 
 const engineCapabilities = Object.fromEntries(
-  Object.entries(requiredEngineCommands).map(([name, spec]) => {
+  (enabledDocumentQueues.length ? Object.entries(requiredEngineCommands) : []).map(([name, spec]) => {
     const result = spawnSync(spec.command, spec.args, { stdio: 'ignore', timeout: 5000 });
     return [name, result.status === 0];
   }),

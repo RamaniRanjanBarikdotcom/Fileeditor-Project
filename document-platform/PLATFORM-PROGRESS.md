@@ -43,8 +43,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | F3 Self-serve billing | DONE | ee42cab | Public table-driven regional pricing, checkout authorization and retries, fresh and adopted migrations | Removed hard-coded subscription amounts, enabled org-scoped checkout, Stripe portal and Razorpay hosted links. All four checks passed with fake providers. Hosted Razorpay lifecycle review is NEEDS HUMAN. |
 | G1 Registry | DONE | 52c060a | Manifest validation and 50 production-build HTTP routes | The registry drives tool navigation, the workspace launcher, sitemap and pricing labels. All four checks passed. |
 | H1 Queue ownership | DONE | ecea435 | Queue address, configuration defaults and bounds, full workspace matrix | FEATURE_PRODUCT_QUEUES switches API and worker to product Redis prefixes. Legacy names remain available with the flag off while operators drain older deployments. |
-| H2 Fairness | DONE | task commit | 1,000-job burst in Redis, peak tenant occupancy of one, paid-priority ordering | Quiet tenant completed in 172 ms with a 5,000 ms wait budget. FEATURE_QUEUE_FAIRNESS enables Redis slot leases and entitlement priority for product jobs. All four checks passed on the repeat. |
-| H3 Worker deployment | TODO | | | |
+| H2 Fairness | DONE | ec9c84e | 1,000-job burst in Redis, peak tenant occupancy of one, paid-priority ordering | Quiet tenant completed in 172 ms with a 5,000 ms wait budget. FEATURE_QUEUE_FAIRNESS enables Redis slot leases and entitlement priority for product jobs. All four checks passed on the repeat. |
+| H3 Worker deployment | DONE | task commit | Selector tests plus live single-queue Docs and Blog storefront starts | WORKER_QUEUES scopes workers and recovery to configured workloads. No document-engine probes in storefront-only mode. All four checks passed. |
 | J Product extraction | TODO | | | |
 | I Free tools | TODO | | | |
 | N Observability and cost guards | TODO | | | |
