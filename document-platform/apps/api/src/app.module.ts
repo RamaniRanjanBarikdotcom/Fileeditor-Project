@@ -18,6 +18,7 @@ import { HealthModule } from './core/health/health.module';
 import { FeatureFlagsModule } from './core/feature-flags/feature-flags.module';
 import { CatalogModule } from './core/catalog/catalog.module';
 import { CommerceModule } from './core/commerce/commerce.module';
+import { BillingCheckoutModule } from './core/billing/billing-checkout.module';
 import { BillingEventsModule } from './core/billing/billing-events.module';
 import { PaymentsModule } from './core/payments/payments.module';
 import { LicensesModule } from './core/licenses/licenses.module';
@@ -84,7 +85,7 @@ const platformBillingEnabled = featureEnabled(process.env.FEATURE_SUBSCRIPTIONS)
     CatalogModule,
     CommerceModule,
     PaymentsModule,
-    ...(platformBillingEnabled ? [BillingEventsModule] : []),
+    ...(platformBillingEnabled ? [BillingEventsModule, BillingCheckoutModule] : []),
     LicensesModule,
     DownloadsModule,
     AuthModule,

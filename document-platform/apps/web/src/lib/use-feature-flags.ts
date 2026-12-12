@@ -12,6 +12,7 @@ export type PublicFeatureFlags = {
   adminPortalEnabled: boolean;
   anonymousUsageEnabled: boolean;
   platformCredits: boolean;
+  platformBilling: boolean;
   teamsEnabled: boolean;
   apiKeysEnabled: boolean;
   blogStudio: boolean;
@@ -39,6 +40,7 @@ const SAFE_DEFAULTS: PublicFeatureFlags = {
   adminPortalEnabled: false,
   anonymousUsageEnabled: true,
   platformCredits: false,
+  platformBilling: false,
   teamsEnabled: false,
   apiKeysEnabled: false,
   blogStudio: false,

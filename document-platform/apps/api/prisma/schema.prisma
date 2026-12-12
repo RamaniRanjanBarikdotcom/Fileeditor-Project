@@ -2351,6 +2351,8 @@ model PlatformPlan {
   interval         String
   priceRefStripe   String? @unique @map("price_ref_stripe")
   priceRefRazorpay String? @unique @map("price_ref_razorpay")
+  priceStripeMinorUnits Int? @map("price_stripe_minor_units")
+  priceRazorpayMinorUnits Int? @map("price_razorpay_minor_units")
   isPublic         Boolean @default(false) @map("is_public")
   trialDays        Int     @default(0) @map("trial_days")
 
@@ -2495,5 +2497,21 @@ model PlatformBillingAudit {
 
   @@index([orgId, createdAt])
   @@map("billing_audit")
+  @@schema("platform")
+}
+
+
+model PlatformCheckoutSession {
+  orgId     String   @map("org_id")
+  requestId String   @map("request_id")
+  planId    String   @map("plan_id")
+  provider  String
+  reference String
+  url       String
+  expiresAt DateTime @map("expires_at")
+
+  @@id([orgId, requestId])
+  @@index([expiresAt])
+  @@map("checkout_sessions")
   @@schema("platform")
 }

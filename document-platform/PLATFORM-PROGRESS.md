@@ -39,8 +39,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | E2 Plan checks | DONE | 25769cc | Tool capability and denied access, configured upload amounts, legacy allowances, fresh and adopted SQL | Replaced runtime eligibility checks and backfilled persisted capabilities. See the call-site list below. All four checks passed. |
 | E3 Credits | DONE | e66b33b | Unit costs, optional operation, debit idempotency key, OCR debit before dispatch, fresh and adopted migrations | FEATURE_PLATFORM_CREDITS gates Blog Studio generation, images, scrape attempts and explicit logged-in OCR. Page quotes match the PDF count. OCR transport recovery skips unpaid jobs. Automatic fallback OCR retains its legacy behavior. All four checks passed. |
 | F1 Billing providers | DONE | fabf3b6 | Regional routing, signature verification, sandbox enforcement, hosted URL and cancellation | Unified provider adapters reuse existing clients. Stripe portal and Razorpay subscription link retain their provider-specific capabilities. All four checks passed. |
-| F2 Billing webhooks | DONE | task commit | Real Stripe signature verification and synthetic local ingestion, duplication, stale events, upgrade, downgrade, cycle-end cancel, failed payment grace, audit | Durable provider-event and digest deduplication, async delivery, transactional subscription and entitlement updates, audit rows and idempotent notification. All four checks and both local migration paths passed. |
-| F3 Self-serve billing | TODO | | | |
+| F2 Billing webhooks | DONE | a759aa6 | Real Stripe signature verification and synthetic local ingestion, duplication, stale events, upgrade, downgrade, cycle-end cancel, failed payment grace, audit | Durable provider-event and digest deduplication, async delivery, transactional subscription and entitlement updates, audit rows and idempotent notification. All four checks and both local migration paths passed. |
+| F3 Self-serve billing | DONE | task commit | Public table-driven regional pricing, checkout authorization and retries, fresh and adopted migrations | Removed hard-coded subscription amounts, enabled org-scoped checkout, Stripe portal and Razorpay hosted links. All four checks passed with fake providers. Hosted Razorpay lifecycle review is NEEDS HUMAN. |
 | G1 Registry | TODO | | | |
 | H1 Queue ownership | TODO | | | |
 | H2 Fairness | TODO | | | |
@@ -90,7 +90,8 @@ synthetic rows. The other three queries sampled empty tables.
 | Item | Status | Action |
 | --- | --- | --- |
 | Existing table relocation | NEEDS HUMAN | Review [the 78 mappings and maintenance commands](docs/SCHEMA-MIGRATION-PLAN.md), approve a backup and schedule the window. |
-| Non-local migrations | NEEDS HUMAN | Release operator owns database target and rollout. |
+| Non-local migrations | NEEDS HUMAN | The release operator verifies the approved target and backup, then runs `DATABASE_URL="$REVIEWED_DATABASE_URL" corepack pnpm db:migrate` from `document-platform/`. |
 | Live billing, production DNS and cookies | NEEDS HUMAN | Validate billing in sandbox. For approved HTTPS sibling hosts set `FEATURE_PLATFORM_SSO=true AUTH_COOKIE_DOMAIN=.apptoolkitlab.com COOKIE_SECURE=true` in the server environment, add each exact origin to `CORS_ORIGIN`, then restart the approved deployment. |
+| Billing sandbox accounts and hosted UI | NEEDS HUMAN | Use the local read and Stripe listener commands in [the sandbox runbook](docs/BILLING-SANDBOX.md). Confirm checkout, payment method updates, invoices and cancellation in both provider accounts before publication. |
 | Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |
 | Customer data, marketplace accounts and policy | NEEDS HUMAN | Use fixtures and fake providers until the owner approves production use. |

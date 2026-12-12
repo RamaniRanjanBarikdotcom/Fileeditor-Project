@@ -330,7 +330,7 @@ export default function ToolDetailPage() {
               <h2>Need higher limits?</h2>
               <p>
                 Pro includes 500 operations a month, files up to 100 MB and priority processing for
-                $9/month (₹749). Server files still expire within 10 minutes.
+                See the pricing page for available plans. Server files expire within 10 minutes.
               </p>
             </div>
             <div className="hp-cta-actions">

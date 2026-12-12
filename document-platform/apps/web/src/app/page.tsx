@@ -34,7 +34,7 @@ const PLANS = [
   {
     name: 'Free',
     audience: 'For occasional use',
-    price: '$0',
+    price: 'Free',
     period: 'forever',
     features: [
       '300 operations per month',
@@ -48,8 +48,8 @@ const PLANS = [
   {
     name: 'Pro',
     audience: 'For regular document work',
-    price: '$9',
-    period: '/mo · ₹749',
+    price: 'See pricing',
+    period: '',
     features: [
       '500 operations per month',
       '100 MB maximum file size',
@@ -63,8 +63,8 @@ const PLANS = [
   {
     name: 'Business',
     audience: 'For larger workflows',
-    price: '$29',
-    period: '/mo · ₹2,499',
+    price: 'See pricing',
+    period: '',
     features: [
       '5,000 operations per month',
       '250 MB maximum file size',

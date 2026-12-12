@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, ShieldCheck, Sparkles } from 'lucide-react';
 import { fetchApi } from '../../../lib/api';
+import { PlatformSubscriptions } from './platform-subscriptions';
 import { useFeatureFlags } from '../../../lib/use-feature-flags';
 
 type Subscription = {
@@ -169,6 +170,8 @@ export default function BillingPage() {
         </section>
       )}
 
+      {flags.platformBilling && <PlatformSubscriptions />}
+
       <section className="grid gap-7 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[1fr_300px] lg:p-9">
         <div>
           <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-indigo-500">
@@ -209,9 +212,8 @@ export default function BillingPage() {
             ))}
           </div>
           <strong className="mt-6 block text-4xl text-slate-950 dark:text-white">
-            {currency === 'INR' ? '₹1,599' : '$19'}
+            Monthly subscription
           </strong>
-          <span className="text-sm text-slate-500">per month</span>
           {loading ? (
             <p className="mt-6 text-xs text-slate-500">Checking entitlement…</p>
           ) : flags.blogStudioCheckout ? (

@@ -99,7 +99,7 @@ export default function BlogStudioLandingPage() {
 
       <section className="container-custom py-24">
         <div className="grid gap-8 rounded-[2rem] border border-indigo-500/20 bg-gradient-to-br from-indigo-500/10 to-pink-500/5 p-8 lg:grid-cols-[1fr_auto] lg:items-center lg:p-12">
-          <div><p className="section-label">Simple add-on</p><h2 className="mt-2 text-3xl font-bold">40 completed blogs and 800 AI credits each month</h2><p className="mt-3 max-w-2xl text-[var(--text-secondary)]">$19/month or ₹1,599/month. Checkout stays unavailable until payment-provider lifecycle tests are approved.</p></div>
+          <div><p className="section-label">Simple add-on</p><h2 className="mt-2 text-3xl font-bold">40 completed blogs and 800 AI credits each month</h2><p className="mt-3 max-w-2xl text-[var(--text-secondary)]">See the pricing page for available subscriptions and billing regions.</p></div>
           <div className="flex flex-wrap gap-3"><Link href="/app/blog-studio/new" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg"><Sparkles className="h-4 w-4" />Start with your plan</Link><Link href="/app/blog-studio/usage" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-lg"><Gauge className="h-4 w-4" />View usage</Link></div>
         </div>
       </section>
