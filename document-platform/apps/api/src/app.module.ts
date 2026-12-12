@@ -82,6 +82,8 @@ const platformBillingEnabled = !standaloneBlog && featureEnabled(process.env.FEA
     ...(featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) ? [PlatformRuntimeModule] : []),
     ...(!standaloneBlog && redisQueuesEnabled && featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) &&
       featureEnabled(process.env.FEATURE_SCRAPER) ? [require('./products/scraper/scraper.module').ScraperModule] : []),
+    ...(!standaloneBlog && redisQueuesEnabled && featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) &&
+      featureEnabled(process.env.FEATURE_COMMERCE) ? [require('./products/commerce/seller-commerce.module').SellerCommerceModule] : []),
     UsersModule,
     OrganizationsModule,
     HealthModule,

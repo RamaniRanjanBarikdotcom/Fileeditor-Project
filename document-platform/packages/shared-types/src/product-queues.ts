@@ -14,6 +14,10 @@ const QUEUES = [
   ['platform-billing-events', 'platform:billing-events', 1, 45_000],
   [null, 'scraper:crawl', 2, 120_000],
   [null, 'commerce:sync-orders', 2, 120_000],
+  [null, 'commerce:sync-products', 2, 120_000],
+  [null, 'commerce:sync-inventory', 2, 120_000],
+  [null, 'commerce:apply-change', 2, 120_000],
+  [null, 'commerce:dead-letter', 1, 30_000],
 ] as const;
 
 export type ProductQueueId = typeof QUEUES[number][1];

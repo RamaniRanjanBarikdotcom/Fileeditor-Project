@@ -35,3 +35,21 @@ to the entire partition before preparing any maintenance operation.
 psql "$REVIEWED_DATABASE_URL" -c 'SELECT org_id, resource, month_start, object_key FROM commerce.archive_exports ORDER BY month_start, resource;'
 psql "$REVIEWED_DATABASE_URL" -c "SELECT parent.relname AS parent, child.relname AS partition FROM pg_inherits JOIN pg_class parent ON parent.oid = inhparent JOIN pg_class child ON child.oid = inhrelid JOIN pg_namespace ns ON ns.oid = child.relnamespace WHERE ns.nspname = 'commerce' ORDER BY 1, 2;"
 ```
+
+## Synthetic sync verification
+
+Enable FEATURE_COMMERCE and FEATURE_PLATFORM_ENTITLEMENTS for the API and set
+FEATURE_COMMERCE_FAKE=true only where synthetic testing is intended. Enable
+FEATURE_COMMERCE on the worker and set WORKER_QUEUES=commerce:* to start the
+seller sync workers. Commerce has separate product, inventory, order and
+confirmed-write queues. Its dead-letter queue holds terminal failures for
+operator review with opaque job IDs and error codes.
+
+Grant the synthetic workspace `commerce.access` and `commerce.stores.max`.
+The workspace's Commerce page creates a synthetic store, starts incremental
+jobs and displays the records. Price and inventory writes require a separate
+preview and explicit confirmation by the same workspace administrator.
+The connector interface requires scoped credentials, stable cursors,
+idempotent writes and a rate policy. API clients may retry sync requests
+with the original request ID. Production marketplace connectors are a
+separate approval item.

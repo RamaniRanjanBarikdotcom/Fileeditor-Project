@@ -908,7 +908,7 @@ const COMMERCIAL_MANIFESTS = [
     key: 'commerce', name: 'Commerce Seller Tools', type: 'paid-product', flag: 'FEATURE_COMMERCE', requiredEntitlement: 'commerce.access',
     description: 'Manage seller listings, inventory, prices and orders.',
     routes: { web: '/saas/commerce', api: '/api/v1/commerce', workspace: '/app/products/commerce' },
-    queues: ['commerce:sync-orders'], published: true,
+    queues: ['commerce:sync-orders', 'commerce:sync-products', 'commerce:sync-inventory', 'commerce:apply-change', 'commerce:dead-letter'], published: true,
   },
   {
     key: 'apptoolkitlab-desktop-cli', name: 'AppToolkitLab Desktop CLI', type: 'licensed-app', flag: 'FEATURE_STORE_CHECKOUT',

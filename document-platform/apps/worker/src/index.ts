@@ -10,6 +10,7 @@ import { ImagePdfAdapter } from './adapters/image-pdf';
 import { PdfExtractorAdapter } from './adapters/pdf-extractor';
 import { PdfOpsAdapter, UserFacingConversionError } from './adapters/pdf-ops';
 import { WebContentAdapter, withPageBase } from './adapters/web-content';
+import { commerceQueueIds, startCommerceWorkers } from './commerce/worker';
 import { startScraperWorker } from './scraper/worker';
 import { startStorefrontWorker } from './storefront-worker';
 import { styleMarkdownHtml } from './markdown-document';
@@ -489,15 +490,18 @@ const selectedQueues = selectWorkerQueues([
   ...documentQueues.map((key) => queueConfiguration(key).id),
   'blog:scrape-storefront',
   'scraper:crawl',
+  ...commerceQueueIds,
 ], process.env.WORKER_QUEUES);
 const enabledDocumentQueues = featureEnabled(process.env.FEATURE_DOCS ?? process.env.FEATURE_PUBLIC_TOOLS ?? 'true')
   ? documentQueues.filter((key) => selectedQueues.includes(queueConfiguration(key).id))
   : [];
 const enabledStorefront = selectedQueues.includes('blog:scrape-storefront') && storefrontScrapingEnabled(process.env);
 const enabledScraper = selectedQueues.includes('scraper:crawl') && featureEnabled(process.env.FEATURE_SCRAPER);
-if (!enabledDocumentQueues.length && !enabledStorefront && !enabledScraper) throw new Error('WORKER_QUEUES selects no enabled worker queues.');
+const enabledCommerce = featureEnabled(process.env.FEATURE_COMMERCE)
+  ? commerceQueueIds.filter((id) => selectedQueues.includes(id)) : [];
+if (!enabledDocumentQueues.length && !enabledStorefront && !enabledScraper && !enabledCommerce.length) throw new Error('WORKER_QUEUES selects no enabled worker queues.');
 logger.info({
-  queues: [...enabledDocumentQueues.map((key) => queueConfiguration(key).id), ...(enabledStorefront ? ['blog:scrape-storefront'] : []), ...(enabledScraper ? ['scraper:crawl'] : [])],
+  queues: [...enabledDocumentQueues.map((key) => queueConfiguration(key).id), ...(enabledStorefront ? ['blog:scrape-storefront'] : []), ...(enabledScraper ? ['scraper:crawl'] : []), ...enabledCommerce],
 }, 'Worker assignments registered');
 
 const workers = enabledDocumentQueues.map((queueName) => {
@@ -528,6 +532,7 @@ if (enabledStorefront) {
 }
 
 const scraper = enabledScraper ? startScraperWorker(redis) : undefined;
+const commerce = enabledCommerce.length ? startCommerceWorkers(redis, enabledCommerce) : undefined;
 
 const stopRecovery = startJobRecovery(prisma, redis, storage, enabledDocumentQueues);
 
@@ -559,8 +564,9 @@ if (unavailableEngines.length > 0) {
 }
 
 const workerHealth = startWorkerHealth(async () =>
-  (workers.length > 0 || !!scraper) && workers.every((worker) => worker.isRunning()) &&
+  (workers.length > 0 || !!scraper || !!commerce) && workers.every((worker) => worker.isRunning()) &&
   (!scraper || scraper.worker.isRunning()) &&
+  (!commerce || commerce.workers.every((worker) => worker.isRunning())) &&
   (!enabledDocumentQueues.length || process.env.PROCESSING_NATIVE_ENABLED !== 'true' || !unavailableEngines.length) &&
   await redis.ping() === 'PONG');
 const sendHeartbeat = async () => {
@@ -585,6 +591,7 @@ const shutdown = async () => {
   workerHealth?.close();
   await stopRecovery();
   await scraper?.close();
+  await commerce?.close();
   await Promise.all(workers.map((w) => w.close()));
   await redis.del(HEARTBEAT_KEY).catch(() => undefined);
   await redis.quit().catch(() => undefined);

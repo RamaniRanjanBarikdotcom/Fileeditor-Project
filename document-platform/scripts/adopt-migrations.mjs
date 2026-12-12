@@ -27,6 +27,7 @@ const deployAfterAdoption = new Set([
   '20261212004100_seed_platform_free',
   '20261212005100_legacy_entitlement_backfill',
   '20261212012000_commerce_storage',
+  '20261212013000_commerce_sync',
 ]);
 
 try {

@@ -11,12 +11,12 @@ export class CommerceStorage {
     this.storage = new StorageClient(createStorageConfig({ ...process.env, STORAGE_BUCKET_OUTPUTS: bucket }));
   }
 
-  async storeRaw(orgId: string, connectionId: string, resource: CommerceResource, records: unknown[], date = new Date()) {
+  async storeRaw(orgId: string, connectionId: string, resource: CommerceResource, records: unknown[], date = new Date(), signal?: AbortSignal) {
     const body = Buffer.from(JSON.stringify(minimizeCommercePage(resource, records)));
     const digest = createHash('sha256').update(body).digest('hex');
     const prefix = [orgId, connectionId, date.toISOString().slice(0, 10), resource].map(encodeURIComponent).join('/');
     const key = `commerce-raw/${prefix}/${digest}.json`;
-    await this.storage.upload('outputs', key, body, 'application/json');
+    await this.storage.upload('outputs', key, body, 'application/json', undefined, signal);
     return key;
   }
 
