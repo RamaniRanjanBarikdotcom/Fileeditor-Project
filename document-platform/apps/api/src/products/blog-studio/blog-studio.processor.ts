@@ -23,13 +23,13 @@ import { BlogUsageService } from './blog-usage.service';
 import { BlogSchedulerService } from './blog-scheduler.service';
 import { BlogPublishingService } from './blog-publishing.service';
 import { BlogNotificationsService } from './blog-notifications.service';
-import { BLOG_STUDIO_QUEUE } from './blog-studio.constants';
+import { BLOG_STUDIO_QUEUE, blogGenerationQueue } from './blog-studio.constants';
 import { BlogResearchService } from './blog-research.service';
 
 export { BLOG_STUDIO_QUEUE } from './blog-studio.constants';
 
 @Injectable()
-@Processor(BLOG_STUDIO_QUEUE, { concurrency: 2 })
+@Processor(BLOG_STUDIO_QUEUE, { concurrency: blogGenerationQueue.concurrency })
 export class BlogStudioProcessor extends WorkerHost {
   private readonly logger = new Logger(BlogStudioProcessor.name);
 
@@ -67,6 +67,7 @@ export class BlogStudioProcessor extends WorkerHost {
     if (claimed.count !== 1) return;
 
     const abortController = new AbortController();
+    const deadline = AbortSignal.timeout(blogGenerationQueue.timeoutMs);
     const cancellationPoll = setInterval(() => {
       void this.prisma.blogGenerationJob
         .findUnique({ where: { id: record.id }, select: { cancelRequestedAt: true } })
@@ -97,7 +98,7 @@ export class BlogStudioProcessor extends WorkerHost {
         research: {
           search: (query, signal) => this.research.search(record.organizationId, query, signal),
         },
-        abortSignal: abortController.signal,
+        abortSignal: AbortSignal.any([abortController.signal, deadline]),
         checkpoint: {
           load: async () => record.checkpointJson as unknown as BlogCheckpoint | null,
           save: async (checkpoint) => {

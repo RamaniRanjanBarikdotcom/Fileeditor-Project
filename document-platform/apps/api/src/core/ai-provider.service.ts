@@ -28,10 +28,11 @@ export class OpenAiCompatibleProvider extends AiProvider {
     return Boolean(this.apiKey && this.chatModel);
   }
 
-  async generate(messages: AiPromptMessage[]): Promise<string> {
+  async generate(messages: AiPromptMessage[], signal?: AbortSignal): Promise<string> {
     const payload = await this.request<{ choices?: Array<{ message?: { content?: string } }> }>(
       '/chat/completions',
       { model: this.chatModel, messages },
+      signal,
     );
     const content = payload.choices?.[0]?.message?.content?.trim();
     if (!content)
@@ -42,6 +43,7 @@ export class OpenAiCompatibleProvider extends AiProvider {
   async generateStructured<T>(
     messages: AiPromptMessage[],
     options: StructuredGenerationOptions,
+    signal?: AbortSignal,
   ): Promise<T> {
     const payload = await this.request<{ choices?: Array<{ message?: { content?: string } }> }>(
       '/chat/completions',
@@ -57,6 +59,7 @@ export class OpenAiCompatibleProvider extends AiProvider {
           },
         },
       },
+      signal,
     );
     const content = payload.choices?.[0]?.message?.content;
     if (!content)

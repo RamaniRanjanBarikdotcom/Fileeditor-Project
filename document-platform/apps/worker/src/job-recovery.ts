@@ -2,16 +2,18 @@ import { Queue } from 'bullmq';
 import type IORedis from 'ioredis';
 import { PrismaClient, ReservationStatus } from '@prisma/client';
 import { ConversionRouter } from '@docconv/conversion-router';
-import { CONVERSION_PROGRESS_CHANNEL, ConversionEngine, ErrorCode, QUEUE_NAMES, conversionPreviousStates } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ConversionEngine, ErrorCode, QUEUE_NAMES, conversionPreviousStates, queueConfiguration } from '@docconv/shared-types';
 import type { StorageClient } from '@docconv/storage';
 import { workerLogger as logger } from '@docconv/logging';
 import { conversionTimeoutMs } from './child-process';
 import { conversionOutputKey, transitionConversion } from './job-state';
 
 export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: StorageClient) {
-  const queues = new Map<string, Queue>(Object.values(QUEUE_NAMES).map((name) => [
-    name, new Queue(name, { connection: redis }),
-  ]));
+  const queueKeys = Object.values(QUEUE_NAMES);
+  const queues = new Map<string, Queue>(queueKeys.map((key) => {
+    const spec = queueConfiguration(key);
+    return [key, new Queue(spec.name, { connection: redis, prefix: spec.prefix })];
+  }));
   const router = new ConversionRouter();
   const staleQueueMs = Number(process.env.CONVERSION_QUEUE_RECOVERY_MS || 120_000);
   const queueDelay = Number.isSafeInteger(staleQueueMs) && staleQueueMs > 0 ? staleQueueMs : 120_000;
@@ -19,8 +21,8 @@ export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: 
 
   const sweep = async () => {
     const now = Date.now();
-    const baseTimeout = conversionTimeoutMs(process.env);
-    const urlTimeout = conversionTimeoutMs(process.env, 'url');
+    const baseTimeout = Math.max(...queueKeys.map((key) => queueConfiguration(key, process.env, conversionTimeoutMs(process.env)).timeoutMs));
+    const urlTimeout = queueConfiguration(QUEUE_NAMES.HTML, process.env, conversionTimeoutMs(process.env, 'url')).timeoutMs;
     const grace = 30_000;
     const timedOut = await prisma.conversionJob.findMany({
       where: {

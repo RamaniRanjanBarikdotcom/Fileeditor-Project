@@ -41,8 +41,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | F1 Billing providers | DONE | fabf3b6 | Regional routing, signature verification, sandbox enforcement, hosted URL and cancellation | Unified provider adapters reuse existing clients. Stripe portal and Razorpay subscription link retain their provider-specific capabilities. All four checks passed. |
 | F2 Billing webhooks | DONE | a759aa6 | Real Stripe signature verification and synthetic local ingestion, duplication, stale events, upgrade, downgrade, cycle-end cancel, failed payment grace, audit | Durable provider-event and digest deduplication, async delivery, transactional subscription and entitlement updates, audit rows and idempotent notification. All four checks and both local migration paths passed. |
 | F3 Self-serve billing | DONE | ee42cab | Public table-driven regional pricing, checkout authorization and retries, fresh and adopted migrations | Removed hard-coded subscription amounts, enabled org-scoped checkout, Stripe portal and Razorpay hosted links. All four checks passed with fake providers. Hosted Razorpay lifecycle review is NEEDS HUMAN. |
-| G1 Registry | DONE | task commit | Manifest validation and 50 production-build HTTP routes | The registry drives tool navigation, the workspace launcher, sitemap and pricing labels. All four checks passed. |
-| H1 Queue ownership | TODO | | | |
+| G1 Registry | DONE | 52c060a | Manifest validation and 50 production-build HTTP routes | The registry drives tool navigation, the workspace launcher, sitemap and pricing labels. All four checks passed. |
+| H1 Queue ownership | DONE | task commit | Queue address, configuration defaults and bounds, full workspace matrix | FEATURE_PRODUCT_QUEUES switches API and worker to product Redis prefixes. Legacy names remain available with the flag off while operators drain older deployments. |
 | H2 Fairness | TODO | | | |
 | H3 Worker deployment | TODO | | | |
 | J Product extraction | TODO | | | |

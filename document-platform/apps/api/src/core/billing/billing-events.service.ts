@@ -1,3 +1,4 @@
+import { queueConfiguration } from '@docconv/shared-types';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
@@ -9,7 +10,8 @@ import { BillingProviders } from './providers/providers.module';
 import type { BillingProviderKey } from './providers/types';
 import { normalizeBillingWebhook, persistedProjection, type SubscriptionProjection } from './webhook-projection';
 
-export const BILLING_EVENTS_QUEUE = 'platform-billing-events';
+export const billingQueue = queueConfiguration('platform-billing-events');
+export const BILLING_EVENTS_QUEUE = billingQueue.name;
 
 @Injectable()
 export class BillingEventsService implements OnModuleInit, OnModuleDestroy {
@@ -69,7 +71,8 @@ export class BillingEventsService implements OnModuleInit, OnModuleDestroy {
     await this.queue.add('process', { eventId }, { jobId: eventId });
   }
 
-  async process(eventId: string, now = new Date()) {
+  async process(eventId: string, now = new Date(), signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const event = await this.data.db.platformBillingEvent.findUnique({ where: { id: eventId } });
     if (!event || event.notifiedAt) return;
     const projection = persistedProjection(event.projection);
@@ -126,6 +129,7 @@ export class BillingEventsService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (audit) {
+      signal?.throwIfAborted();
       await this.data.invalidate(orgId);
       await this.sdk.notify.send(orgId, 'Subscription updated', { status: audit.status }, { idempotencyKey: `billing-event:${eventId}` });
       await this.data.db.platformBillingEvent.update({ where: { id: eventId }, data: { notifiedAt: now } });

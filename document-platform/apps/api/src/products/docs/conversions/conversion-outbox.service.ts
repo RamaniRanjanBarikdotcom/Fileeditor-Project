@@ -1,3 +1,4 @@
+import { queueConfiguration } from '@docconv/shared-types';
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { OutboxStatus } from '@prisma/client';
@@ -19,13 +20,13 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    @InjectQueue(QUEUE_NAMES.HTML) private readonly htmlQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.OFFICE) private readonly officeQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.MARKDOWN) private readonly markdownQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.DATA) private readonly dataQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.DOCUMENT) private readonly documentQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.IMAGE) private readonly imageQueue: Queue,
-    @InjectQueue(QUEUE_NAMES.PDF) private readonly pdfQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.HTML).name) private readonly htmlQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.OFFICE).name) private readonly officeQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.MARKDOWN).name) private readonly markdownQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.DATA).name) private readonly dataQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.DOCUMENT).name) private readonly documentQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.IMAGE).name) private readonly imageQueue: Queue,
+    @InjectQueue(queueConfiguration(QUEUE_NAMES.PDF).name) private readonly pdfQueue: Queue,
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 

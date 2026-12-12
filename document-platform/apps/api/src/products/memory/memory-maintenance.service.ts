@@ -18,7 +18,7 @@ export class MemoryMaintenanceService {
     private readonly memories: MemoryService,
   ) {}
 
-  async extract(conversationId: string, sourceMessageId: string) {
+  async extract(conversationId: string, sourceMessageId: string, signal?: AbortSignal) {
     if (!this.config.enabled || !this.config.automaticExtractionEnabled || !this.provider.isConfigured()) {
       return { skipped: true, reason: 'disabled_or_provider_unconfigured' };
     }
@@ -100,10 +100,13 @@ export class MemoryMaintenanceService {
             },
           },
         },
+        signal,
       );
+      signal?.throwIfAborted();
       const candidates = validateExtractionPayload(payload, this.config.minimumImportance);
       let saved = 0;
       for (const candidate of candidates) {
+        signal?.throwIfAborted();
         const memory = await this.memories.saveExtracted(candidate, {
           organizationId: conversation.organizationId,
           projectId: conversation.projectId,
@@ -116,12 +119,13 @@ export class MemoryMaintenanceService {
       apiLogger.info({ conversationId, candidates: candidates.length, saved }, 'memory_extraction_complete');
       return { skipped: false, candidates: candidates.length, saved };
     } catch (error) {
+      signal?.throwIfAborted();
       apiLogger.warn({ conversationId, error: error instanceof Error ? error.message : String(error) }, 'memory_extraction_failed');
       return { skipped: false, failed: true };
     }
   }
 
-  async summarizeConversation(conversationId: string) {
+  async summarizeConversation(conversationId: string, signal?: AbortSignal) {
     if (!this.config.sessionSummariesEnabled || !this.provider.isConfigured()) {
       return { skipped: true };
     }
@@ -156,7 +160,8 @@ export class MemoryMaintenanceService {
           role: 'user',
           content: messages.map((message) => `${message.role}: ${message.content}`).join('\n\n').slice(-80_000),
         },
-      ]);
+      ], signal);
+      signal?.throwIfAborted();
       const last = messages.at(-1);
       await this.prisma.$transaction([
         this.prisma.aiSessionSummary.create({
@@ -177,12 +182,13 @@ export class MemoryMaintenanceService {
       ]);
       return { skipped: false, messageCount: messages.length };
     } catch (error) {
+      signal?.throwIfAborted();
       apiLogger.warn({ conversationId, error: error instanceof Error ? error.message : String(error) }, 'session_summary_failed');
       return { skipped: false, failed: true };
     }
   }
 
-  async refreshProjectSummary(projectId: string, force = false) {
+  async refreshProjectSummary(projectId: string, force = false, signal?: AbortSignal) {
     if (!this.config.projectSummariesEnabled || !this.provider.isConfigured()) {
       return { skipped: true };
     }
@@ -231,7 +237,8 @@ export class MemoryMaintenanceService {
             ...summaries.map((item) => item.summary),
           ].join('\n\n').slice(0, 100_000),
         },
-      ]);
+      ], signal);
+      signal?.throwIfAborted();
       await this.prisma.aiProject.update({
         where: { id: projectId },
         data: {
@@ -242,12 +249,14 @@ export class MemoryMaintenanceService {
       });
       return { skipped: false, memoryCount: memories.length };
     } catch (error) {
+      signal?.throwIfAborted();
       apiLogger.warn({ projectId, error: error instanceof Error ? error.message : String(error) }, 'project_summary_failed');
       return { skipped: false, failed: true };
     }
   }
 
-  async cleanupRetention() {
+  async cleanupRetention(signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const minimumIntervalMs = 24 * 60 * 60 * 1_000;
     if (Date.now() - this.lastRetentionCleanupAt < minimumIntervalMs) {
       return { skipped: true, reason: 'recently_completed' };

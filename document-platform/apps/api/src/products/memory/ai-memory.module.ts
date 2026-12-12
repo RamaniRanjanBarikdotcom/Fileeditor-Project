@@ -8,7 +8,7 @@ import { ContextBuilderService } from './context-builder.service';
 import { MemoriesController } from './memories.controller';
 import { MemoryAccessService } from './memory-access.service';
 import { MemoryConfigService } from './memory.config';
-import { MEMORY_QUEUE, MemoryJobsService } from './memory-jobs.service';
+import { MEMORY_QUEUE, memoryQueue, MemoryJobsService } from './memory-jobs.service';
 import { MemoryMaintenanceService } from './memory-maintenance.service';
 import { MemoryProcessor } from './memory.processor';
 import { MemoryService } from './memory.service';
@@ -21,7 +21,7 @@ const disabledQueue = {
 };
 
 @Module({
-  imports: queuesEnabled ? [BullModule.registerQueue({ name: MEMORY_QUEUE })] : [],
+  imports: queuesEnabled ? [BullModule.registerQueue(memoryQueue)] : [],
   controllers: [AiProjectsController, ConversationsController, MemoriesController],
   providers: [
     MemoryConfigService,

@@ -1,10 +1,12 @@
+import { queueConfiguration } from '@docconv/shared-types';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { apiLogger } from '@docconv/logging';
 import { MemoryMaintenanceService } from './memory-maintenance.service';
 
-export const MEMORY_QUEUE = 'ai-memory';
+export const memoryQueue = queueConfiguration('ai-memory');
+export const MEMORY_QUEUE = memoryQueue.name;
 export const MEMORY_JOB_MAINTAIN = 'memory-maintain-after-message';
 export const MEMORY_JOB_PROJECT_SUMMARY = 'memory-project-summary';
 export const MEMORY_JOB_CLEANUP = 'memory-retention-cleanup';

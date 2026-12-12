@@ -2,7 +2,6 @@ import { UrlSecurityService } from '@docconv/url-security';
 import { storefrontScrapingEnabled } from '@docconv/shared-types';
 import { blogStudioFlags } from '@docconv/platform-sdk';
 import { omitDisabledBlogRoutes } from './blog-route-registration';
-import { BLOG_SCRAPE_QUEUE } from '@docconv/blog-engine';
 import { BlogScrapeQueue } from './blog-scrape.queue';
 import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Module, ServiceUnavailableException } from '@nestjs/common';
@@ -10,7 +9,7 @@ import { BlogAiAdapter } from './blog-ai.adapter';
 import { BlogOutboxService } from './blog-outbox.service';
 import { BlogStudioController } from './blog-studio.controller';
 import { BlogStudioProcessor } from './blog-studio.processor';
-import { BLOG_STUDIO_QUEUE } from './blog-studio.constants';
+import { BLOG_STUDIO_QUEUE, blogGenerationQueue, blogScrapeQueue } from './blog-studio.constants';
 import { BlogStudioService } from './blog-studio.service';
 import { BlogUsageService } from './blog-usage.service';
 import { BlogWebsiteContextService } from './blog-website-context.service';
@@ -42,8 +41,8 @@ const disabledQueue = {
 
 @Module({
   imports: [
-    ...(queuesEnabled ? [BullModule.registerQueue({ name: BLOG_STUDIO_QUEUE })] : []),
-    ...(scrapeQueueEnabled ? [BullModule.registerQueue({ name: BLOG_SCRAPE_QUEUE })] : []),
+    ...(queuesEnabled ? [BullModule.registerQueue(blogGenerationQueue)] : []),
+    ...(scrapeQueueEnabled ? [BullModule.registerQueue(blogScrapeQueue)] : []),
   ],
   controllers: [BlogStudioController],
   providers: [
@@ -60,7 +59,7 @@ const disabledQueue = {
     ...(flags.blogStudioScheduler && queuesEnabled ? [BlogSchedulerService] : []),
     BlogProductsService,
     BlogScrapeQueue,
-    ...(!scrapeQueueEnabled ? [{ provide: getQueueToken(BLOG_SCRAPE_QUEUE), useValue: null }] : []),
+    ...(!scrapeQueueEnabled ? [{ provide: getQueueToken(blogScrapeQueue.name), useValue: null }] : []),
     BlogImagesService,
     BlogAnalyticsService,
     BlogLogsService,

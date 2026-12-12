@@ -65,9 +65,9 @@ const redis = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
 
 logger.info('Starting conversion worker...');
 
-import { QUEUE_NAMES } from '@docconv/shared-types';
+import { QUEUE_NAMES, queueConfiguration } from '@docconv/shared-types';
 
-const processJob = async (job: Job) => {
+const processJob = async (job: Job, queueKey: string) => {
   const { conversionId: jobId } = job.data;
   const processingStartedAt = Date.now();
   logger.info({ jobId }, 'Processing job');
@@ -93,7 +93,7 @@ const processJob = async (job: Job) => {
   // Out-of-band password for Protect/Unlock (see ConversionsService).
   const secretKey = `conversion:secret:${jobId}`;
   const cancellationController = new AbortController();
-  const deadline = AbortSignal.timeout(conversionTimeoutMs(process.env, conversionJob.sourceFormat));
+  const deadline = AbortSignal.timeout(queueConfiguration(queueKey, process.env, conversionTimeoutMs(process.env, conversionJob.sourceFormat)).timeoutMs);
   const conversionSignal = AbortSignal.any([cancellationController.signal, deadline]);
   let checkingCancellation = false;
   const checkCancellation = async () => {
@@ -470,7 +470,8 @@ function safeErrorMessage(code: ErrorCode, error: unknown): string {
 }
 
 const workers = Object.values(QUEUE_NAMES).map((queueName) => {
-  const worker = new Worker(queueName, processJob, { connection: redis });
+  const spec = queueConfiguration(queueName);
+  const worker = new Worker(spec.name, (job) => processJob(job, queueName), { connection: redis, prefix: spec.prefix, concurrency: spec.concurrency });
   worker.on('failed', (job, err) => {
     logger.error({ queueName, jobId: job?.id, err }, 'Worker reported job failure');
   });
