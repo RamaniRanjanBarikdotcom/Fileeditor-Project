@@ -1,4 +1,4 @@
-import { CanonicalToolDefinition } from '@docconv/shared-types';
+import { CanonicalToolDefinition, featureEnabled } from '@docconv/shared-types';
 
 const TEN_MINUTES = 600;
 const MB = 1024 * 1024;
@@ -817,9 +817,125 @@ export const TOOL_REGISTRY = {
 export type ToolSlug = keyof typeof TOOL_REGISTRY;
 
 export function getToolDefinition(slug: string): CanonicalToolDefinition | undefined {
-  return TOOL_REGISTRY[slug as ToolSlug];
+  return Object.hasOwn(TOOL_REGISTRY, slug) ? TOOL_REGISTRY[slug as ToolSlug] : undefined;
 }
 
 export function listToolDefinitions(): CanonicalToolDefinition[] {
   return Object.values(TOOL_REGISTRY);
+}
+
+type ManifestRoute = `/${string}`;
+type QueueIdentifier = `${string}:${string}`;
+
+interface ManifestBase {
+  key: string;
+  name: string;
+  description: string;
+  flag: string;
+  requiredEntitlement?: string;
+  routes: { web: ManifestRoute; api: ManifestRoute; workspace?: ManifestRoute };
+  queues: readonly QueueIdentifier[];
+  published: boolean;
+}
+
+export interface FreeToolManifest extends ManifestBase {
+  type: 'free-tool';
+  slug: string;
+  processing: 'client' | 'server';
+  seo: { title: string; description: string };
+}
+
+export interface CommercialProductManifest extends ManifestBase {
+  type: 'paid-product' | 'licensed-app';
+}
+
+export type ProductManifest = FreeToolManifest | CommercialProductManifest;
+
+const TOOL_MANIFESTS: readonly FreeToolManifest[] = listToolDefinitions().map((tool) => {
+  const processing = tool.capability.preferred === 'BROWSER' ? 'client' : 'server';
+  return {
+    key: tool.slug, slug: tool.slug, name: tool.title, description: tool.description, type: 'free-tool',
+    flag: 'FEATURE_DOCS', requiredEntitlement: 'docs.access', processing,
+    routes: { web: `/tools/${tool.slug}`, api: `/api/v1/tools/${tool.slug}` },
+    queues: processing === 'client' ? [] : ['docs:convert'],
+    seo: { title: tool.title, description: tool.description },
+    published: tool.availability !== 'COMING_SOON',
+  };
+});
+
+const COMMERCIAL_MANIFESTS = [
+  {
+    key: 'blog', name: 'Blog Studio', type: 'paid-product', flag: 'FEATURE_BLOG_STUDIO', requiredEntitlement: 'blog.access',
+    description: 'Research, write, publish and export articles.',
+    routes: { web: '/saas/blog-studio', api: '/api/v1/blog-studio', workspace: '/app/blog-studio' },
+    queues: ['blog:generate', 'blog:scrape-storefront'], published: true,
+  },
+  {
+    key: 'invoice', name: 'Invoice Studio', type: 'paid-product', flag: 'FEATURE_INVOICING', requiredEntitlement: 'invoice.access',
+    description: 'Manage invoices, purchases and stock.',
+    routes: { web: '/saas/invoice-inventory', api: '/api/v1/invoicing', workspace: '/app/invoices' },
+    queues: [], published: true,
+  },
+  {
+    key: 'memory', name: 'AI Assistant', type: 'paid-product', flag: 'MEMORY_ENABLED', requiredEntitlement: 'memory.access',
+    description: 'Use conversations and memory within a project.',
+    routes: { web: '/app/assistant', api: '/api/v1/ai', workspace: '/app/assistant' },
+    queues: ['memory:maintain'], published: true,
+  },
+  {
+    key: 'scraper', name: 'Scraper', type: 'paid-product', flag: 'FEATURE_SCRAPER', requiredEntitlement: 'scraper.access',
+    description: 'Collect authorized public pages and export structured records.',
+    routes: { web: '/saas/scraper', api: '/api/v1/scraper', workspace: '/app/products/scraper' },
+    queues: ['scraper:crawl'], published: true,
+  },
+  {
+    key: 'commerce', name: 'Commerce Seller Tools', type: 'paid-product', flag: 'FEATURE_COMMERCE', requiredEntitlement: 'commerce.access',
+    description: 'Manage seller listings, inventory, prices and orders.',
+    routes: { web: '/saas/commerce', api: '/api/v1/commerce', workspace: '/app/products/commerce' },
+    queues: ['commerce:sync-orders'], published: true,
+  },
+  {
+    key: 'apptoolkitlab-desktop-cli', name: 'AppToolkitLab Desktop CLI', type: 'licensed-app', flag: 'FEATURE_STORE_CHECKOUT',
+    description: 'Run conversions on your own machine from the command line.',
+    routes: { web: '/software/apptoolkitlab-desktop-cli', api: '/api/v1/products/apptoolkitlab-desktop-cli' },
+    queues: [], published: true,
+  },
+  {
+    key: 'nextjs-saas-starter-kit', name: 'Next.js SaaS Starter Kit', type: 'licensed-app', flag: 'FEATURE_STORE_CHECKOUT',
+    description: 'Download the licensed starter kit from your software library.',
+    routes: { web: '/software/nextjs-saas-starter-kit', api: '/api/v1/products/nextjs-saas-starter-kit' },
+    queues: [], published: true,
+  },
+  {
+    key: 'blog-studio-desktop-windows', name: 'Blog Studio for Windows', type: 'licensed-app', flag: 'FEATURE_BLOG_DESKTOP_SALES',
+    description: 'Write and edit articles in the licensed desktop app.',
+    routes: { web: '/software/blog-studio-desktop-windows', api: '/api/v1/products/blog-studio-desktop-windows' },
+    queues: [], published: true,
+  },
+] as const satisfies readonly CommercialProductManifest[];
+
+const MANIFESTS: readonly ProductManifest[] = [...TOOL_MANIFESTS, ...COMMERCIAL_MANIFESTS];
+const MANIFESTS_BY_KEY = new Map(MANIFESTS.map((manifest) => [manifest.key, manifest]));
+
+export function listToolManifests(): readonly FreeToolManifest[] {
+  return TOOL_MANIFESTS;
+}
+
+export function listCommercialProductManifests(): readonly CommercialProductManifest[] {
+  return COMMERCIAL_MANIFESTS;
+}
+
+export function listProductManifests(): readonly ProductManifest[] {
+  return MANIFESTS;
+}
+
+export function getProductManifest(key: string): ProductManifest | undefined {
+  return MANIFESTS_BY_KEY.get(key);
+}
+
+export function isProductManifestEnabled(manifest: ProductManifest, env: Record<string, string | undefined>): boolean {
+  const configured = env[manifest.flag];
+  if (manifest.type === 'free-tool') return featureEnabled(configured ?? env.FEATURE_PUBLIC_TOOLS ?? 'true');
+  if (manifest.key === 'invoice' && configured === undefined) return env.NODE_ENV !== 'production';
+  return featureEnabled(configured);
 }

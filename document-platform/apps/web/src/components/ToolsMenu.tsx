@@ -4,13 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { listToolDefinitions } from '@docconv/tool-registry';
+import { listToolManifests } from '@docconv/tool-registry';
 import { groupTools } from '../lib/tool-groups';
 import { toolGroupIcon } from '../lib/tool-group-icons';
 import { getToolPresentation } from '../lib/tools-registry';
 
-const SECTIONS = groupTools(listToolDefinitions());
-const TOOL_COUNT = listToolDefinitions().length;
+const tools = listToolManifests().filter((tool) => tool.published);
+const SECTIONS = groupTools(tools.map((manifest) => ({ ...manifest, title: manifest.name })));
+const TOOL_COUNT = tools.length;
 
 /** Desktop "Tools" navigation item with a task-grouped dropdown. */
 export function ToolsMenu({ active }: { active: boolean }) {
@@ -95,7 +96,7 @@ export function ToolsMenu({ active }: { active: boolean }) {
                   <ul>
                     {tools.map((tool) => (
                       <li key={tool.slug}>
-                        <Link href={`/tools/${tool.slug}`}>
+                        <Link href={tool.routes.web}>
                           {getToolPresentation(tool.slug).name || tool.title}
                         </Link>
                       </li>

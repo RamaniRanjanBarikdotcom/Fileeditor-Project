@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import type { CommercialProductManifest } from '@docconv/tool-registry';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Clock,
@@ -26,6 +27,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<CommercialProductManifest[]>([]);
   const featureFlags = useFeatureFlags();
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
       const res = await fetchApi<{ id: string; email: string; firstName?: string }>('/auth/me');
       if (res.success && res.data) {
         setUser(res.data);
+        void fetchApi<CommercialProductManifest[]>('/platform/products').then((result) => setProducts(result.data ?? []));
       } else {
         router.push('/login');
       }
@@ -53,31 +56,18 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   };
 
   const navItems = [
-    {
-      name: 'Blog Studio',
-      path: '/app/blog-studio',
-      icon: PenTool,
-      description: 'Research, write, optimize & export',
-      enabled: featureFlags.blogStudio,
-    },
-    {
-      name: 'Invoice Studio',
-      path: '/app/invoices',
-      icon: ReceiptText,
-      description: 'Invoices, purchases & stock',
-      enabled: featureFlags.invoicing,
-    },
-    {
-      name: 'AI Assistant',
-      path: '/app/assistant',
-      icon: Bot,
-      description: 'Project-aware conversations',
-    },
+    ...products.flatMap((product) => product.routes.workspace ? [{
+      name: product.name,
+      path: product.routes.workspace,
+      description: product.description,
+      icon: product.key === 'blog' ? PenTool : product.key === 'invoice' ? ReceiptText : product.key === 'memory' ? Bot : Sparkles,
+    }] : []),
     {
       name: 'Project Memory',
       path: '/app/memory',
       icon: BrainCircuit,
       description: 'Inspect and control AI memory',
+      enabled: products.some((product) => product.key === 'memory'),
     },
     {
       name: 'All Tools',

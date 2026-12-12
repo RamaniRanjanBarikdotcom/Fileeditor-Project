@@ -36,7 +36,7 @@ export class BillingCheckoutService {
     return plans.filter((plan) => isVisible(plan.product)).map((plan) => {
       const price = pricing(plan, provider);
       return {
-        key: plan.key, name: plan.name, product: plan.product?.name ?? null, interval: plan.interval,
+        key: plan.key, name: plan.name, product: plan.product?.name ?? null, productKey: plan.product?.key ?? null, interval: plan.interval,
         amountMinorUnits: plan.key === 'free' ? 0 : price.amount,
         currency: price.currency, trialDays: plan.trialDays,
         checkoutEnabled: Boolean(price.priceRef && price.amount && price.amount > 0),

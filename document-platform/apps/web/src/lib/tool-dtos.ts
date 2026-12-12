@@ -1,5 +1,5 @@
 import { SubscriptionPlanTier, ToolDto } from '@docconv/shared-types';
-import { getToolDefinition, listToolDefinitions } from '@docconv/tool-registry';
+import { getProductManifest, getToolDefinition, listToolDefinitions } from '@docconv/tool-registry';
 
 const MB = 1024 * 1024;
 
@@ -10,7 +10,8 @@ const MB = 1024 * 1024;
  */
 export function createStaticToolDto(slug: string): ToolDto | undefined {
   const definition = getToolDefinition(slug);
-  if (!definition) return undefined;
+  const manifest = getProductManifest(slug);
+  if (!definition || manifest?.type !== 'free-tool') return undefined;
 
   const preferredKey = definition.capability.preferred.toLowerCase() as 'browser' | 'node' | 'native';
   const preferredLimit =
@@ -36,9 +37,8 @@ export function createStaticToolDto(slug: string): ToolDto | undefined {
     isFeatured: true,
     sortOrder: listToolDefinitions().findIndex((tool) => tool.slug === slug) + 1,
     seoMetadata: {
-      title: definition.title,
-      description: definition.description,
-      canonical: `https://apptoolkitlab.com/tools/${definition.slug}`,
+      ...manifest.seo,
+      canonical: `https://apptoolkitlab.com${manifest.routes.web}`,
     },
     operation: definition.operation,
     availability: definition.availability,

@@ -4,6 +4,7 @@ export type PublicPlan = {
   key: string;
   name: string;
   product: string | null;
+  productKey?: string | null;
   interval: 'month' | 'year';
   amountMinorUnits: number | null;
   currency: 'USD' | 'INR';

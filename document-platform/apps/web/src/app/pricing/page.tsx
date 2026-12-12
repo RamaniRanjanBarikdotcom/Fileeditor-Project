@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { getProductManifest } from '@docconv/tool-registry';
 import { ArrowRight } from 'lucide-react';
 import { fetchApi } from '../../lib/api';
 import { billingPrice, type BillingRegion, type PublicPlan } from '../../lib/platform-billing';
@@ -42,7 +43,9 @@ export default function PricingPage() {
             {current?.plans?.map((plan) => (
               <article key={plan.key} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6">
                 <h2 className="text-xl font-bold">{plan.name}</h2>
-                {plan.product && <p className="mt-1 text-sm text-[var(--text-secondary)]">{plan.product}</p>}
+                {plan.product && <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  {getProductManifest(plan.productKey ?? '')?.name ?? plan.product}
+                </p>}
                 <p className="mt-5 text-3xl font-black">{billingPrice(plan)}
                   {plan.checkoutEnabled && <span className="ml-2 text-sm font-normal">/ {plan.interval}</span>}
                 </p>

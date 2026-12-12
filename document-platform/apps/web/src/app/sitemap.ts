@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { listToolDefinitions } from '@docconv/tool-registry';
+import { isProductManifestEnabled, listProductManifests } from '@docconv/tool-registry';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://apptoolkitlab.com').replace(/\/$/, '');
@@ -9,7 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/software',
     '/automations',
     '/saas',
-    '/saas/blog-studio',
     '/pricing',
     '/about',
     '/blog',
@@ -20,12 +19,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/data-policy',
     '/terms',
     '/refund-policy',
-    ...listToolDefinitions()
-      .filter((tool) => tool.availability !== 'COMING_SOON')
-      .map((tool) => `/tools/${tool.slug}`),
+    ...listProductManifests()
+      .filter((product) => product.published && !product.routes.web.startsWith('/app/')
+        && (product.type === 'free-tool' || isProductManifestEnabled(product, process.env)))
+      .map((product) => product.routes.web),
   ];
 
-  return paths.map((path) => ({
+  return [...new Set(paths)].map((path) => ({
     url: `${base}${path}`,
     lastModified: new Date(),
     changeFrequency: path === '' || path === '/blog' ? 'weekly' : 'monthly',
