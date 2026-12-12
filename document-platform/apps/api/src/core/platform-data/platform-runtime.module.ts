@@ -60,6 +60,7 @@ function runtimeSdk(
       current: data.current.bind(data),
     },
     credits: {
+      reserveMetered: data.reserveMeteredCredits.bind(data),
       async consume(orgId, amount, reason, key) {
         positiveAmount(amount);
         await data.changeCredits(orgId, -amount, reason, key);

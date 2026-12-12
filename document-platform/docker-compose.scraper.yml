@@ -5,6 +5,8 @@ services:
     env_file: ${SCRAPER_RUNTIME_ENV:-.env}
     environment:
       FEATURE_SCRAPER: 'true'
+      SCRAPER_EGRESS_URL: http://scraper-egress:4312
+      SCRAPER_EGRESS_TOKEN: ${SCRAPER_EGRESS_TOKEN:-}
       WORKER_QUEUES: scraper:*
       WORKER_HEALTH_PORT: '4204'
     restart: unless-stopped
@@ -13,3 +15,24 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
+    networks: [crawler-control, scraper-data]
+  scraper-egress:
+    image: apptoolkitlab/worker:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    profiles: [scraper]
+    command: ['node', 'apps/worker/dist/scraper/egress.js']
+    environment:
+      SCRAPER_EGRESS_TOKEN: ${SCRAPER_EGRESS_TOKEN:-}
+    networks: [crawler-control, public-egress]
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4312/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+networks:
+  crawler-control:
+    internal: true
+  scraper-data:
+    external: true
+    name: ${SCRAPER_DATA_NETWORK:-scraper-data}
+  public-egress:

@@ -80,6 +80,8 @@ const platformBillingEnabled = !standaloneBlog && featureEnabled(process.env.FEA
     ...(platformBillingEnabled ? [require('./core/billing/billing-events.module').BillingEventsModule, require('./core/billing/billing-checkout.module').BillingCheckoutModule] : []),
     AuthModule,
     ...(featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) ? [PlatformRuntimeModule] : []),
+    ...(!standaloneBlog && redisQueuesEnabled && featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) &&
+      featureEnabled(process.env.FEATURE_SCRAPER) ? [require('./products/scraper/scraper.module').ScraperModule] : []),
     UsersModule,
     OrganizationsModule,
     HealthModule,

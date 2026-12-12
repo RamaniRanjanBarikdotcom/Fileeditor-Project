@@ -1032,3 +1032,5 @@ export { PRODUCT_QUEUE_IDS, queueConfiguration, selectWorkerQueues, type Product
 export { acquireQueueLease, queueFairnessEnabled, queuePriority, releaseQueueLease, runTenantQueueJob } from './queue-fairness';
 
 export * from "./cost-budget";
+
+export * from "./scraper";

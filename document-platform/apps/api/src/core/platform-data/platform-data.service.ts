@@ -157,34 +157,36 @@ export class PlatformDataService {
   }
 
   async record(orgId: string, key: string, amount: number, idempotencyKey: string, now = new Date()) {
+    await this.withOrganization(orgId, (tx) => this.recordIn(tx, orgId, key, amount, idempotencyKey, now));
+  }
+
+  private async recordIn(tx: Prisma.TransactionClient, orgId: string, key: string, amount: number, idempotencyKey: string, now: Date) {
     positiveAmount(amount);
     if (amount > MAX_INTEGER || !idempotencyKey.trim()) throw new RangeError('Invalid usage increment.');
-    await this.withOrganization(orgId, async (tx) => {
-      const inserted = await tx.$executeRaw`
-        INSERT INTO platform.usage_events (id, org_id, key, amount, idempotency_key, created_at)
-        VALUES (${randomUUID()}, ${orgId}, ${key}, ${amount}::int, ${idempotencyKey}, ${now})
-        ON CONFLICT (idempotency_key) DO NOTHING
-      `;
-      if (!inserted) {
-        const previous = await tx.platformUsageEvent.findUniqueOrThrow({ where: { idempotencyKey } });
-        if (previous.orgId !== orgId || previous.key !== key || previous.amount !== amount) {
-          throw new IdempotencyConflictError();
-        }
-        return;
+    const inserted = await tx.$executeRaw`
+      INSERT INTO platform.usage_events (id, org_id, key, amount, idempotency_key, created_at)
+      VALUES (${randomUUID()}, ${orgId}, ${key}, ${amount}::int, ${idempotencyKey}, ${now})
+      ON CONFLICT (idempotency_key) DO NOTHING
+    `;
+    if (!inserted) {
+      const previous = await tx.platformUsageEvent.findUniqueOrThrow({ where: { idempotencyKey } });
+      if (previous.orgId !== orgId || previous.key !== key || previous.amount !== amount) {
+        throw new IdempotencyConflictError();
       }
-      const effective = await this.effective(tx, orgId, now);
-      const limit = entitlementLimit(effective.find((row) => row.entitlementKey === key)?.value);
-      if (limit !== 'unlimited' && amount > limit) throw new PlanLimitError(key, limit);
-      const ceiling = limit === 'unlimited' ? MAX_INTEGER : limit;
-      const start = monthlyPeriod(now).start;
-      const count = await tx.$executeRaw`
-        INSERT INTO platform.usage_counters (org_id, key, period_start, used)
-        VALUES (${orgId}, ${key}, ${start}, ${amount}::int)
-        ON CONFLICT (org_id, key, period_start) DO UPDATE SET used = usage_counters.used + EXCLUDED.used
-        WHERE usage_counters.used::bigint + EXCLUDED.used <= ${ceiling}
-      `;
-      if (!count) throw new PlanLimitError(key, limit);
-    });
+      return;
+    }
+    const effective = await this.effective(tx, orgId, now);
+    const limit = entitlementLimit(effective.find((row) => row.entitlementKey === key)?.value);
+    if (limit !== 'unlimited' && amount > limit) throw new PlanLimitError(key, limit);
+    const ceiling = limit === 'unlimited' ? MAX_INTEGER : limit;
+    const start = monthlyPeriod(now).start;
+    const count = await tx.$executeRaw`
+      INSERT INTO platform.usage_counters (org_id, key, period_start, used)
+      VALUES (${orgId}, ${key}, ${start}, ${amount}::int)
+      ON CONFLICT (org_id, key, period_start) DO UPDATE SET used = usage_counters.used + EXCLUDED.used
+      WHERE usage_counters.used::bigint + EXCLUDED.used <= ${ceiling}
+    `;
+    if (!count) throw new PlanLimitError(key, limit);
   }
 
   async balance(orgId: string) {
@@ -193,23 +195,35 @@ export class PlatformDataService {
   }
 
   async changeCredits(orgId: string, delta: number, reason: string, idempotencyKey: string) {
+    await this.withOrganization(orgId, (tx) => this.changeCreditsIn(tx, orgId, delta, reason, idempotencyKey));
+  }
+
+  async reserveMeteredCredits(orgId: string, input: {
+    key: string; units: number; credits: number; reason: string; requestId: string;
+  }, now = new Date()) {
+    positiveAmount(input.credits);
+    await this.withOrganization(orgId, async (tx) => {
+      await this.recordIn(tx, orgId, input.key, input.units, `metered-usage:${input.requestId}`, now);
+      await this.changeCreditsIn(tx, orgId, -input.credits, input.reason, `metered-credits:${input.requestId}`);
+    });
+  }
+
+  private async changeCreditsIn(tx: Prisma.TransactionClient, orgId: string, delta: number, reason: string, idempotencyKey: string) {
     positiveAmount(Math.abs(delta));
     if (Math.abs(delta) > MAX_INTEGER || !idempotencyKey.trim()) throw new RangeError('Invalid credit change.');
-    await this.withOrganization(orgId, async (tx) => {
-      const previous = await tx.platformCreditLedger.findUnique({ where: { idempotencyKey } });
-      if (previous) {
-        if (previous.orgId !== orgId || previous.delta !== delta || previous.reason !== reason) throw new IdempotencyConflictError();
-        return;
-      }
-      const total = await tx.platformCreditLedger.aggregate({ where: { orgId }, _sum: { delta: true } });
-      const balance = total._sum.delta ?? 0;
-      if (balance + delta < 0) throw new InsufficientCreditsError(balance, -delta);
-      if (balance + delta > MAX_INTEGER) throw new RangeError('The credit balance is too large.');
-      const inserted = await tx.platformCreditLedger.createMany({
-        data: { orgId, delta, reason, idempotencyKey, balanceAfter: balance + delta },
-        skipDuplicates: true,
-      });
-      if (!inserted.count) throw new IdempotencyConflictError();
+    const previous = await tx.platformCreditLedger.findUnique({ where: { idempotencyKey } });
+    if (previous) {
+      if (previous.orgId !== orgId || previous.delta !== delta || previous.reason !== reason) throw new IdempotencyConflictError();
+      return;
+    }
+    const total = await tx.platformCreditLedger.aggregate({ where: { orgId }, _sum: { delta: true } });
+    const balance = total._sum.delta ?? 0;
+    if (balance + delta < 0) throw new InsufficientCreditsError(balance, -delta);
+    if (balance + delta > MAX_INTEGER) throw new RangeError('The credit balance is too large.');
+    const inserted = await tx.platformCreditLedger.createMany({
+      data: { orgId, delta, reason, idempotencyKey, balanceAfter: balance + delta },
+      skipDuplicates: true,
     });
+    if (!inserted.count) throw new IdempotencyConflictError();
   }
 }

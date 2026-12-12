@@ -2521,3 +2521,33 @@ model PlatformCheckoutSession {
   @@map("checkout_sessions")
   @@schema("platform")
 }
+
+model ScraperPolicyAcceptance {
+  orgId      String   @map("org_id")
+  version    String
+  userId     String   @map("user_id")
+  acceptedAt DateTime @default(now()) @map("accepted_at")
+
+  @@id([orgId, version])
+  @@map("policy_acceptances")
+  @@schema("scraper")
+}
+
+model ScraperJob {
+  id            String    @id @default(uuid())
+  orgId         String    @map("org_id")
+  requestId     String    @map("request_id")
+  url           String
+  maxPages      Int       @map("max_pages")
+  status        String    @default("pending")
+  errorCode     String?   @map("error_code")
+  pageCount     Int?      @map("page_count")
+  startedAt     DateTime? @map("started_at")
+  expiresAt     DateTime? @map("expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([orgId, requestId])
+  @@index([orgId, createdAt, id])
+  @@map("jobs")
+  @@schema("scraper")
+}

@@ -33,6 +33,7 @@ export interface PlatformSdk {
     current(orgId: string, key: string): Promise<{ used: number; limit: Limit; resetsAt: Date }>;
   };
   credits: {
+    reserveMetered?(orgId: string, input: { key: string; units: number; credits: number; reason: string; requestId: string }): Promise<void>;
     consume(orgId: string, amount: number, reason: string, idempotencyKey: string): Promise<void>;
     balance(orgId: string): Promise<number>;
   };
