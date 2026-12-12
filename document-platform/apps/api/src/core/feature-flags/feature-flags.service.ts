@@ -13,6 +13,7 @@ export interface FeatureFlags {
   anonymousClaim: boolean;
   platformCredits: boolean;
   platformBilling: boolean;
+  browserFirstTools: boolean;
   teamsEnabled: boolean;
   apiKeysEnabled: boolean;
   blogStudio: boolean;
@@ -57,6 +58,7 @@ export class FeatureFlagsService {
       platformCredits: this.parseFlag('FEATURE_PLATFORM_ENTITLEMENTS', false) && this.parseFlag('FEATURE_PLATFORM_CREDITS', false),
       platformBilling: this.parseFlag('FEATURE_PLATFORM_ENTITLEMENTS', false) && this.parseFlag('FEATURE_SUBSCRIPTIONS', false)
         && this.config.get<string>('REDIS_ENABLED') !== 'false',
+      browserFirstTools: this.parseFlag('FEATURE_BROWSER_FIRST_TOOLS', false),
       teamsEnabled: this.parseFlag('FEATURE_TEAMS', false),
       apiKeysEnabled: this.parseFlag('FEATURE_API_KEYS', false),
       ...blogStudioFlags((key) => this.config.get<string>(key)),

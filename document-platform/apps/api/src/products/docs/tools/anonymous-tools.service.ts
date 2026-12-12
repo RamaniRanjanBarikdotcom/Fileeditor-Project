@@ -4,6 +4,7 @@ import { RedisService } from '../../../common/redis.service';
 import { FilesService } from '../files/files.service';
 import { ConversionsService } from '../conversions/conversions.service';
 import { ToolsService } from './tools.service';
+import { anonymousFileCacheKey } from './anonymous-conversion-cache';
 import { AnonymousQuotaService } from './anonymous-quota.service';
 import { anonymousOwnerHash } from './anonymous-claim.service';
 import { OutputFormat, featureEnabled, isServerPdfOperation, uploadLimitForCapability } from '@docconv/shared-types';
@@ -77,6 +78,22 @@ export class AnonymousToolsService {
       quotaConsumed = true;
 
       const principal = await this.getAnonymousPrincipal();
+      const cacheKey = !isUrlTool && featureEnabled(process.env.FEATURE_ANONYMOUS_CONVERSION_CACHE)
+        ? anonymousFileCacheKey({
+          anonId: params.anonId, slug: params.slug, target: targetFormat,
+          filename: params.file?.originalname, body: params.file?.buffer,
+          settings: toolSettings(params.slug, params.settings), password: params.password,
+        })
+        : undefined;
+      if (cacheKey) {
+        const cached = await this.redis.get(cacheKey);
+        if (cached && await this.redis.get(this.jobOwnerKey(cached)) === params.anonId) {
+          const previous = await this.conversions.getJobStatus(cached, principal.organizationId, principal.userId).catch(() => null);
+          if (previous?.status === 'COMPLETED' && previous.outputFileId) {
+            return { id: cached, status: previous.status, qualityLevel: previous.qualityLevel };
+          }
+        }
+      }
       const limit = uploadLimitForCapability('anonymous', process.env);
       const storedFile = isUrlTool
         ? await this.files.uploadPastedContent(
@@ -107,6 +124,7 @@ export class AnonymousToolsService {
       );
 
       await this.redis.set(this.jobOwnerKey(conversion.id), params.anonId, JOB_TTL_SECONDS);
+      if (cacheKey) await this.redis.set(cacheKey, conversion.id, 180);
 
       return conversion;
     } catch (error) {

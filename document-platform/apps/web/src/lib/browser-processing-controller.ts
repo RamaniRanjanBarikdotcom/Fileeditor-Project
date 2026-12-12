@@ -1,5 +1,4 @@
 import type { BrowserProcessingOutput } from './browser-processing-engine';
-import { processInBrowser } from './browser-processing-engine';
 
 interface ActiveBrowserTask {
   worker: Worker;
@@ -13,7 +12,10 @@ export async function processInBrowserWorker(
   files: File[],
   options: Record<string, unknown>,
 ): Promise<BrowserProcessingOutput> {
-  if (typeof Worker === 'undefined') return processInBrowser(operation, files, options);
+  if (typeof Worker === 'undefined') {
+    const { processInBrowser } = await import('./browser-processing-engine');
+    return processInBrowser(operation, files, options);
+  }
   if (activeTask) throw new Error('Another private browser conversion is already running.');
 
   return new Promise<BrowserProcessingOutput>((resolve, reject) => {

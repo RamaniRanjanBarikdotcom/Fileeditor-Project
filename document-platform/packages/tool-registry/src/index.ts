@@ -418,12 +418,12 @@ export const TOOL_REGISTRY = {
     availability: 'AVAILABLE_SERVER',
     capability: {
       operation: 'pdf.toMarkdown',
-      browser: { supported: false },
+      browser: { supported: true, maxBytes: 10 * MB, maxFiles: 1 },
       node: { supported: false },
       native: { supported: true, maxBytes: 10 * MB, maxFiles: 1 },
-      preferred: 'NATIVE',
+      preferred: 'BROWSER',
     },
-    privacy: { browserPreferred: false, serverRetentionSeconds: TEN_MINUTES },
+    privacy: { browserPreferred: true, serverRetentionSeconds: TEN_MINUTES },
     featureFlag: 'tool.pdfToMarkdown',
   },
   'pdf-to-images': {
@@ -441,9 +441,9 @@ export const TOOL_REGISTRY = {
       browser: { supported: true, maxBytes: 30 * MB, maxFiles: 1 },
       node: { supported: false },
       native: { supported: true, maxBytes: 30 * MB, maxFiles: 1 },
-      preferred: 'NATIVE',
+      preferred: 'BROWSER',
     },
-    privacy: { browserPreferred: false, serverRetentionSeconds: TEN_MINUTES },
+    privacy: { browserPreferred: true, serverRetentionSeconds: TEN_MINUTES },
     featureFlag: 'tool.pdfToImages',
   },
   'pdf-ocr': {
@@ -731,15 +731,25 @@ export const TOOL_REGISTRY = {
     inputTypes: ['pdf'],
     outputTypes: ['pdf'],
   }),
-  'grayscale-pdf': serverTool({
-    slug: 'grayscale-pdf',
-    operation: 'pdf.grayscale',
-    category: 'PDF',
-    title: 'Grayscale PDF',
-    description: 'Convert text, images and graphics to black and white for printing.',
-    inputTypes: ['pdf'],
-    outputTypes: ['pdf'],
-  }),
+  'grayscale-pdf': {
+    ...serverTool({
+      slug: 'grayscale-pdf',
+      operation: 'pdf.grayscale',
+      category: 'PDF',
+      title: 'Grayscale PDF',
+      description: 'Convert text, images and graphics to black and white for printing.',
+      inputTypes: ['pdf'],
+      outputTypes: ['pdf'],
+    }),
+    capability: {
+      operation: 'pdf.grayscale',
+      browser: { supported: true, maxBytes: 25 * MB, maxFiles: 1 },
+      node: { supported: false },
+      native: { supported: true, maxBytes: 50 * MB, maxFiles: 1 },
+      preferred: 'BROWSER',
+    },
+    privacy: { browserPreferred: true, serverRetentionSeconds: TEN_MINUTES },
+  },
   'ocr-pdf': serverTool({
     slug: 'ocr-pdf',
     operation: 'pdf.ocrSearchable',
@@ -842,7 +852,7 @@ export interface FreeToolManifest extends ManifestBase {
   type: 'free-tool';
   slug: string;
   processing: 'client' | 'server';
-  seo: { title: string; description: string };
+  seo: { title: string; description: string; faq: Array<{ question: string; answer: string }> };
 }
 
 export interface CommercialProductManifest extends ManifestBase {
@@ -858,7 +868,13 @@ const TOOL_MANIFESTS: readonly FreeToolManifest[] = listToolDefinitions().map((t
     flag: 'FEATURE_DOCS', requiredEntitlement: 'docs.access', processing,
     routes: { web: `/tools/${tool.slug}`, api: `/api/v1/tools/${tool.slug}` },
     queues: processing === 'client' ? [] : ['docs:convert'],
-    seo: { title: tool.title, description: tool.description },
+    seo: {
+      title: tool.title, description: tool.description,
+      faq: [
+        { question: `What does ${tool.title} accept?`, answer: `Supported inputs include ${tool.inputTypes.join(', ')}.` },
+        { question: `What can I download after using ${tool.title}?`, answer: `Available outputs include ${tool.outputTypes.join(', ')}.` },
+      ],
+    },
     published: tool.availability !== 'COMING_SOON',
   };
 });

@@ -266,6 +266,8 @@ export class BrowserProcessingEngine implements ProcessingEngine {
         'pdf.flip',
         'pdf.addBookmarks',
         'pdf.toText',
+        'pdf.toMarkdown',
+        'pdf.grayscale',
       ].includes(request.operation) && 'browserFiles' in request
     );
   }
@@ -293,10 +295,11 @@ export class BrowserProcessingEngine implements ProcessingEngine {
         });
       };
 
-      if (request.operation === 'pdf.toImages') {
+      if (request.operation === 'pdf.toImages' || request.operation === 'pdf.grayscale') {
+        const grayscale = request.operation === 'pdf.grayscale' ? await PDFDocument.create() : null;
         const source = browserRequest.browserFiles[0];
         if (!source) throw new Error('Choose a PDF file.');
-        const format = String(request.options.outputFormat || 'png').toLowerCase();
+        const format = grayscale ? 'png' : String(request.options.outputFormat || 'png').toLowerCase();
         if (!['png', 'jpg', 'jpeg'].includes(format)) {
           throw new Error('Choose PNG or JPG as the image format.');
         }
@@ -314,6 +317,7 @@ export class BrowserProcessingEngine implements ProcessingEngine {
         });
         const document = await loadingTask.promise;
         try {
+          if (grayscale && document.numPages > 40) throw new Error('Private grayscale conversion supports up to 40 pages. Choose server processing for larger PDFs.');
           for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
             const page = await document.getPage(pageNumber);
             const textContent = await page.getTextContent();
@@ -331,6 +335,7 @@ export class BrowserProcessingEngine implements ProcessingEngine {
                 'This browser cannot render PDF pages to images. Update your browser.',
               );
             }
+            if (viewport.width * viewport.height > 24_000_000) throw new Error('The PDF page is too large for private rendering.');
             const canvas = new OffscreenCanvas(
               Math.max(1, Math.ceil(viewport.width)),
               Math.max(1, Math.ceil(viewport.height)),
@@ -346,6 +351,21 @@ export class BrowserProcessingEngine implements ProcessingEngine {
               canvasContext: context as unknown as CanvasRenderingContext2D,
               viewport,
             }).promise;
+            if (grayscale) {
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+              for (let index = 0; index < pixels.data.length; index += 4) {
+                const shade = Math.round(0.2126 * pixels.data[index]! + 0.7152 * pixels.data[index + 1]! + 0.0722 * pixels.data[index + 2]!);
+                pixels.data[index] = shade;
+                pixels.data[index + 1] = shade;
+                pixels.data[index + 2] = shade;
+              }
+              context.putImageData(pixels, 0, 0);
+              const image = await grayscale.embedPng(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+              const original = page.getViewport({ scale: 1 });
+              grayscale.addPage([original.width, original.height]).drawImage(image, { x: 0, y: 0, width: original.width, height: original.height });
+              page.cleanup();
+              continue;
+            }
             const isJpeg = format === 'jpg' || format === 'jpeg';
             const mimeType = isJpeg ? 'image/jpeg' : 'image/png';
             const extension = isJpeg ? 'jpg' : 'png';
@@ -355,6 +375,7 @@ export class BrowserProcessingEngine implements ProcessingEngine {
             outputDescriptors.push({ name, extension, mimeType, sizeBytes: blob.size });
             page.cleanup();
           }
+          if (grayscale) await addPdfOutput(grayscale, `${baseName}-grayscale.pdf`);
         } finally {
           await document.destroy();
         }
@@ -947,23 +968,21 @@ export class BrowserProcessingEngine implements ProcessingEngine {
           input.catalog.set(PDFName.of('Outlines'), outlinesRef);
           input.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
           await addPdfOutput(input, `${baseName}-bookmarked.pdf`);
-        } else if (request.operation === 'pdf.toText') {
+        } else if (request.operation === 'pdf.toText' || request.operation === 'pdf.toMarkdown') {
           const texts = await extractPageTexts(await source.arrayBuffer());
           if (!texts.some((text) => text.trim())) {
             throw new Error('This PDF has no selectable text. Use OCR PDF for scanned documents.');
           }
+          const markdown = request.operation === 'pdf.toMarkdown';
           const body = texts
-            .map((text, index) => `--- Page ${index + 1} ---\n${text}`)
+            .map((text, index) => markdown ? `## Page ${index + 1}\n\n${text}` : `--- Page ${index + 1} ---\n${text}`)
             .join('\n\n');
-          const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
-          const name = `${baseName}.txt`;
-          outputBlobs.push({ blob, name, mimeType: 'text/plain' });
-          outputDescriptors.push({
-            name,
-            extension: 'txt',
-            mimeType: 'text/plain',
-            sizeBytes: blob.size,
-          });
+          const extension = markdown ? 'md' : 'txt';
+          const mimeType = markdown ? 'text/markdown' : 'text/plain';
+          const name = `${baseName}.${extension}`;
+          const blob = new Blob([body], { type: mimeType });
+          outputBlobs.push({ blob, name, mimeType });
+          outputDescriptors.push({ name, extension, mimeType, sizeBytes: blob.size });
         } else {
           throw new Error(`Unsupported browser operation: ${request.operation}`);
         }

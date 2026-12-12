@@ -201,3 +201,14 @@ test('missing glyph indicators trigger the server-renderer safety path', () => {
   assert.equal(containsMissingGlyphIndicators('Missing □□□ font'), true);
   assert.equal(containsMissingGlyphIndicators('Font .notdef entry'), true);
 });
+
+test('local PDF to Markdown extracts selectable text in page order', async () => {
+  const document = await PDFDocument.create();
+  document.addPage().drawText('Fixture heading');
+  document.addPage().drawText('Second page');
+  const source = new File([await document.save()], 'fixture.pdf', { type: 'application/pdf' });
+  const result = await processInBrowser('pdf.toMarkdown', [source], {});
+  assert.equal(result.success, true);
+  assert.equal(result.output[0].extension, 'md');
+  assert.match(await result.blobs[0].blob.text(), /## Page 1\s+Fixture heading[\s\S]*## Page 2\s+Second page/);
+});

@@ -63,9 +63,7 @@ export function InteractiveToolConverter({ tool }: Props) {
     'fixed',
   );
   const [imageDpi, setImageDpi] = useState('150');
-  const [pdfImageEngine, setPdfImageEngine] = useState<'server' | 'browser'>(
-    tool.operation === 'pdf.toImages' && tool.capability?.native.supported ? 'server' : 'browser',
-  );
+  const [preferredPdfEngine, setPreferredPdfEngine] = useState<'server' | 'browser' | undefined>();
   const [pageSize, setPageSize] = useState<'A4' | 'Letter'>('A4');
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [pageSelection, setPageSelection] = useState('1');
@@ -86,10 +84,9 @@ export function InteractiveToolConverter({ tool }: Props) {
   const hasServerEngine = Boolean(
     tool.capability?.node.supported || tool.capability?.native.supported,
   );
-  const useBrowserProcessing = Boolean(
-    isBrowserTool &&
-    (tool.operation !== 'pdf.toImages' || pdfImageEngine === 'browser' || !hasServerEngine),
-  );
+  const hybridTool = ['pdf.toImages', 'pdf.toMarkdown', 'pdf.grayscale'].includes(tool.operation ?? '');
+  const pdfImageEngine = preferredPdfEngine ?? (flags.browserFirstTools || !hasServerEngine ? 'browser' : 'server');
+  const useBrowserProcessing = isBrowserTool && (!hybridTool || pdfImageEngine === 'browser');
   const isScanTool = tool.operation === 'image.scanToPdf';
   const isServerPdfOperation = Boolean(
     tool.operation && Object.hasOwn(SERVER_PDF_OPERATIONS, tool.operation),
@@ -334,6 +331,7 @@ export function InteractiveToolConverter({ tool }: Props) {
           const shouldRetryWithPoppler = Boolean(
             !result.success &&
             hasServerEngine &&
+            !flags.browserFirstTools &&
             tool.operation === 'pdf.toImages' &&
             result.error?.message.includes(SERVER_POPPLER_REQUIRED),
           );
@@ -341,7 +339,7 @@ export function InteractiveToolConverter({ tool }: Props) {
             throw new Error(result.error?.message || 'Browser processing failed.');
           }
           if (shouldRetryWithPoppler) {
-            setPdfImageEngine('server');
+            setPreferredPdfEngine('server');
             setProgress(25);
           } else {
             if (!result.blobs?.[0]) throw new Error('Browser processing produced no output.');
@@ -894,13 +892,13 @@ export function InteractiveToolConverter({ tool }: Props) {
                     <select
                       value={pdfImageEngine}
                       onChange={(event) =>
-                        setPdfImageEngine(event.target.value as 'server' | 'browser')
+                        setPreferredPdfEngine(event.target.value as 'server' | 'browser')
                       }
                       className="input"
                     >
                       {hasServerEngine && (
                         <option value="server">
-                          Universal compatibility — Poppler (recommended)
+                          Server rendering — Poppler
                         </option>
                       )}
                       <option value="browser">Private browser — local glyph renderer</option>
@@ -912,6 +910,19 @@ export function InteractiveToolConverter({ tool }: Props) {
                     </p>
                   </div>
                 </>
+              )}
+
+              {flags.browserFirstTools && (tool.operation === 'pdf.toMarkdown' || tool.operation === 'pdf.grayscale') && hasServerEngine && (
+                <label className="text-xs font-semibold">
+                  Processing location
+                  <select className="input mt-1" value={pdfImageEngine} onChange={(event) => setPreferredPdfEngine(event.target.value as 'browser' | 'server')}>
+                    <option value="browser">Private browser processing</option>
+                    <option value="server">Server processing</option>
+                  </select>
+                  {tool.operation === 'pdf.grayscale' && pdfImageEngine === 'browser' && (
+                    <span className="mt-1 block text-xs font-normal">Private rendering flattens each page, including selectable text.</span>
+                  )}
+                </label>
               )}
 
               {(tool.operation === 'image.toPdf' ||

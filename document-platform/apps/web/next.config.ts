@@ -46,6 +46,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/tools/:slug',
+        headers: [{ key: 'CDN-Cache-Control', value: 'public, s-maxage=300, stale-while-revalidate=3600' }],
+      },
+      {
+        source: '/pdfjs/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }],
+      },
+      {
         source: '/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: contentSecurityPolicy },

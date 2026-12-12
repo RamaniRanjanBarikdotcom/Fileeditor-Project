@@ -45,8 +45,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | H1 Queue ownership | DONE | ecea435 | Queue address, configuration defaults and bounds, full workspace matrix | FEATURE_PRODUCT_QUEUES switches API and worker to product Redis prefixes. Legacy names remain available with the flag off while operators drain older deployments. |
 | H2 Fairness | DONE | ec9c84e | 1,000-job burst in Redis, peak tenant occupancy of one, paid-priority ordering | Quiet tenant completed in 172 ms with a 5,000 ms wait budget. FEATURE_QUEUE_FAIRNESS enables Redis slot leases and entitlement priority for product jobs. All four checks passed on the repeat. |
 | H3 Worker deployment | DONE | 941fd19 | Selector tests plus live single-queue Docs and Blog storefront starts | WORKER_QUEUES scopes workers and recovery to configured workloads. No document-engine probes in storefront-only mode. All four checks passed. |
-| J Product extraction | DONE | task commit | Core-only route boot, standalone Blog Studio HTTP boot, synthetic core export credential forwarding | Extracted deployable app and optional API routing. Matched core-only local median startup fell from 659 to 551 ms and idle RSS from 262.9 to 185.1 MiB. All four checks passed. |
-| I Free tools | TODO | | | |
+| J Product extraction | DONE | 549601a | Core-only route boot, standalone Blog Studio HTTP boot, synthetic core export credential forwarding | Extracted deployable app and optional API routing. Matched core-only local median startup fell from 659 to 551 ms and idle RSS from 262.9 to 185.1 MiB. All four checks passed. |
+| I Free tools | DONE | task commit | 50 production routes, browser PDF page processing, anonymous cache isolation, Lighthouse 12.8.2 | PDF to Images, PDF to Markdown and Grayscale PDF prefer browser processing behind FEATURE_BROWSER_FIRST_TOOLS. Anonymous cache is opt-in and scoped to the signed browser. Lighthouse on `/tools/merge-pdf` scored 90 mobile and 99 desktop; LCP was 3.63 s mobile and 0.78 s desktop. All four checks passed. |
 | N Observability and cost guards | TODO | | | |
 | M Admin and support | TODO | | | |
 | O CI/CD and contributing | TODO | | | |
