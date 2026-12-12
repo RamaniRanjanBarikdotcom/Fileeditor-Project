@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PublicReadCache } from '../../common/public-read-cache';
+import { Optional, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Role } from '@docconv/platform-sdk';
 import { featureEnabled } from '@docconv/shared-types';
@@ -10,13 +11,13 @@ import type { BillingProviderKey } from './providers/types';
 
 export type BillingUser = { orgId: string; email: string; roles: Role[] };
 
-function pricing(plan: PlatformPlan, provider: BillingProviderKey) {
+function pricing(plan: Pick<PlatformPlan, 'priceRefStripe' | 'priceRefRazorpay' | 'priceStripeMinorUnits' | 'priceRazorpayMinorUnits'>, provider: BillingProviderKey) {
   return provider === 'razorpay'
     ? { currency: 'INR', priceRef: plan.priceRefRazorpay, amount: plan.priceRazorpayMinorUnits }
     : { currency: 'USD', priceRef: plan.priceRefStripe, amount: plan.priceStripeMinorUnits };
 }
 
-function isVisible(product: PlatformProduct | null) {
+function isVisible(product: Pick<PlatformProduct, 'status' | 'flagKey'> | null) {
   return !product || product.status === 'active' && (!product.flagKey || featureEnabled(process.env[product.flagKey]));
 }
 
@@ -26,13 +27,22 @@ export class BillingCheckoutService {
     private readonly data: PlatformDataService,
     private readonly providers: BillingProviders,
     private readonly config: ConfigService,
+    @Optional() private readonly cache?: PublicReadCache,
   ) {}
 
   async plans(region?: string) {
     const provider = this.providers.select(region).key;
-    const plans = await this.data.db.platformPlan.findMany({
-      where: { isPublic: true }, include: { product: true, entitlements: true }, orderBy: { name: 'asc' },
+    const query = () => this.data.db.platformPlan.findMany({
+      where: { isPublic: true },
+      select: {
+        key: true, name: true, interval: true, trialDays: true, priceRefStripe: true, priceRefRazorpay: true,
+        priceStripeMinorUnits: true, priceRazorpayMinorUnits: true,
+        product: { select: { key: true, name: true, status: true, flagKey: true } },
+        entitlements: { select: { entitlementKey: true, valueInt: true, valueBool: true } },
+      },
+      orderBy: { name: 'asc' },
     });
+    const plans = this.cache ? await this.cache.read('plans', [], query) : await query();
     return plans.filter((plan) => isVisible(plan.product)).map((plan) => {
       const price = pricing(plan, provider);
       return {

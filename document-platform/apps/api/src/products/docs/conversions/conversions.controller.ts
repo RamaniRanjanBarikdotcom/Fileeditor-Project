@@ -1,3 +1,4 @@
+import { optionalCursor } from '../../../common/cursor-page';
 import { ConversionEventsService } from '../events/conversion-events.service';
 import {
   Controller,
@@ -58,12 +59,14 @@ export class ConversionsController {
     @Request() req: any,
     @Query('page') page?: number,
     @Query('pageSize') pageSize?: number,
+    @Query('after') after?: string,
   ) {
     const result = await this.conversionsService.listConversions(
       req.user.userId,
       req.user.orgId,
       page,
       pageSize,
+      optionalCursor(after, pageSize),
     );
     return { success: true, ...result };
   }

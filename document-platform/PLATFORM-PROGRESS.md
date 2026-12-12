@@ -49,8 +49,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | I Free tools | DONE | 3924970 | 50 production routes, browser PDF page processing, anonymous cache isolation, Lighthouse 12.8.2 | PDF to Images, PDF to Markdown and Grayscale PDF prefer browser processing behind FEATURE_BROWSER_FIRST_TOOLS. Anonymous cache is opt-in and scoped to the signed browser. Lighthouse on `/tools/merge-pdf` scored 90 mobile and 99 desktop; LCP was 3.63 s mobile and 0.78 s desktop. All four checks passed. |
 | N Observability and cost guards | DONE | 8df7dfb | Log context isolation, protected live metrics, atomic Redis budgets and 80%/100% alerts. All four checks passed. | Adds opt-in OTLP logs, per-product measurements, service health probes and capped managed text, embeddings and images. Shared bandwidth reservation is ready for Phase K. Cost estimates require operator validation for each deployed model. |
 | M Admin and support | DONE | 83a59be | Admin authorization, audit attribution, local HTTP support view and disable, stable retry transport ID, both migration paths. All four checks passed. | Opt-in portal exposes plan, usage and jobs, audited support preview and actions, and global queue and subscription views. Retry covers failed document jobs with a retained source and authorized credits. |
-| O CI/CD and contributing | DONE | task commit | 52 affected Turbo tasks, four images and non-root runtime checks, three Compose configs. All four workspace checks passed. | Active root GitHub workflow selects SHA-tagged image builds. Pinned stages, deployment targets, Renovate patches and contribution guidance are in place. Hosted CI and repository settings require the owner. |
-| P Performance | TODO | | | |
+| O CI/CD and contributing | DONE | 356377b | 52 affected Turbo tasks, four images and non-root runtime checks, three Compose configs. All four workspace checks passed. | Active root GitHub workflow selects SHA-tagged image builds. Pinned stages, deployment targets, Renovate patches and contribution guidance are in place. Hosted CI and repository settings require the owner. |
+| P Performance | DONE | task commit | Matched HTTP sample, populated Prisma query counts and cursor continuation, output spool tests, analyzer reports, both migration paths | Public read caches, five indexes, primary catalog and tenant list cursors, and text staging behind flags. Legacy secondary lists retain their established results. The bundle and idle RSS increased in this measurement. |
 | K Scraper | TODO | | | |
 | L1 Commerce storage | TODO | | | |
 | L2 Commerce credentials and privacy | TODO | | | |
@@ -84,6 +84,30 @@ synthetic rows. The other three queries sampled empty tables.
 | Conversions | 0.0049 ms |
 | Blog documents | 0.0046 ms |
 | Invoice documents | 0.0045 ms |
+
+## Phase P measurements
+
+Before and after use the same native Node process, disposable Postgres and
+Redis, 5 warmups and 25 sequential GETs per route. The top-level fixture
+tables were empty for this latency sample. A separate populated catalog test
+verified a single aggregate for tool counts and three batched statements for
+products, prices and releases. The final page-load audit follows separately.
+
+| Metric | Before Phase P | After Phase P |
+| --- | --- | --- |
+| /health/live p95 | 4.74 ms | 2.72 ms |
+| /feature-flags p95 | 5.05 ms | 3.52 ms |
+| /tools p95 | 7.79 ms | 8.93 ms |
+| /tools/categories p95 | 10.10 ms | 6.66 ms |
+| /products p95 | 8.11 ms | 6.12 ms |
+| API idle RSS | 231.0 MiB | 237.6 MiB |
+| Web generated static JS | 4,065,048 bytes | 4,067,409 bytes |
+
+Webpack reports were generated for client, edge and Node bundles with
+`ANALYZE=true corepack pnpm --filter web build`. PDF.js and Monaco load on
+the relevant routes. Workspace Tiptap now loads with the rich-text editor.
+Gotenberg reuses its managed renderers. Storefront Chromium remains isolated
+per request. Structured binary validation still uses bounded buffers.
 
 ## NEEDS HUMAN
 

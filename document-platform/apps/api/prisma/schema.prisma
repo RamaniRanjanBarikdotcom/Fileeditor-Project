@@ -712,6 +712,7 @@ model BlogDocument {
 
   @@unique([organizationId, slug])
   @@index([organizationId, status, updatedAt])
+  @@index([organizationId, updatedAt(sort: Desc), id(sort: Desc)], map: "blog_documents_org_cursor_idx")
   @@map("blog_documents")
   @@schema("public")
 }
@@ -1124,6 +1125,7 @@ model BlogProduct {
   @@unique([collectionId, externalId])
   @@index([collectionId])
   @@index([organizationId, createdAt])
+  @@index([organizationId, collectionId, createdAt(sort: Desc), id(sort: Desc)], map: "blog_products_org_collection_cursor_idx")
   @@map("blog_products")
   @@schema("public")
 }
@@ -1562,6 +1564,7 @@ model StoredFile {
   @@index([userId])
   @@index([status])
   @@index([expiresAt])
+  @@index([organizationId, userId, deletedAt, createdAt(sort: Desc), id(sort: Desc)], map: "stored_files_org_user_cursor_idx")
   @@map("stored_files")
   @@schema("public")
 }
@@ -1606,6 +1609,7 @@ model ConversionJob {
   @@index([status])
   @@index([createdAt])
   @@index([anonymousOwnerHash, expiresAt])
+  @@index([organizationId, userId, createdAt(sort: Desc), id(sort: Desc)], map: "conversion_jobs_org_user_cursor_idx")
   @@map("conversion_jobs")
   @@schema("public")
 }
@@ -2120,6 +2124,7 @@ model InvDocument {
   @@index([organizationId, documentType, status])
   @@index([organizationId, contactId])
   @@index([organizationId, issueDate])
+  @@index([organizationId, issueDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "inv_documents_org_cursor_idx")
   @@map("inv_documents")
   @@schema("public")
 }

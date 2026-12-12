@@ -33,3 +33,33 @@ Counters reset at the start of each UTC month. Threshold logs fire once per
 organization or global budget at 80% and when the next request would exceed
 the budget or usage reaches 100%. Managed AI declines requests when Redis or
 the required cost settings are unavailable.
+
+## Public read cache and cursor paging
+
+FEATURE_PLATFORM_READ_CACHE enables 30-second caches for public tools,
+products, the product registry, and platform pricing. Entitlements use the
+existing organization-scoped versioned cache. Product creation changes the
+catalog cache generation. After publishing or editing tool, catalog or plan
+metadata through an approved offline operator process, rotate the corresponding
+generation. Use the approved Redis connection for these commands.
+
+```sh
+redis-cli -u "$REVIEWED_REDIS_URL" SET platform:public-cache:tools:version "$(uuidgen)"
+redis-cli -u "$REVIEWED_REDIS_URL" SET platform:public-cache:catalog:version "$(uuidgen)"
+redis-cli -u "$REVIEWED_REDIS_URL" SET platform:public-cache:plans:version "$(uuidgen)"
+redis-cli -u "$REVIEWED_REDIS_URL" SET platform:public-cache:registry:version "$(uuidgen)"
+```
+
+With FEATURE_CURSOR_PAGINATION enabled, request the first page with
+`after=start` and pass the returned `nextCursor` for the next page. Sizes from
+1 to 100 are supported. Docs files and conversions accept `pageSize`; catalog,
+tools, Blog Studio documents and collections, and invoice documents accept
+`limit`. Existing offset and array response shapes continue with their current
+queries. A change to filters or sort order starts a new cursor sequence.
+
+FEATURE_STREAM_TEXT_OUTPUT enables output validation and spooling on disk for
+text formats. The worker streams each validated file to storage and removes
+the temporary directory after success, timeout or failure. Parsers that need
+random access retain bounded buffering. Gotenberg manages reusable Chromium and
+LibreOffice processes. The isolated storefront renderer uses a fresh browser
+per request.

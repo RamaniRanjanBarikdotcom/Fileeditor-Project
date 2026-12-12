@@ -1,3 +1,5 @@
+import { type CursorListArgs } from '../../../common/cursor-page';
+import { PublicReadCache } from '../../../common/public-read-cache';
 import { getOrganizationAccess, type OrganizationAccess } from '../../../common/organization-access';
 import {
   Injectable,
@@ -18,12 +20,19 @@ export class ToolsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
+    @Optional() private readonly cache?: PublicReadCache,
   ) {}
 
   /**
    * Get all published tools for directory and navigation.
    */
-  async getPublishedTools(category?: string, featuredOnly?: boolean) {
+  async getPublishedTools(category?: string, featuredOnly?: boolean, page?: CursorListArgs) {
+    const context = createProcessingContext(process.env);
+    const load = () => this.loadPublishedTools(context, category, featuredOnly, page);
+    return this.cache ? this.cache.read('tools', [context, category, featuredOnly, page], load) : load();
+  }
+
+  private async loadPublishedTools(context: ReturnType<typeof createProcessingContext>, category?: string, featuredOnly?: boolean, page?: CursorListArgs) {
     const where: any = { isPublished: true };
     if (category && category !== 'all') {
       where.category = { equals: category, mode: 'insensitive' };
@@ -34,10 +43,11 @@ export class ToolsService {
 
     const tools = await this.prisma.tool.findMany({
       where,
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      ...page,
     });
 
-    return tools.map((tool) => this.withCapabilities(tool));
+    return tools.map((tool) => this.withCapabilities(tool, context));
   }
 
   /**
@@ -59,20 +69,12 @@ export class ToolsService {
    * Get distinct categories with tool counts.
    */
   async getCategories() {
-    const tools = await this.prisma.tool.findMany({
-      where: { isPublished: true },
-      select: { category: true },
-    });
-
-    const categoryMap: Record<string, number> = {};
-    for (const t of tools) {
-      categoryMap[t.category] = (categoryMap[t.category] || 0) + 1;
-    }
-
-    return Object.entries(categoryMap).map(([category, count]) => ({
-      category,
-      count,
-    }));
+    const load = async () => {
+      const rows = await this.prisma.tool.groupBy({ by: ['category'], where: { isPublished: true },
+        _count: { _all: true }, orderBy: { category: 'asc' } });
+      return rows.map(({ category, _count }) => ({ category, count: _count._all }));
+    };
+    return this.cache ? this.cache.read('tools', ['categories'], load) : load();
   }
 
   /**
@@ -140,10 +142,11 @@ export class ToolsService {
     return getOrganizationAccess(this.prisma, userId, organizationId, this.sdk);
   }
 
-  private withCapabilities<T extends { slug: string; maxFileSizeBytes: bigint }>(tool: T) {
+  private withCapabilities<T extends { slug: string; maxFileSizeBytes: bigint }>(
+    tool: T, context = createProcessingContext(process.env),
+  ) {
     const definition = getToolDefinition(tool.slug);
     if (!definition) return { ...tool, maxFileSizeBytes: Number(tool.maxFileSizeBytes) };
-    const context = createProcessingContext(process.env);
     const capability = {
       ...definition.capability,
       browser: {

@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { creditCost, platformCreditsEnabled } from '@docconv/shared-types';
 import { Inject, Optional } from '@nestjs/common';
@@ -49,10 +50,11 @@ export class BlogProductsService {
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
-  async listCollections(organizationId: string) {
+  async listCollections(organizationId: string, cursor?: CursorListArgs) {
     return this.prisma.blogProductCollection.findMany({
       where: { organizationId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
       include: { _count: { select: { products: true } } },
     });
   }
@@ -88,11 +90,12 @@ export class BlogProductsService {
     return { deleted: true };
   }
 
-  async listProducts(organizationId: string, collectionId: string) {
+  async listProducts(organizationId: string, collectionId: string, cursor?: CursorListArgs) {
     await this.getCollection(organizationId, collectionId);
     return this.prisma.blogProduct.findMany({
       where: tenantWhere(organizationId, { collectionId }),
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
   }
 

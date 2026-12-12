@@ -2,13 +2,12 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import { Download, Type, Code, FileDown } from 'lucide-react';
 import { fetchWithAuth } from '../../../lib/api';
 import { followJobEvents, JobEventsError } from '../../../lib/job-events';
 import { useTheme } from '../../../lib/ThemeContext';
 
+const RichTextEditor = dynamic(() => import('./rich-text-editor'), { ssr: false });
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), { ssr: false });
 
 export default function WorkspaceEditorPage() {
@@ -21,15 +20,7 @@ export default function WorkspaceEditorPage() {
   const [error, setError] = useState<string | null>(null);
   const { theme } = useTheme();
 
-  const tiptapEditor = useEditor({
-    extensions: [StarterKit],
-    content: '<h1>Title</h1><p>Start composing your rich document here...</p>',
-    editorProps: {
-      attributes: {
-        class: 'focus:outline-none min-h-[500px] p-8 prose dark:prose-invert max-w-none text-sm',
-      },
-    },
-  });
+  const [richText, setRichText] = useState('<h1>Title</h1><p>Start composing your rich document here...</p>');
 
   const handleExport = async (targetFormat: string = 'pdf') => {
     try {
@@ -41,7 +32,7 @@ export default function WorkspaceEditorPage() {
       let mimeType = '';
 
       if (editorMode === 'richtext') {
-        content = tiptapEditor?.getHTML() || '';
+        content = richText;
         filename = 'document.html';
         mimeType = 'text/html';
       } else {
@@ -179,7 +170,7 @@ export default function WorkspaceEditorPage() {
       {/* Editor Body */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[550px]">
         {editorMode === 'richtext' ? (
-          <EditorContent editor={tiptapEditor} />
+          <RichTextEditor initialHtml={richText} onChange={setRichText} />
         ) : (
           <MonacoEditor
             height="550px"

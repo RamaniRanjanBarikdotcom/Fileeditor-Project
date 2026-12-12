@@ -1,12 +1,45 @@
 import { runChildProcess } from './child-process';
 import { PDFDocument } from 'pdf-lib';
 import * as XLSX from 'sheetjs-style';
-import { Readable } from 'stream';
+import { Readable, Transform } from 'stream';
+import { pipeline } from 'node:stream/promises';
+import { createWriteStream } from 'node:fs';
 import JSZip from 'jszip';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
+
+const textFormats = new Set(['html', 'markdown', 'md', 'txt', 'csv', 'json']);
+
+export function isTextOutput(format: string) {
+  return textFormats.has(format.toLowerCase().replace(/^\./, ''));
+}
+
+export async function spoolValidatedText(
+  stream: Readable, maxBytes = Number(process.env.MAX_OUTPUT_SIZE_BYTES || 100 * 1024 * 1024), signal?: AbortSignal,
+) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'docconv-output-'));
+  const filename = path.join(directory, 'output');
+  const dispose = () => fs.rm(directory, { recursive: true, force: true });
+  let sizeBytes = 0;
+  try {
+    const validate = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        sizeBytes += chunk.length;
+        if (sizeBytes > maxBytes) return callback(new Error('Generated output exceeds the configured size limit'));
+        if (chunk.includes(0)) return callback(new Error('Generated text output contains binary null bytes'));
+        callback(null, chunk);
+      },
+    });
+    await pipeline(stream, validate, createWriteStream(filename, { mode: 0o600 }), { signal });
+    if (!sizeBytes) throw new Error('Conversion produced an empty output');
+    return { filename, sizeBytes, dispose };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}
 
 export async function streamToValidatedBuffer(
   stream: Readable,
@@ -133,7 +166,7 @@ export async function validateOutputBuffer(output: Buffer, targetFormat: string,
     }
     return;
   }
-  if (['html', 'markdown', 'md', 'txt', 'csv', 'json'].includes(format)) {
+  if (isTextOutput(format)) {
     if (output.includes(0)) throw new Error('Generated text output contains binary null bytes');
   }
 }

@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import { Optional } from '@nestjs/common';
 import {
   Body,
@@ -130,10 +131,14 @@ export class BlogStudioController {
     @Request() req: any,
     @Query('q') query?: string,
     @Query('language') language?: string,
+    @Query('after') after?: string,
+    @Query('limit') limit?: string,
   ) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.studio.listBlogs(req.user.userId, req.user.orgId, query, language, page);
     return {
       success: true,
-      data: await this.studio.listBlogs(req.user.userId, req.user.orgId, query, language),
+      ...(page ? cursorPage(rows, page.take - 1) : { data: rows }),
     };
   }
 
@@ -512,8 +517,10 @@ export class BlogStudioController {
 
   @Get('product-collections')
   @RequireFeatures('blogStudioFullSuite')
-  async listCollections(@Request() req: any) {
-    return { success: true, data: await this.productsService.listCollections(req.user.orgId) };
+  async listCollections(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.productsService.listCollections(req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('product-collections')
@@ -536,11 +543,10 @@ export class BlogStudioController {
 
   @Get('product-collections/:id/products')
   @RequireFeatures('blogStudioFullSuite')
-  async listProducts(@Request() req: any, @Param('id') id: string) {
-    return {
-      success: true,
-      data: await this.productsService.listProducts(req.user.orgId, id),
-    };
+  async listProducts(@Request() req: any, @Param('id') id: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.productsService.listProducts(req.user.orgId, id, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('product-collections/:id/products')

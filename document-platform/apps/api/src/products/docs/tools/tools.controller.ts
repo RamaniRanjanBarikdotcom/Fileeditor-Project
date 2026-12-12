@@ -1,3 +1,4 @@
+import { optionalCursor, cursorPage } from '../../../common/cursor-page';
 import { ConversionEventsService } from '../events/conversion-events.service';
 import {
   Controller,
@@ -71,10 +72,12 @@ export class ToolsController {
 
   @Get()
   @ApiOperation({ summary: 'List all published tools with optional category filter' })
-  async getTools(@Query('category') category?: string, @Query('featured') featured?: string) {
+  async getTools(@Query('category') category?: string, @Query('featured') featured?: string,
+    @Query('after') after?: string, @Query('limit') limit?: string) {
     const isFeatured = featured === 'true' || featured === '1';
-    const tools = await this.toolsService.getPublishedTools(category, isFeatured);
-    return { success: true, data: tools };
+    const page = optionalCursor(after, limit);
+    const tools = await this.toolsService.getPublishedTools(category, isFeatured, page);
+    return { success: true, ...(page ? cursorPage(tools, page.take - 1) : { data: tools }) };
   }
 
   @Post(':slug/execute')

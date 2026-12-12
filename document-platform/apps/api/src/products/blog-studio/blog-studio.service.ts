@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { PlatformDocumentExports } from '@docconv/platform-sdk';
 import {
   BadRequestException,
@@ -102,7 +103,7 @@ export class BlogStudioService {
     return { id, cancelRequested: true };
   }
 
-  async listBlogs(userId: string, organizationId: string, query?: string, language?: string) {
+  async listBlogs(userId: string, organizationId: string, query?: string, language?: string, cursor?: CursorListArgs) {
     await this.assertMembership(userId, organizationId);
     return this.prisma.blogDocument.findMany({
       where: {
@@ -118,7 +119,7 @@ export class BlogStudioService {
             }
           : {}),
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         title: true,
@@ -137,7 +138,7 @@ export class BlogStudioService {
           select: { status: true, remoteUrl: true, destinationId: true, createdAt: true },
         },
       },
-      take: 100,
+      ...(cursor ?? { take: 100 }),
     });
   }
 

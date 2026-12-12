@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import { Worker, Job, UnrecoverableError, DelayedError } from 'bullmq';
 import { PrismaClient, JobStatus, FileStatus, ReservationStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
@@ -26,7 +27,7 @@ import {
   ServerPdfOperation,
   SERVER_PDF_OPERATIONS,
 } from '@docconv/shared-types';
-import { streamToValidatedBuffer } from './output-validator';
+import { isTextOutput, spoolValidatedText, streamToValidatedBuffer } from './output-validator';
 import IORedis from 'ioredis';
 import { addAbortSignal, Readable } from 'stream';
 import { conversionTimeoutMs } from './child-process';
@@ -91,6 +92,7 @@ const processJob = async (job: Job, queueKey: string) => {
   publishProgress();
   const owner = { id: jobId, startedAt, attemptCount: conversionJob.attemptCount + 1 };
   let uncommittedOutput: string | undefined;
+  let outputSpool: Awaited<ReturnType<typeof spoolValidatedText>> | undefined;
 
   const cancellationKey = `conversion:cancel:${jobId}`;
   // Out-of-band password for Protect/Unlock (see ConversionsService).
@@ -270,9 +272,16 @@ const processJob = async (job: Job, queueKey: string) => {
 
     publishProgress();
 
-    // Buffer with a hard limit so the output can be validated before it is
-    // persisted or marked successful.
-    const outputBuffer = await streamToValidatedBuffer(addAbortSignal(conversionSignal, outputStream), targetFmt, undefined, conversionSignal);
+    const boundedOutput = addAbortSignal(conversionSignal, outputStream);
+    let outputBuffer: Buffer | undefined;
+    let outputSize: number;
+    if (process.env.FEATURE_STREAM_TEXT_OUTPUT === 'true' && isTextOutput(targetFmt)) {
+      outputSpool = await spoolValidatedText(boundedOutput, undefined, conversionSignal);
+      outputSize = outputSpool.sizeBytes;
+    } else {
+      outputBuffer = await streamToValidatedBuffer(boundedOutput, targetFmt, undefined, conversionSignal);
+      outputSize = outputBuffer.length;
+    }
     await checkCancellation();
     conversionSignal.throwIfAborted();
 
@@ -287,7 +296,8 @@ const processJob = async (job: Job, queueKey: string) => {
     const mimeType = MIME_TYPES[targetFmt] || 'application/octet-stream';
     const outputKey = conversionOutputKey({ ...conversionJob, attemptCount: owner.attemptCount });
     uncommittedOutput = outputKey;
-    await storage.upload('outputs', outputKey, outputBuffer, mimeType, undefined, conversionSignal);
+    const outputBody = outputSpool ? addAbortSignal(conversionSignal, createReadStream(outputSpool.filename)) : outputBuffer!;
+    await storage.upload('outputs', outputKey, outputBody, mimeType, undefined, conversionSignal);
     conversionSignal.throwIfAborted();
 
     // The output row, terminal state, quota and usage become visible together.
@@ -308,7 +318,7 @@ const processJob = async (job: Job, queueKey: string) => {
           storageKey: outputKey,
           extension: outputExtension,
           mimeType,
-          sizeBytes: outputBuffer.length,
+          sizeBytes: outputSize,
           status: FileStatus.READY,
           expiresAt: new Date(
             Date.now() + Math.min(600, Math.max(60, Number(process.env.TEMP_FILE_MAX_TTL_SECONDS || 600))) * 1000,
@@ -334,7 +344,7 @@ const processJob = async (job: Job, queueKey: string) => {
       await tx.usageRecord.upsert({
         where: { conversionJobId: jobId },
         update: {
-          outputBytes: outputBuffer.length,
+          outputBytes: outputSize,
           processingMs: Date.now() - processingStartedAt,
           units: reservation?.unitsReserved || 1,
         },
@@ -344,7 +354,7 @@ const processJob = async (job: Job, queueKey: string) => {
           operation:
             options.pdfOperation ?? `${conversionJob.sourceFormat}.to.${conversionJob.targetFormat}`,
           inputBytes: conversionJob.sourceFile.sizeBytes,
-          outputBytes: outputBuffer.length,
+          outputBytes: outputSize,
           processingMs: Date.now() - processingStartedAt,
           units: reservation?.unitsReserved || 1,
         },
@@ -408,6 +418,7 @@ const processJob = async (job: Job, queueKey: string) => {
     throw new UnrecoverableError(failureMessage);
   } finally {
     clearInterval(cancellationInterval);
+    await outputSpool?.dispose().catch((err) => logger.warn({ err, jobId }, 'Could not remove the conversion output spool'));
     if (uncommittedOutput) {
       const record = await prisma.conversionJob.findUnique({
         where: { id: jobId },

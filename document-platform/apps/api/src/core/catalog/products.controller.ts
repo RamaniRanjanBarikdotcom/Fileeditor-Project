@@ -1,3 +1,4 @@
+import { optionalCursor } from '../../common/cursor-page';
 import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ProductsService, CreateProductDto } from './products.service';
 import { ProductType } from '@prisma/client';
@@ -12,9 +13,9 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  async getProducts(@Query('type') type?: ProductType) {
-    const data = await this.productsService.getPublishedProducts(type);
-    return { success: true, data };
+  async getProducts(@Query('type') type?: ProductType, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = await this.productsService.getPublishedProducts(type, optionalCursor(after, limit));
+    return { success: true, ...page };
   }
 
   @Get(':slug')

@@ -1,3 +1,4 @@
+import { type CursorListArgs, cursorPage } from '../../../common/cursor-page';
 import { queueConfiguration } from '@docconv/shared-types';
 import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, creditCost, platformCreditsEnabled, uploadLimitForCapability } from '@docconv/shared-types';
 import {
@@ -561,26 +562,25 @@ export class ConversionsService implements OnModuleInit {
     return { id: cancelled.id, status: cancelled.status };
   }
 
-  async listConversions(userId: string, orgId: string, page = 1, pageSize = 20) {
+  async listConversions(userId: string, orgId: string, page = 1, pageSize = 20, cursor?: CursorListArgs) {
     const skip = (Math.max(1, page) - 1) * pageSize;
     const [items, total] = await Promise.all([
       this.prisma.conversionJob.findMany({
         where: { organizationId: orgId, userId },
-        include: {
+        select: {
+          id: true, sourceFormat: true, targetFormat: true, status: true, progress: true,
+          settingsJson: true, createdAt: true, completedAt: true, errorMessage: true,
           sourceFile: { select: { originalFilename: true, sizeBytes: true } },
-          outputFile: { select: { originalFilename: true, sizeBytes: true } },
         },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: pageSize,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip, take: pageSize }),
       }),
-      this.prisma.conversionJob.count({
+      cursor ? null : this.prisma.conversionJob.count({
         where: { organizationId: orgId, userId },
       }),
     ]);
 
-    return {
-      items: items.map((job) => ({
+    const rows = items.map((job) => ({
         id: job.id,
         filename: job.sourceFile?.originalFilename || 'document',
         sourceFormat: job.sourceFormat,
@@ -592,11 +592,17 @@ export class ConversionsService implements OnModuleInit {
         completedAt: job.completedAt,
         errorMessage: job.errorMessage,
         fileSize: job.sourceFile ? Number(job.sourceFile.sizeBytes) : 0,
-      })),
+      }));
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(rows, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
+    return {
+      items: rows,
       total,
       page,
       pageSize,
-      totalPages: Math.ceil(total / pageSize),
+      totalPages: Math.ceil((total ?? 0) / pageSize),
     };
   }
 }

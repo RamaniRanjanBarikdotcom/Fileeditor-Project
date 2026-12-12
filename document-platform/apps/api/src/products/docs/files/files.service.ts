@@ -1,3 +1,4 @@
+import { type CursorListArgs, cursorPage } from '../../../common/cursor-page';
 import { Injectable, NotFoundException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../common/prisma.service';
@@ -188,15 +189,14 @@ export class FilesService implements OnModuleInit {
   /**
    * List files for a user.
    */
-  async listFiles(userId: string, orgId: string, page = 1, pageSize = 20) {
+  async listFiles(userId: string, orgId: string, page = 1, pageSize = 20, cursor?: CursorListArgs) {
     const skip = (page - 1) * pageSize;
 
     const [files, total] = await Promise.all([
       this.prisma.storedFile.findMany({
         where: { organizationId: orgId, userId, deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: pageSize,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip, take: pageSize }),
         select: {
           id: true,
           originalFilename: true,
@@ -208,14 +208,16 @@ export class FilesService implements OnModuleInit {
           expiresAt: true,
         },
       }),
-      this.prisma.storedFile.count({
+      cursor ? null : this.prisma.storedFile.count({
         where: { organizationId: orgId, userId, deletedAt: null },
       }),
     ]);
 
+    const rows = files.map((f) => ({ ...f, sizeBytes: Number(f.sizeBytes) }));
+    if (cursor) return cursorPage(rows, cursor.take - 1);
     return {
-      data: files.map((f) => ({ ...f, sizeBytes: Number(f.sizeBytes) })),
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil((total ?? 0) / pageSize) },
     };
   }
 

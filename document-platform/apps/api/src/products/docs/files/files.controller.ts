@@ -1,3 +1,4 @@
+import { optionalCursor } from '../../../common/cursor-page';
 import {
   Controller,
   Inject,
@@ -80,12 +81,14 @@ export class FilesController {
     @Request() req: any,
     @Query('page') page?: number,
     @Query('pageSize') pageSize?: number,
+    @Query('after') after?: string,
   ) {
     const result = await this.filesService.listFiles(
       req.user.userId,
       req.user.orgId,
       page,
       pageSize,
+      optionalCursor(after, pageSize),
     );
     return { success: true, ...result };
   }

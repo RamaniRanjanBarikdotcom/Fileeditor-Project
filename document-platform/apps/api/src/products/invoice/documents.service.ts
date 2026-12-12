@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   BadRequestException,
   ConflictException,
@@ -73,9 +74,10 @@ export class DocumentsService {
 
   async list(
     organizationId: string,
-    query: { type?: string; side?: string; status?: string; contactId?: string; q?: string; from?: string; to?: string; page?: string },
+    query: { type?: string; side?: string; status?: string; contactId?: string; q?: string; from?: string; to?: string; page?: string; after?: string; limit?: string },
   ) {
     const pageNumber = Math.max(1, Number(query.page) || 1);
+    const cursor = optionalCursor(query.after, query.limit);
     const types = query.type
       ? query.type.split(',').filter((type) => DOCUMENT_TYPES[type])
       : query.side === 'purchase' || query.side === 'sales'
@@ -102,26 +104,30 @@ export class DocumentsService {
     const [items, total] = await Promise.all([
       this.prisma.invDocument.findMany({
         where,
-        orderBy: [{ issueDate: 'desc' }, { createdAt: 'desc' }],
-        skip: (pageNumber - 1) * LIST_PAGE_SIZE,
-        take: LIST_PAGE_SIZE,
+        orderBy: [{ issueDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip: (pageNumber - 1) * LIST_PAGE_SIZE, take: LIST_PAGE_SIZE }),
         select: {
           id: true, documentType: true, status: true, number: true, issueDate: true, dueDate: true,
           currency: true, grandTotal: true, amountPaid: true, businessId: true, contactId: true,
           buyerJson: true, createdAt: true,
         },
       }),
-      this.prisma.invDocument.count({ where }),
+      cursor ? null : this.prisma.invDocument.count({ where }),
     ]);
     const today = dateOnly(new Date().toISOString());
-    return {
-      items: items.map((document) => ({
+    const rows = items.map((document) => ({
         ...document,
         counterpartyName: (document.buyerJson as unknown as PartySnapshot)?.name ?? null,
         buyerJson: undefined,
         overdue:
           PAYABLE_STATUSES.has(document.status) && Boolean(document.dueDate) && document.dueDate! < today,
-      })),
+      }));
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(rows, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
+    return {
+      items: rows,
       total,
       page: pageNumber,
       pageSize: LIST_PAGE_SIZE,

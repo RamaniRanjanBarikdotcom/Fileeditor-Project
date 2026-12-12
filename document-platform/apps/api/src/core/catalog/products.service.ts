@@ -1,3 +1,5 @@
+import { type CursorListArgs, cursorPage } from '../../common/cursor-page';
+import { PublicReadCache } from '../../common/public-read-cache';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import {
@@ -30,12 +32,17 @@ export interface CreateProductDto {
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly cache: PublicReadCache) {}
 
   /**
    * Get all published products with active prices and current releases.
    */
-  async getPublishedProducts(type?: ProductType) {
+  async getPublishedProducts(type?: ProductType, page?: CursorListArgs) {
+    const data = await this.cache.read('catalog', [type, page], () => this.loadPublishedProducts(type, page));
+    return page ? cursorPage(data, page.take - 1) : { data };
+  }
+
+  private async loadPublishedProducts(type?: ProductType, page?: CursorListArgs) {
     const where: any = { isPublished: true };
     if (type) {
       where.type = type;
@@ -52,7 +59,8 @@ export class ProductsService {
           take: 1,
         },
       },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      ...page,
     });
 
     return products.map((p) => ({
@@ -111,7 +119,7 @@ export class ProductsService {
       throw new BadRequestException(`Product with slug '${dto.slug}' already exists.`);
     }
 
-    return this.prisma.product.create({
+    const product = await this.prisma.product.create({
       data: {
         slug: dto.slug.toLowerCase().trim(),
         name: dto.name.trim(),
@@ -135,5 +143,7 @@ export class ProductsService {
       },
       include: { prices: true },
     });
+    await this.cache.invalidate('catalog');
+    return product;
   }
 }
