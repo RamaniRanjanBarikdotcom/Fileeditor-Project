@@ -26,6 +26,7 @@ const deployAfterAdoption = new Set([
   '20261212002100_tenant_inheritance',
   '20261212004100_seed_platform_free',
   '20261212005100_legacy_entitlement_backfill',
+  '20261212012000_commerce_storage',
 ]);
 
 try {
