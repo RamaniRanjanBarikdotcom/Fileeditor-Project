@@ -18,6 +18,7 @@ import { HealthModule } from './core/health/health.module';
 import { FeatureFlagsModule } from './core/feature-flags/feature-flags.module';
 import { CatalogModule } from './core/catalog/catalog.module';
 import { CommerceModule } from './core/commerce/commerce.module';
+import { BillingEventsModule } from './core/billing/billing-events.module';
 import { PaymentsModule } from './core/payments/payments.module';
 import { LicensesModule } from './core/licenses/licenses.module';
 import { DownloadsModule } from './core/downloads/downloads.module';
@@ -33,6 +34,8 @@ const blogEnabled = featureEnabled(process.env.FEATURE_BLOG_STUDIO);
 const memoryEnabled = featureEnabled(process.env.MEMORY_ENABLED);
 const invoiceOn = invoiceEnabled(process.env);
 const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
+const platformBillingEnabled = featureEnabled(process.env.FEATURE_SUBSCRIPTIONS) &&
+  featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) && redisQueuesEnabled;
 
 @Module({
   imports: [
@@ -81,6 +84,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     CatalogModule,
     CommerceModule,
     PaymentsModule,
+    ...(platformBillingEnabled ? [BillingEventsModule] : []),
     LicensesModule,
     DownloadsModule,
     AuthModule,

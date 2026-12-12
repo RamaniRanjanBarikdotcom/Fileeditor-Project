@@ -2386,6 +2386,9 @@ model PlatformSubscription {
   currentPeriodStart DateTime  @map("current_period_start")
   currentPeriodEnd   DateTime  @map("current_period_end")
   cancelAt           DateTime? @map("cancel_at")
+  graceUntil         DateTime? @map("grace_until")
+  providerUpdatedAt  DateTime? @map("provider_updated_at")
+  providerEventId    String?   @map("provider_event_id")
 
   plan PlatformPlan @relation(fields: [planId], references: [id])
 
@@ -2455,5 +2458,42 @@ model PlatformCreditLedger {
 
   @@index([orgId, createdAt])
   @@map("credit_ledger")
+  @@schema("platform")
+}
+
+
+model PlatformBillingEvent {
+  id              String    @id @default(uuid())
+  provider        String
+  providerEventId String    @map("provider_event_id")
+  digest          String
+  eventType       String    @map("event_type")
+  occurredAt      DateTime  @map("occurred_at")
+  projection      Json
+  receivedAt      DateTime  @default(now()) @map("received_at")
+  processedAt     DateTime? @map("processed_at")
+  notifiedAt      DateTime? @map("notified_at")
+
+  audit PlatformBillingAudit?
+
+  @@unique([provider, providerEventId])
+  @@unique([provider, digest])
+  @@index([processedAt, receivedAt])
+  @@map("billing_events")
+  @@schema("platform")
+}
+
+model PlatformBillingAudit {
+  eventId        String   @id @map("event_id")
+  orgId          String   @map("org_id")
+  subscriptionId String   @map("subscription_id")
+  status         String
+  planId         String   @map("plan_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  event PlatformBillingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt])
+  @@map("billing_audit")
   @@schema("platform")
 }

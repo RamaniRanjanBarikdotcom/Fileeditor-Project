@@ -36,8 +36,8 @@ export class TransactionalEmailService {
   }
 
   /** Plain business notification (reminders, alerts). */
-  async sendText(to: string, subject: string, text: string) {
-    await this.send(to, subject.slice(0, 200), text);
+  async sendText(to: string, subject: string, text: string, idempotencyKey?: string) {
+    await this.send(to, subject.slice(0, 200), text, undefined, idempotencyKey);
   }
 
   /** Business email with one file attached (e.g. an invoice PDF). */
@@ -61,13 +61,16 @@ export class TransactionalEmailService {
     subject: string,
     text: string,
     attachments?: Array<{ filename: string; content: string }>,
+    idempotencyKey?: string,
   ) {
     this.assertConfigured();
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Authorization: `Bearer ${this.config.get<string>('RESEND_API_KEY')}`,
         'Content-Type': 'application/json',
+        ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }),
       },
       body: JSON.stringify({
         from: this.config.get<string>('EMAIL_FROM', 'AppToolkitLab <onboarding@resend.dev>'),

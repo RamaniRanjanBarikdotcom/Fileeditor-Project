@@ -95,8 +95,11 @@ export class PlatformDataService {
       tx.platformPlan.findUnique({ where: { key: 'free' }, include: { entitlements: true } }),
       tx.platformSubscription.findMany({
         where: {
-          orgId, status: { in: ['active', 'trialing', 'past_due'] },
-          currentPeriodEnd: { gt: now },
+          orgId,
+          OR: [
+            { status: { in: ['active', 'trialing'] }, currentPeriodEnd: { gt: now } },
+            { status: 'past_due', graceUntil: { gt: now } },
+          ],
         },
         include: { plan: { include: { entitlements: true } } },
         orderBy: { id: 'asc' },
@@ -106,8 +109,8 @@ export class PlatformDataService {
       }),
     ]);
     const deadlines = [
-      ...subscriptions.map(({ currentPeriodStart, currentPeriodEnd }) =>
-        (currentPeriodStart > now ? currentPeriodStart : currentPeriodEnd).getTime()),
+      ...subscriptions.map(({ currentPeriodStart, currentPeriodEnd, graceUntil, status }) =>
+        (currentPeriodStart > now ? currentPeriodStart : status === 'past_due' && graceUntil ? graceUntil : currentPeriodEnd).getTime()),
       ...overrides.flatMap(({ expiresAt }) => expiresAt ? [expiresAt.getTime()] : []),
     ];
     const validUntil = deadlines.length ? new Date(Math.min(...deadlines)) : null;

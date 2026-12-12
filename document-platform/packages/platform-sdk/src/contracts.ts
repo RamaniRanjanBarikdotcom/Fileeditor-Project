@@ -36,7 +36,7 @@ export interface PlatformSdk {
     consume(orgId: string, amount: number, reason: string, idempotencyKey: string): Promise<void>;
     balance(orgId: string): Promise<number>;
   };
-  notify: { send(orgId: string, template: string, data: Record<string, unknown>): Promise<void> };
+  notify: { send(orgId: string, template: string, data: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<void> };
   audit: { log(event: AuditEvent): Promise<void> };
   flags: { enabled(flag: string, context?: { orgId?: string; userId?: string }): Promise<boolean> };
 }

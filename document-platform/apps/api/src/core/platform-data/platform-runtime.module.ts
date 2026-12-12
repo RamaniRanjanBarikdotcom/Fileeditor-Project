@@ -70,12 +70,12 @@ function runtimeSdk(
       },
     },
     notify: {
-      async send(orgId, template, text) {
+      async send(orgId, template, text, options) {
         if (!email.isConfigured()) return;
         const organization = await prisma.organization.findUnique({
           where: { id: orgId }, select: { owner: { select: { email: true } } },
         });
-        if (organization) await email.sendText(organization.owner.email, template, JSON.stringify(text));
+        if (organization) await email.sendText(organization.owner.email, template, JSON.stringify(text), options?.idempotencyKey);
       },
     },
     audit: {

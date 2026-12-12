@@ -3,7 +3,7 @@ export abstract class PlatformEmail {
   abstract isConfigured(): boolean;
   abstract assertConfigured(): void;
   abstract webUrl(): string;
-  abstract sendText(to: string, subject: string, text: string): Promise<void>;
+  abstract sendText(to: string, subject: string, text: string, idempotencyKey?: string): Promise<void>;
   abstract sendWithAttachment(to: string, subject: string, text: string, attachment: {
     filename: string; content: Buffer;
   }): Promise<void>;
