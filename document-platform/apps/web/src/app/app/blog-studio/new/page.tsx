@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Check, CircleStop, Eye, Gauge, Globe, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { fetchApi, fetchWithAuth } from '../../../../lib/api';
+import { creditCost } from '@docconv/shared-types';
 import { useFeatureFlags } from '../../../../lib/use-feature-flags';
 import { PRODUCT_PLATFORMS } from '../product-platforms';
 
@@ -129,9 +130,9 @@ export default function NewBlogPage() {
     () =>
       Math.min(
         80,
-        Math.max(10, Math.ceil(form.targetLength / 100) + (form.brandContext ? 12 : 10)),
+        Math.max(10, Math.ceil(form.targetLength / 100) + ((form.brandContext || form.brandWebsiteUrl) ? 12 : 10)),
       ),
-    [form.targetLength, form.brandContext],
+    [form.targetLength, form.brandContext, form.brandWebsiteUrl],
   );
 
   const handleJobUpdate = useCallback(
@@ -473,7 +474,7 @@ export default function NewBlogPage() {
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-3 text-sm font-bold text-white transition"
             >
               <Globe className="h-4 w-4" />
-              {scraping ? 'Running scraper…' : 'Run scraper'}
+              {scraping ? 'Running scraper…' : flags.platformCredits ? `Run scraper · ${creditCost('blog.storefront')} credit` : 'Run scraper'}
             </button>
 
             {scrapeStatus && (
@@ -662,7 +663,7 @@ export default function NewBlogPage() {
           <div className="flex items-center justify-between rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-indigo-700 dark:text-indigo-300">
               <Gauge className="h-4 w-4" />
-              Estimated AI credits
+              {flags.platformCredits ? 'Estimated platform credits' : 'Estimated AI credits'}
             </div>
             <strong className="text-lg text-indigo-700 dark:text-indigo-300">{estimatedCredits}</strong>
           </div>

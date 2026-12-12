@@ -1,3 +1,6 @@
+import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { platformCreditsEnabled } from '@docconv/shared-types';
+import { Inject } from '@nestjs/common';
 import { Optional } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
@@ -38,6 +41,7 @@ export class BlogStudioProcessor extends WorkerHost {
     private readonly publishing: BlogPublishingService,
     private readonly notifications: BlogNotificationsService,
     private readonly research: BlogResearchService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {
     super();
   }
@@ -56,10 +60,11 @@ export class BlogStudioProcessor extends WorkerHost {
       await this.cancel(record.id);
       return;
     }
-    await this.prisma.blogGenerationJob.update({
-      where: { id: record.id },
+    const claimed = await this.prisma.blogGenerationJob.updateMany({
+      where: { id: record.id, organizationId: record.organizationId, status: BlogGenerationStatus.QUEUED },
       data: { status: BlogGenerationStatus.PROCESSING, startedAt: new Date(), progress: 1 },
     });
+    if (claimed.count !== 1) return;
 
     const abortController = new AbortController();
     const cancellationPoll = setInterval(() => {
@@ -80,6 +85,8 @@ export class BlogStudioProcessor extends WorkerHost {
 
     try {
       const generationInput = record.inputJson as unknown as BlogGenerationInput;
+      await chargePlatformCredits(this.sdk, platformCreditsEnabled(process.env), record.organizationId,
+        'blog.generate', record.id, this.usage.estimate(generationInput));
       const generationAi = await this.ai.forGeneration(
         record.organizationId,
         generationInput.providerCredentialId,

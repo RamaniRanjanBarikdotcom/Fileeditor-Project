@@ -1,3 +1,7 @@
+import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { creditCost, platformCreditsEnabled } from '@docconv/shared-types';
+import { Inject, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { tenantWhere } from '../../common/tenant-scope';
 import {
   BadGatewayException,
@@ -42,6 +46,7 @@ export class BlogProductsService {
     private readonly prisma: PrismaService,
     private readonly urlSecurity: UrlSecurityService,
     private readonly scrapeQueue: BlogScrapeQueue,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   async listCollections(organizationId: string) {
@@ -127,6 +132,8 @@ export class BlogProductsService {
     if (!url) throw new BadRequestException('A source URL is required.');
     validateHttpUrl(url);
     const scrapeConfig = sanitizeScrapeConfig(collection.scrapeConfigJson);
+    await chargePlatformCredits(this.sdk, platformCreditsEnabled(process.env), organizationId,
+      'blog.storefront', randomUUID(), creditCost('blog.storefront'));
     const { products, detectedType } = await this.scrapeQueue.scrape({
       url,
       sourceType: normalizeSourceType(collection.sourceType),

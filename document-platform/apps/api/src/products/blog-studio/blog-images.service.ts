@@ -1,3 +1,7 @@
+import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { creditCost, platformCreditsEnabled } from '@docconv/shared-types';
+import { Inject, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { safeHttp } from '../../common/safe-http';
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -18,6 +22,7 @@ export class BlogImagesService {
     private readonly config: ConfigService,
     private readonly urlSecurity: UrlSecurityService,
     private readonly usage: BlogUsageService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   async listGallery(organizationId: string, blogId?: string) {
@@ -75,6 +80,8 @@ export class BlogImagesService {
     const endpoint = `${baseUrl}/images/generations`;
     await this.urlSecurity.validateUrl(endpoint);
 
+    await chargePlatformCredits(this.sdk, platformCreditsEnabled(process.env), organizationId,
+      'blog.image', randomUUID(), creditCost('blog.image'));
     let buffer: Buffer;
     let mimeType = 'image/png';
     let actualWidth = 1024;

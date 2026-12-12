@@ -62,7 +62,10 @@ export function startJobRecovery(prisma: PrismaClient, redis: IORedis, storage: 
       where: {
         status: { in: conversionPreviousStates('PROCESSING') },
         OR: [{ queuedAt: { lt: queuedBefore } }, { queuedAt: null, createdAt: { lt: queuedBefore } }],
-        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }] }],
+        AND: [
+          { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }] },
+          { OR: [{ platformCreditCost: 0 }, { platformCreditChargedAt: { not: null } }] },
+        ],
       },
       orderBy: { queuedAt: 'asc' },
       take: 100,

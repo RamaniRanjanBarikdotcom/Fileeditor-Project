@@ -1,13 +1,15 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { OutboxStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { ConversionJobData, QUEUE_NAMES } from '@docconv/shared-types';
+import { chargePlatformCredits, InsufficientCreditsError, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { PrismaService } from '../../../common/prisma.service';
 
 type ConversionOutboxPayload = {
   queueName: string;
   jobData: ConversionJobData;
+  platformCreditCost?: number;
 };
 
 @Injectable()
@@ -24,6 +26,7 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
     @InjectQueue(QUEUE_NAMES.DOCUMENT) private readonly documentQueue: Queue,
     @InjectQueue(QUEUE_NAMES.IMAGE) private readonly imageQueue: Queue,
     @InjectQueue(QUEUE_NAMES.PDF) private readonly pdfQueue: Queue,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   onModuleInit() {
@@ -83,6 +86,7 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
     const payload = event.payloadJson as unknown as ConversionOutboxPayload;
 
     try {
+      if (payload.platformCreditCost && !await this.authorizeCredits(event.aggregateId, id)) return false;
       const queue = this.queueForName(payload.queueName);
       await queue.add('convert', payload.jobData, {
         jobId: event.aggregateId,
@@ -112,6 +116,44 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
       });
       return false;
     }
+  }
+
+  private async authorizeCredits(jobId: string, eventId: string): Promise<boolean> {
+    const job = await this.prisma.conversionJob.findUnique({
+      where: { id: jobId },
+      select: { status: true, organizationId: true, platformCreditCost: true, platformCreditChargedAt: true },
+    });
+    if (!job || job.status !== 'QUEUED') {
+      await this.prisma.outboxEvent.update({ where: { id: eventId }, data: { status: 'PUBLISHED', publishedAt: new Date() } });
+      return false;
+    }
+    if (job.platformCreditChargedAt) return true;
+
+    try {
+      await chargePlatformCredits(this.sdk, true, job.organizationId, 'docs.ocr', jobId, job.platformCreditCost);
+    } catch (error) {
+      if (!(error instanceof InsufficientCreditsError)) throw error;
+      const completedAt = new Date();
+      await this.prisma.$transaction(async (tx) => {
+        const failed = await tx.conversionJob.updateMany({
+          where: { id: jobId, status: 'QUEUED' },
+          data: { status: 'FAILED', errorCode: 'INSUFFICIENT_CREDITS', errorMessage: error.message, completedAt },
+        });
+        if (failed.count) {
+          await tx.quotaReservation.updateMany({
+            where: { conversionJobId: jobId, status: 'RESERVED' },
+            data: { status: 'RELEASED', settledAt: completedAt },
+          });
+        }
+        await tx.outboxEvent.update({ where: { id: eventId }, data: { status: 'PUBLISHED', publishedAt: completedAt } });
+      });
+      return false;
+    }
+    const charged = await this.prisma.conversionJob.updateMany({
+      where: { id: jobId, status: 'QUEUED' },
+      data: { platformCreditChargedAt: new Date() },
+    });
+    return charged.count === 1;
   }
 
   private queueForName(name: string): Queue {

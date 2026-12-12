@@ -1027,3 +1027,4 @@ export { CONVERSION_PROGRESS_CHANNEL, conversionPreviousStates } from './convers
 export { featureEnabled, storefrontScrapingEnabled } from './feature-environment';
 export { conversionQualityLevel, type ConversionQualityLevel } from './conversion-quality';
 export { productDatabaseUrl, type ProductSchema } from './product-database';
+export { creditCost, platformCreditsEnabled, type CreditAction } from './platform-credits';

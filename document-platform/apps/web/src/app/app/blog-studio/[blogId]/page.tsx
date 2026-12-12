@@ -32,6 +32,7 @@ import {
   Send,
 } from 'lucide-react';
 import { fetchApi } from '../../../../lib/api';
+import { creditCost } from '@docconv/shared-types';
 import { useFeatureFlags } from '../../../../lib/use-feature-flags';
 
 type Blog = {
@@ -64,6 +65,17 @@ export default function BlogEditorPage() {
   const [imagePrompt, setImagePrompt] = useState('');
   const [generatedImage, setGeneratedImage] = useState<{ id: string; url: string } | null>(null);
   const [remoteBusy, setRemoteBusy] = useState('');
+  const [regenerationQuote, setRegenerationQuote] = useState<{ id: string; credits: number } | null>(null);
+  const regenerationCredits = regenerationQuote?.id === blogId ? regenerationQuote?.credits : undefined;
+
+  useEffect(() => {
+    if (!flags.platformCredits || !blogId) return;
+    let active = true;
+    void fetchApi<{ credits: number }>(`/blog-studio/blogs/${blogId}/regenerate/quote`).then((quote) => {
+      if (active && quote.success && quote.data) setRegenerationQuote({ id: blogId, credits: quote.data.credits });
+    });
+    return () => { active = false; };
+  }, [flags.platformCredits, blogId]);
   const loaded = useRef(false);
   const dirty = useRef(false);
 
@@ -275,9 +287,9 @@ export default function BlogEditorPage() {
             <Save className="h-4 w-4" />
             Save
           </button>
-          <button onClick={regenerate} className="studio-action">
+          <button onClick={regenerate} disabled={flags.platformCredits && regenerationCredits === undefined} className="studio-action">
             <RefreshCw className="h-4 w-4" />
-            Regenerate
+            {flags.platformCredits && regenerationCredits !== undefined ? `Regenerate · ${regenerationCredits} credits` : 'Regenerate'}
           </button>
           {(['markdown', 'html', 'docx', 'pdf'] as const).map((format) => (
             <button
@@ -448,7 +460,7 @@ export default function BlogEditorPage() {
           {flags.blogStudioImages && <Panel title="Generate cover image" icon={ImageIcon}>
             {generatedImage && <img src={generatedImage.url} alt="Generated article cover" className="mb-3 aspect-[1.5] w-full rounded-xl object-cover" />}
             <textarea value={imagePrompt} onChange={(event) => setImagePrompt(event.target.value)} rows={3} maxLength={1000} placeholder="Describe the cover image…" className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-950" />
-            <button onClick={generateImage} disabled={!imagePrompt.trim() || remoteBusy === 'image'} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{remoteBusy === 'image' ? 'Generating…' : 'Generate cover image'}</button>
+            <button onClick={generateImage} disabled={!imagePrompt.trim() || remoteBusy === 'image'} className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{remoteBusy === 'image' ? 'Generating…' : flags.platformCredits ? `Generate cover image · ${creditCost('blog.image')} credits` : 'Generate cover image'}</button>
             <p className="mt-2 text-xs leading-5 text-slate-500">The image is stored privately and selected as this article&apos;s featured image. Gallery links are short-lived and are not embedded into saved article HTML.</p>
           </Panel>}
           {flags.blogStudioPublishing && <Panel title="Publish draft" icon={Send}>

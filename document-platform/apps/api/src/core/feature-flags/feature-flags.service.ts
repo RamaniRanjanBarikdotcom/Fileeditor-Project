@@ -11,6 +11,7 @@ export interface FeatureFlags {
   adminPortalEnabled: boolean;
   anonymousUsageEnabled: boolean;
   anonymousClaim: boolean;
+  platformCredits: boolean;
   teamsEnabled: boolean;
   apiKeysEnabled: boolean;
   blogStudio: boolean;
@@ -52,6 +53,7 @@ export class FeatureFlagsService {
       adminPortalEnabled: this.parseFlag('FEATURE_ADMIN_PORTAL', false),
       anonymousUsageEnabled: this.parseFlag('FEATURE_ANONYMOUS_USAGE', true),
       anonymousClaim: this.parseFlag('FEATURE_ANONYMOUS_CLAIM', false),
+      platformCredits: this.parseFlag('FEATURE_PLATFORM_ENTITLEMENTS', false) && this.parseFlag('FEATURE_PLATFORM_CREDITS', false),
       teamsEnabled: this.parseFlag('FEATURE_TEAMS', false),
       apiKeysEnabled: this.parseFlag('FEATURE_API_KEYS', false),
       ...blogStudioFlags((key) => this.config.get<string>(key)),

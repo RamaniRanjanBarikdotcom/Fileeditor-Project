@@ -204,6 +204,19 @@ export class BlogStudioService {
   }
 
   async regenerate(userId: string, organizationId: string, id: string) {
+    return this.createGeneration(userId, organizationId, await this.getRegenerationInput(userId, organizationId, id));
+  }
+
+  async quoteRegeneration(userId: string, organizationId: string, id: string) {
+    const input = await this.getRegenerationInput(userId, organizationId, id);
+    return this.usage.estimate({
+      ...input,
+      brandContext: input.brandContext || input.brandWebsiteUrl,
+      productContext: input.productContext as BlogGenerationInput['productContext'],
+    });
+  }
+
+  private async getRegenerationInput(userId: string, organizationId: string, id: string): Promise<CreateBlogGenerationDto> {
     const blog = await this.getBlog(userId, organizationId, id);
     const metadata = blog.metadataJson as Record<string, unknown>;
     const previousJob = await this.prisma.blogGenerationJob.findFirst({
@@ -212,7 +225,7 @@ export class BlogStudioService {
       select: { inputJson: true },
     });
     const previousInput = (previousJob?.inputJson || {}) as Record<string, any>;
-    return this.createGeneration(userId, organizationId, {
+    return {
       topic: blog.topic,
       keywords: blog.keywords,
       focusKeyword:
@@ -256,7 +269,7 @@ export class BlogStudioService {
         previousInput.productContext && typeof previousInput.productContext === 'object'
           ? previousInput.productContext
           : undefined,
-    });
+    };
   }
 
   async exportBlog(userId: string, organizationId: string, id: string, dto: BlogExportDto) {

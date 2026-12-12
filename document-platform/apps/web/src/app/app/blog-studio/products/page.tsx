@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { Database, Play, Server, AlertCircle, CheckCircle2, SlidersHorizontal } from 'lucide-react';
+import { creditCost } from '@docconv/shared-types';
+import { useFeatureFlags } from '../../../../lib/use-feature-flags';
 import { fetchApi } from '../../../../lib/api';
 import {
   CUSTOM_SELECTOR_FIELDS,
@@ -10,6 +12,7 @@ import {
 } from '../product-platforms';
 
 export default function BlogStudioProductsPage() {
+  const flags = useFeatureFlags();
   const [url, setUrl] = useState('');
   const [platform, setPlatform] = useState('auto');
   const [running, setRunning] = useState(false);
@@ -179,7 +182,7 @@ export default function BlogStudioProductsPage() {
             ) : (
               <span className="flex items-center gap-2">
                 <Play className="h-4 w-4" />
-                Run scraper
+                {flags.platformCredits ? `Run scraper · ${creditCost('blog.storefront')} credit` : 'Run scraper'}
               </span>
             )}
           </button>

@@ -1566,6 +1566,8 @@ model StoredFile {
 }
 
 model ConversionJob {
+  platformCreditCost Int @default(0) @map("platform_credit_cost")
+  platformCreditChargedAt DateTime? @map("platform_credit_charged_at")
   anonymousOwnerHash  String? @map("anonymous_owner_hash")
   outputStoragePrefix String? @map("output_storage_prefix")
   id             String    @id @default(uuid())

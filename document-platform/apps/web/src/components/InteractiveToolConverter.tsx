@@ -17,7 +17,8 @@ import {
   X,
   FileText,
 } from 'lucide-react';
-import { SERVER_PDF_OPERATIONS, ToolDto, type ConversionQualityLevel } from '@docconv/shared-types';
+import { SERVER_PDF_OPERATIONS, ToolDto, creditCost, type ConversionQualityLevel } from '@docconv/shared-types';
+import { useFeatureFlags } from '../lib/use-feature-flags';
 import { fetchApi, restoreAccessToken } from '../lib/api';
 import { ToolOptionsForm } from './ToolOptionsForm';
 import { ConversionQualityWarning } from './ConversionQualityWarning';
@@ -41,6 +42,8 @@ interface Props {
 
 export function InteractiveToolConverter({ tool }: Props) {
   const [files, setFiles] = useState<File[]>([]);
+  const [ocrQuote, setOcrQuote] = useState<{ file: File; credits: number } | null>(null);
+  const flags = useFeatureFlags();
   const [urlInput, setUrlInput] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -98,6 +101,20 @@ export function InteractiveToolConverter({ tool }: Props) {
     'image.scanToPdf',
   ].includes(tool.operation || '');
   const file = files[0] || null;
+  const meteredOcr = flags.platformCredits && quotaAccessLevel !== 'ANONYMOUS' &&
+    (tool.operation === 'pdf.ocr' || tool.operation === 'pdf.ocrSearchable' || pdfFidelityMode === 'ocr');
+
+  useEffect(() => {
+    if (!meteredOcr || !file || file.size > 25 * 1024 * 1024) return;
+    let active = true;
+    void import('pdf-lib')
+      .then(async ({ PDFDocument }) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }))
+      .then((document) => {
+        if (active) setOcrQuote({ file, credits: creditCost('docs.ocr', document.getPageCount()) });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [meteredOcr, file]);
 
   const clearActiveJob = useCallback(() => {
     localStorage.removeItem(`active_job_${tool.slug}`);
@@ -1105,6 +1122,13 @@ export function InteractiveToolConverter({ tool }: Props) {
               </div>
             )}
 
+            {meteredOcr && (
+              <p className="text-sm text-[var(--text-secondary)]">
+                {ocrQuote && ocrQuote.file === file
+                  ? `${ocrQuote.credits} platform ${ocrQuote.credits === 1 ? 'credit' : 'credits'}`
+                  : `${creditCost('docs.ocr')} platform credit per PDF page`}
+              </p>
+            )}
             {/* CTA Button */}
             <button
               onClick={handleStartConversion}

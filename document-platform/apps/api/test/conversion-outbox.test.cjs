@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
+const { QUEUE_NAMES } = require('@docconv/shared-types');
 const { ConversionOutboxService } = require('../dist/products/docs/conversions/conversion-outbox.service');
 
 test('outbox publishes with a stable queue id and records success', async () => {
@@ -81,4 +82,27 @@ test('outbox keeps failed delivery retryable', async () => {
   assert.equal(updates[0].data.status, 'FAILED');
   assert.match(updates[0].data.lastError, /queue unavailable/);
   assert.ok(updates[0].data.nextAttemptAt > new Date());
+});
+
+test('chargeable OCR is debited idempotently before dispatch', async () => {
+  const calls = [];
+  const prisma = {
+    outboxEvent: {
+      updateMany: async () => ({ count: 1 }),
+      findUnique: async () => ({
+        aggregateId: 'job', attemptCount: 1,
+        payloadJson: { queueName: QUEUE_NAMES.IMAGE, jobData: { conversionId: 'job' }, platformCreditCost: 3 },
+      }),
+      update: async () => undefined,
+    },
+    conversionJob: {
+      findUnique: async () => ({ organizationId: 'org', platformCreditCost: 3, status: 'QUEUED' }),
+      updateMany: async () => ({ count: 1 }),
+    },
+  };
+  const queue = { add: async () => calls.push('dispatched') };
+  const sdk = { credits: { consume: async (...args) => calls.push(args) } };
+  const outbox = new ConversionOutboxService(prisma, queue, queue, queue, queue, queue, queue, queue, sdk);
+  assert.equal(await outbox.publish('id'), true);
+  assert.deepEqual(calls, [['org', 3, 'docs.ocr', 'docs.ocr:org:job'], 'dispatched']);
 });

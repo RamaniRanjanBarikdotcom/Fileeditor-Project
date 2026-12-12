@@ -6,3 +6,4 @@ export * from './ports';
 export * from './product-flags';
 export * from './session-guards';
 export * from './ai-provider';
+export * from './credit-meter';

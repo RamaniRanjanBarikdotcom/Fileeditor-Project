@@ -79,7 +79,8 @@ const processJob = async (job: Job) => {
   });
 
   const startedAt = new Date(processingStartedAt);
-  if (!conversionJob || !await claimConversion(prisma, jobId, conversionJob.attemptCount, startedAt)) {
+  const awaitingDebit = conversionJob && conversionJob.platformCreditCost > 0 && !conversionJob.platformCreditChargedAt;
+  if (!conversionJob || awaitingDebit || !await claimConversion(prisma, jobId, conversionJob.attemptCount, startedAt)) {
     logger.info({ jobId, status: conversionJob?.status }, 'Skipping unclaimed conversion delivery');
     return { skipped: true };
   }

@@ -103,7 +103,7 @@ export class AnonymousToolsService {
         },
         { password: params.password },
         params.slug,
-        featureEnabled(process.env.FEATURE_ANONYMOUS_CLAIM) ? anonymousOwnerHash(params.anonId) : undefined,
+        { ownerHash: featureEnabled(process.env.FEATURE_ANONYMOUS_CLAIM) ? anonymousOwnerHash(params.anonId) : undefined },
       );
 
       await this.redis.set(this.jobOwnerKey(conversion.id), params.anonId, JOB_TTL_SECONDS);

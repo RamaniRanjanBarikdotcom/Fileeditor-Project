@@ -1,4 +1,4 @@
-import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, uploadLimitForCapability } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, creditCost, platformCreditsEnabled, uploadLimitForCapability } from '@docconv/shared-types';
 import {
   Injectable,
   Inject,
@@ -100,7 +100,7 @@ export class ConversionsService implements OnModuleInit {
     req: CreateConversionRequest,
     secrets: ConversionSecrets = {},
     toolSlug?: string,
-    anonymousOwnerHash?: string,
+    anonymous?: { ownerHash?: string },
   ) {
     if (process.env.REDIS_ENABLED === 'false') {
       throw new ServiceUnavailableException({
@@ -163,6 +163,11 @@ export class ConversionsService implements OnModuleInit {
         : undefined);
 
     const jobId = randomUUID();
+    const explicitOcr = sourceFile.extension.toLowerCase() === 'pdf' &&
+      (accountingSlug === 'pdf-ocr' || settings.pdfOperation === 'pdf.ocrSearchable' || settings.pdfFidelityMode === 'ocr');
+    const platformCreditCost = !anonymous && explicitOcr && platformCreditsEnabled(process.env)
+      ? await this.quoteOcrCredits(sourceFile.storageKey, sourceFile.sizeBytes)
+      : 0;
     const storesSecret = Boolean(operationSpec && 'secret' in operationSpec);
     if (storesSecret) {
       const password = String(secrets.password ?? '');
@@ -292,11 +297,12 @@ export class ConversionsService implements OnModuleInit {
       const newJob = await tx.conversionJob.create({
         data: {
           id: jobId,
+          platformCreditCost,
           organizationId: orgId,
           userId,
           sourceFileId: sourceFile.id,
-          ...(anonymousOwnerHash && {
-            anonymousOwnerHash,
+          ...(anonymous?.ownerHash && {
+            anonymousOwnerHash: anonymous.ownerHash,
             outputStoragePrefix: `organizations/${orgId}/users/${userId}/outputs`,
           }),
           sourceFormat: inputFormat,
@@ -357,7 +363,7 @@ export class ConversionsService implements OnModuleInit {
           aggregateType: 'ConversionJob',
           aggregateId: newJob.id,
           eventType: 'CONVERSION_REQUESTED',
-          payloadJson: { queueName, jobData } as any,
+          payloadJson: { queueName, jobData, platformCreditCost } as any,
         },
       });
 
@@ -373,6 +379,27 @@ export class ConversionsService implements OnModuleInit {
     await this.outbox.publish(outboxEvent.id);
 
     return { id: job.id, status: job.status, engine: job.engine, qualityLevel: conversionQualityLevel(job) };
+  }
+
+  private async quoteOcrCredits(storageKey: string, size: bigint) {
+    const byteLimit = 25 * 1024 * 1024;
+    if (size > byteLimit) throw new BadRequestException('OCR accepts PDFs up to 25 MB.');
+    const buffer = await this.storageClient.download('inputs', storageKey, AbortSignal.timeout(10_000));
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    for await (const chunk of buffer) {
+      bytes += chunk.length;
+      if (bytes > byteLimit) throw new BadRequestException('OCR accepts PDFs up to 25 MB.');
+      chunks.push(chunk);
+    }
+    const { PDFDocument } = await import('pdf-lib');
+    const document = await PDFDocument.load(Buffer.concat(chunks), { updateMetadata: false })
+      .catch(() => { throw new BadRequestException('The PDF page count could not be verified.'); });
+    const pages = document.getPageCount();
+    const configuredPageCap = Number(process.env.MAX_OCR_PAGES);
+    const maxPages = Number.isSafeInteger(configuredPageCap) && configuredPageCap > 0 ? configuredPageCap : 100;
+    if (!pages || pages > maxPages) throw new BadRequestException(`OCR supports up to ${maxPages} pages.`);
+    return creditCost('docs.ocr', pages);
   }
 
   async getQuotaStatus(userId: string, orgId: string) {

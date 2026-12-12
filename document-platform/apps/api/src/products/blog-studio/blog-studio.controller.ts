@@ -158,6 +158,12 @@ export class BlogStudioController {
     };
   }
 
+  @Get('blogs/:id/regenerate/quote')
+  @RequireFeatures('platformCredits')
+  async quoteRegeneration(@Request() req: any, @Param('id') id: string) {
+    return { success: true, data: { credits: await this.studio.quoteRegeneration(req.user.userId, req.user.orgId, id) } };
+  }
+
   @Post('blogs/:id/regenerate')
   @Throttle({ short: { limit: 3, ttl: 60_000 }, medium: { limit: 10, ttl: 60 * 60_000 } })
   async regenerate(@Request() req: any, @Param('id') id: string) {
