@@ -1,3 +1,5 @@
+import { Query } from '@nestjs/common';
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import { Controller, Get, Post, Body, Param, UseGuards, Req } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { JwtAuthGuard } from '@docconv/platform-sdk';
@@ -60,9 +62,10 @@ export class OrdersController {
   }
 
   @Get()
-  async getMyOrders(@Req() req: any) {
-    const data = await this.ordersService.getUserOrders(req.user.userId);
-    return { success: true, data };
+  async getMyOrders(@Req() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.ordersService.getUserOrders(req.user.userId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Get(':id')

@@ -18,7 +18,6 @@ import { CommerceModule } from './core/commerce/commerce.module';
 import { PaymentsModule } from './core/payments/payments.module';
 import { LicensesModule } from './core/licenses/licenses.module';
 import { DownloadsModule } from './core/downloads/downloads.module';
-import { PlatformRolesGuard } from './common/guards/platform-roles.guard';
 import { CsrfOriginGuard } from './common/guards/csrf-origin.guard';
 import { FeatureFlagsGuard } from './core/feature-flags/feature-flags.guard';
 import { SaasPlansModule } from './core/saas-plans/saas-plans.module';
@@ -110,10 +109,6 @@ const platformBillingEnabled = !standaloneBlog && featureEnabled(process.env.FEA
     {
       provide: APP_GUARD,
       useClass: CsrfOriginGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: PlatformRolesGuard,
     },
   ],
 })

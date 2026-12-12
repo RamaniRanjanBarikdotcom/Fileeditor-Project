@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { Inject, Optional } from '@nestjs/common';
 import { PLATFORM_SDK, productQueuePriority, type PlatformSdk } from '@docconv/platform-sdk';
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
@@ -21,10 +22,11 @@ export class BlogSchedulerService {
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
-  async listSchedules(organizationId: string) {
+  async listSchedules(organizationId: string, cursor?: CursorListArgs) {
     return this.prisma.blogSchedule.findMany({
       where: { organizationId },
-      orderBy: { scheduledAt: 'desc' },
+      orderBy: [{ scheduledAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
       include: {
         runs: {
           orderBy: { createdAt: 'desc' },

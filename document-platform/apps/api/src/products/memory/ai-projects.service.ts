@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { Injectable } from '@nestjs/common';
 import { AiProjectStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -13,11 +14,12 @@ export class AiProjectsService {
     private readonly jobs: MemoryJobsService,
   ) {}
 
-  async list(userId: string, organizationId?: string) {
+  async list(userId: string, organizationId?: string, cursor?: CursorListArgs) {
     await this.access.assertMembership(userId, organizationId);
     return this.prisma.aiProject.findMany({
       where: { organizationId, status: AiProjectStatus.ACTIVE },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
       include: {
         _count: { select: { conversations: true, memories: true } },
       },
@@ -85,12 +87,13 @@ export class AiProjectsService {
     userId: string,
     organizationId: string | undefined,
     projectId: string,
+    cursor?: CursorListArgs,
   ) {
     await this.access.project(userId, organizationId, projectId);
     return this.prisma.aiSessionSummary.findMany({
       where: { organizationId, projectId },
-      orderBy: { updatedAt: 'desc' },
-      take: 50,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ?? { take: 50 }),
       include: { conversation: { select: { id: true, title: true } } },
     });
   }

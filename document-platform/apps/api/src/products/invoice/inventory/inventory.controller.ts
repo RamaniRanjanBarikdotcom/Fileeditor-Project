@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../../common/cursor-page';
 import {
   Body,
   Controller,
@@ -29,8 +30,10 @@ export class InventoryController {
   ) {}
 
   @Get('warehouses')
-  async warehouses(@Request() req: any) {
-    return ok(await this.inventory.listWarehouses(req.user.orgId));
+  async warehouses(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.inventory.listWarehouses(req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('warehouses')
@@ -59,8 +62,11 @@ export class InventoryController {
   }
 
   @Get('receipts')
-  async receipts(@Request() req: any, @Query('purchaseOrderId') purchaseOrderId?: string) {
-    return ok(await this.inventory.listReceipts(req.user.orgId, purchaseOrderId));
+  async receipts(@Request() req: any, @Query('purchaseOrderId') purchaseOrderId?: string,
+    @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.inventory.listReceipts(req.user.orgId, purchaseOrderId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('receipts')
@@ -79,8 +85,9 @@ export class InventoryController {
   }
 
   @Get('movements')
-  async movements(@Request() req: any, @Query('itemId') itemId?: string, @Query('warehouseId') warehouseId?: string, @Query('page') page?: string) {
-    return ok(await this.inventory.movements(req.user.orgId, { itemId, warehouseId, page }));
+  async movements(@Request() req: any, @Query('itemId') itemId?: string, @Query('warehouseId') warehouseId?: string, @Query('page') page?: string,
+    @Query('after') after?: string, @Query('limit') limit?: string) {
+    return ok(await this.inventory.movements(req.user.orgId, { itemId, warehouseId, page, after, limit }));
   }
 
   /** Ledger vs level check (must be empty). */

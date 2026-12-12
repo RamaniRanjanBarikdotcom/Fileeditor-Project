@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   BadRequestException,
   Body,
@@ -85,8 +86,10 @@ export class InvoicingController {
 
   // Recurring invoices
   @Get('recurring')
-  async listRecurring(@Request() req: any) {
-    return ok(await this.recurring.list(req.user.orgId));
+  async listRecurring(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.recurring.list(req.user.orgId, page);
+    return page ? { success: true, ...cursorPage(rows, page.take - 1) } : ok(rows);
   }
 
   @Post('recurring')
@@ -168,8 +171,10 @@ export class InvoicingController {
 
   // Businesses
   @Get('businesses')
-  async listBusinesses(@Request() req: any) {
-    return ok(await this.businesses.list(req.user.orgId));
+  async listBusinesses(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.businesses.list(req.user.orgId, page);
+    return page ? { success: true, ...cursorPage(rows, page.take - 1) } : ok(rows);
   }
 
   @Post('businesses')
@@ -208,8 +213,8 @@ export class InvoicingController {
 
   // Contacts
   @Get('contacts')
-  async listContacts(@Request() req: any, @Query('q') q?: string, @Query('type') type?: string, @Query('page') page?: string) {
-    return ok(await this.contacts.list(req.user.orgId, { q, type, page }));
+  async listContacts(@Request() req: any, @Query('q') q?: string, @Query('type') type?: string, @Query('page') page?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    return ok(await this.contacts.list(req.user.orgId, { q, type, page, after, limit }));
   }
 
   @Get('contacts/export')
@@ -246,8 +251,8 @@ export class InvoicingController {
 
   // Items
   @Get('items')
-  async listItems(@Request() req: any, @Query('q') q?: string, @Query('kind') kind?: string, @Query('page') page?: string) {
-    return ok(await this.items.list(req.user.orgId, { q, kind, page }));
+  async listItems(@Request() req: any, @Query('q') q?: string, @Query('kind') kind?: string, @Query('page') page?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    return ok(await this.items.list(req.user.orgId, { q, kind, page, after, limit }));
   }
 
   @Get('items/lookup')
@@ -383,8 +388,10 @@ export class DocumentsController {
   }
 
   @Get(':id/share-links')
-  async shareLinks(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
-    return ok(await this.documents.listShareLinks(req.user.orgId, id));
+  async shareLinks(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.documents.listShareLinks(req.user.orgId, id, page);
+    return page ? { success: true, ...cursorPage(rows, page.take - 1) } : ok(rows);
   }
 
   @Post(':id/share-links')

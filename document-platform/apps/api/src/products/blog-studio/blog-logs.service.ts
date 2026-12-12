@@ -1,3 +1,4 @@
+import { cursorPage, type CursorListArgs } from '../../common/cursor-page';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -6,7 +7,7 @@ import { PrismaService } from '../../common/prisma.service';
 export class BlogLogsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getLogs(organizationId: string, limit = 50, offset = 0) {
+  async getLogs(organizationId: string, limit = 50, offset = 0, cursor?: CursorListArgs) {
     const safeLimit = Math.min(200, Math.max(1, limit));
     const where: Prisma.AuditLogWhereInput = {
       organizationId,
@@ -18,15 +19,13 @@ export class BlogLogsService {
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
-        skip: Math.max(0, offset),
-        take: safeLimit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip: Math.max(0, offset), take: safeLimit }),
         include: { user: { select: { firstName: true, lastName: true, email: true } } },
       }),
-      this.prisma.auditLog.count({ where }),
+      cursor ? null : this.prisma.auditLog.count({ where }),
     ]);
-    return {
-      items: items.map((item) => ({
+    const rows = items.map((item) => ({
         ...item,
         level: /FAILED|ERROR|REJECTED/i.test(item.action) ? 'error' : 'info',
         category: item.resourceType || 'Blog Studio',
@@ -37,7 +36,13 @@ export class BlogLogsService {
           .join(' '),
         detailsJson: item.metadataJson,
         blogId: item.resourceType === 'BlogDocument' ? item.resourceId : undefined,
-      })),
+      }));
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(rows, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
+    return {
+      items: rows,
       total,
       limit: safeLimit,
       offset: Math.max(0, offset),

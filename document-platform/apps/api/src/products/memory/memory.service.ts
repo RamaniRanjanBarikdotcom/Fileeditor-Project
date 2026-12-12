@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   BadRequestException,
   ForbiddenException,
@@ -50,6 +51,7 @@ export class MemoryService {
     await this.access.assertMembership(userId, organizationId);
     const page = Number(query.page) || 1;
     const pageSize = Math.min(100, Number(query.pageSize) || 25);
+    const cursor = optionalCursor(query.after, pageSize);
     const where: Prisma.AiMemoryWhereInput = {
       organizationId,
       ...(query.projectId ? { projectId: query.projectId } : {}),
@@ -77,17 +79,20 @@ export class MemoryService {
     const [items, total] = await Promise.all([
       this.prisma.aiMemory.findMany({
         where,
-        orderBy: [{ pinned: 'desc' }, { importance: 'desc' }, { updatedAt: 'desc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        orderBy: [{ pinned: 'desc' }, { importance: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip: (page - 1) * pageSize, take: pageSize }),
         include: {
           sourceConversation: { select: { id: true } },
           sourceMessage: { select: { id: true, createdAt: true } },
           supersededBy: { select: { id: true, title: true } },
         },
       }),
-      this.prisma.aiMemory.count({ where }),
+      cursor ? null : this.prisma.aiMemory.count({ where }),
     ]);
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(items, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
     return { items, total, page, pageSize };
   }
 

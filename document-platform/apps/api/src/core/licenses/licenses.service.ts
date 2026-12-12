@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import {
   Injectable,
   NotFoundException,
@@ -329,7 +330,7 @@ export class LicensesService {
   /**
    * Get licenses belonging to an authenticated user.
    */
-  async getUserLicenses(userId: string) {
+  async getUserLicenses(userId: string, cursor?: CursorListArgs) {
     return this.prisma.licenseKey.findMany({
       where: { userId },
       select: {
@@ -350,7 +351,8 @@ export class LicensesService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
   }
 }

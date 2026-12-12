@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { StripeService } from '../payments/stripe.service';
@@ -299,7 +300,7 @@ export class OrdersService {
   /**
    * Get user's order history.
    */
-  async getUserOrders(userId: string) {
+  async getUserOrders(userId: string, cursor?: CursorListArgs) {
     return this.prisma.order.findMany({
       where: { userId },
       include: {
@@ -309,7 +310,8 @@ export class OrdersService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
   }
 

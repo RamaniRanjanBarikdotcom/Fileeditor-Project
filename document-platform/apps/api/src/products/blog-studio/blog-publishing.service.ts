@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { safeHttp } from '../../common/safe-http';
 import {
   BadGatewayException,
@@ -41,35 +42,36 @@ export class BlogPublishingService {
     private readonly urlSecurity: UrlSecurityService,
   ) {}
 
-  async listDestinations(organizationId: string) {
+  async listDestinations(organizationId: string, cursor?: CursorListArgs) {
     const destinations = await this.prisma.blogDestination.findMany({
       where: { organizationId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
     return destinations.map((destination) => this.sanitizeDestination(destination));
   }
 
-  async listPublications(organizationId: string, destinationId?: string) {
+  async listPublications(organizationId: string, destinationId?: string, cursor?: CursorListArgs) {
     return this.prisma.blogPublication.findMany({
       where: { organizationId, ...(destinationId ? { destinationId } : {}) },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         blog: { select: { id: true, title: true, slug: true } },
         destination: { select: { id: true, label: true, type: true, endpointUrl: true } },
       },
-      take: 200,
+      ...(cursor ?? { take: 200 }),
     });
   }
 
-  async listRemotePosts(organizationId: string, destinationId?: string) {
+  async listRemotePosts(organizationId: string, destinationId?: string, cursor?: CursorListArgs) {
     if (destinationId) await this.getDestination(organizationId, destinationId);
     const posts = await this.prisma.blogRemotePost.findMany({
       where: { organizationId, ...(destinationId ? { destinationId } : {}) },
-      orderBy: { lastSyncedAt: 'desc' },
+      orderBy: [{ lastSyncedAt: 'desc' }, { id: 'desc' }],
       include: {
         blog: { select: { id: true, title: true } },
       },
-      take: 500,
+      ...(cursor ?? { take: 500 }),
     });
     const destinations = await this.prisma.blogDestination.findMany({
       where: { organizationId, ...(destinationId ? { id: destinationId } : {}) },

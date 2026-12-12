@@ -40,3 +40,17 @@ test('customer roles and an impersonation flag do not authorize administrative w
   await assert.rejects(service.act({ userId: 'member', platformRole: 'CUSTOMER' }, 'org-a', { action: 'disable' }), { status: 403 });
   await assert.rejects(service.act({ userId: 'operator', platformRole: 'ADMIN' }, 'org-a', { action: 'disable' }, true), { status: 403 });
 });
+
+test('catalog and Blog Studio role guards run after their scoped JWT authentication', () => {
+  const { GUARDS_METADATA, MODULE_METADATA } = require('@nestjs/common/constants');
+  const { PlatformRolesGuard } = require('../dist/common/guards/platform-roles.guard');
+  const { JwtAuthGuard } = require('@docconv/platform-sdk');
+  const { AppModule } = require('../dist/app.module');
+  const { ProductsController } = require('../dist/core/catalog/products.controller');
+  const { BlogStudioController } = require('../dist/products/blog-studio/blog-studio.controller');
+  const guards = (target) => Reflect.getMetadata(GUARDS_METADATA, target) ?? [];
+  assert.ok(!Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AppModule).some(({ useClass }) => useClass === PlatformRolesGuard));
+  assert.deepEqual(guards(ProductsController.prototype.createProduct), [JwtAuthGuard, PlatformRolesGuard]);
+  assert.ok(guards(BlogStudioController).includes(JwtAuthGuard));
+  assert.ok(guards(BlogStudioController.prototype.adminOverview).includes(PlatformRolesGuard));
+});

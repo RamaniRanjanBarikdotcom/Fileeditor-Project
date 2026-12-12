@@ -52,6 +52,12 @@ async function bootstrap() {
     }));
     return runWithLogContext(context, next);
   });
+  app.use((request: Request, _response: Response, next: NextFunction) => {
+    if (request.method === 'GET' && ['/health/live', '/health/ready'].includes(request.path)) {
+      request.url = '/api/v1' + request.url;
+    }
+    next();
+  });
   app.use(helmet());
   app.use(cookieParser());
   if (process.env.APP_RUNTIME === 'blog' && process.env.BLOG_CORE_API_URL) {

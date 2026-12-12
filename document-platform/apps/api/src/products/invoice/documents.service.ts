@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   BadRequestException,
@@ -757,11 +758,12 @@ export class DocumentsService {
     return { id: link.id, token, expiresAt: link.expiresAt };
   }
 
-  listShareLinks(organizationId: string, id: string) {
+  listShareLinks(organizationId: string, id: string, cursor?: CursorListArgs) {
     return this.prisma.invShareLink.findMany({
       where: { organizationId, documentId: id },
       select: { id: true, expiresAt: true, revokedAt: true, viewCount: true, lastViewedAt: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
   }
 

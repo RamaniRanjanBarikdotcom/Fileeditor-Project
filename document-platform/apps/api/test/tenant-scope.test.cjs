@@ -26,3 +26,17 @@ test('deleting a blog product requires its organization and collection in the wr
   await assert.rejects(service.deleteProduct('tenant-a', 'collection-a', 'product-b'), /not found/i);
   assert.deepEqual(operations, [{ where: { id: 'product-b', collectionId: 'collection-a', organizationId: 'tenant-a' } }]);
 });
+
+test('direct file lookup still filters by the selected workspace for the same user', async () => {
+  const { FilesService } = require('../dist/products/docs/files/files.service');
+  const visits = [];
+  const service = new FilesService({
+    storedFile: { async findFirst({ where }) {
+      visits.push(where);
+      return where.organizationId === 'org-a' ? { id: 'file-a', sizeBytes: 5n } : null;
+    } },
+  });
+  assert.equal((await service.getFile('file-a', 'same-user', 'org-a')).sizeBytes, 5);
+  await assert.rejects(service.getFile('file-a', 'same-user', 'org-b'), { status: 404 });
+  assert.equal(visits[1].organizationId, 'org-b');
+});

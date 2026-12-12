@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { AiProvider, chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { creditCost, platformCreditsEnabled } from '@docconv/shared-types';
 import { Inject, Optional } from '@nestjs/common';
@@ -26,10 +27,11 @@ export class BlogImagesService {
     @Optional() private readonly ai?: AiProvider,
   ) {}
 
-  async listGallery(organizationId: string, blogId?: string) {
+  async listGallery(organizationId: string, blogId?: string, cursor?: CursorListArgs) {
     const images = await this.prisma.blogImage.findMany({
       where: { organizationId, ...(blogId && { blogId }) },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
       include: {
         createdBy: { select: { id: true, firstName: true, lastName: true } },
         blog: { select: { id: true, title: true } },

@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
@@ -22,8 +24,10 @@ export class AiProjectsController {
 
   @Get()
   @ApiOperation({ summary: 'List authorized AI projects' })
-  async list(@Request() req: any) {
-    return { success: true, data: await this.projects.list(req.user.userId, req.user.orgId) };
+  async list(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.projects.list(req.user.userId, req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post()
@@ -68,11 +72,10 @@ export class AiProjectsController {
 
   @Get(':projectId/session-summaries')
   @ApiOperation({ summary: 'List recent session summaries for a project' })
-  async summaries(@Request() req: any, @Param('projectId') projectId: string) {
-    return {
-      success: true,
-      data: await this.projects.listSessionSummaries(req.user.userId, req.user.orgId, projectId),
-    };
+  async summaries(@Request() req: any, @Param('projectId') projectId: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.projects.listSessionSummaries(req.user.userId, req.user.orgId, projectId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 }
 

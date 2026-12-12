@@ -1,3 +1,4 @@
+import { cursorPage, type CursorListArgs } from '../../common/cursor-page';
 import { ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AiConversationStatus, AiMessageRole } from '@prisma/client';
 import { apiLogger } from '@docconv/logging';
@@ -19,11 +20,12 @@ export class ConversationsService {
     private readonly jobs: MemoryJobsService,
   ) {}
 
-  async list(userId: string, organizationId: string | undefined, projectId: string) {
+  async list(userId: string, organizationId: string | undefined, projectId: string, cursor?: CursorListArgs) {
     await this.access.project(userId, organizationId, projectId);
     return this.prisma.aiConversation.findMany({
       where: { organizationId, projectId, userId, status: AiConversationStatus.ACTIVE },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
       include: { _count: { select: { messages: true } } },
     });
   }
@@ -46,12 +48,17 @@ export class ConversationsService {
     });
   }
 
-  async get(userId: string, organizationId: string | undefined, conversationId: string) {
+  async get(userId: string, organizationId: string | undefined, conversationId: string, cursor?: CursorListArgs) {
     const conversation = await this.access.conversation(userId, organizationId, conversationId);
     const messages = await this.prisma.aiMessage.findMany({
       where: { conversationId, organizationId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      ...cursor,
     });
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(messages, cursor.take - 1);
+      return { ...conversation, messages: data, nextCursor };
+    }
     return { ...conversation, messages };
   }
 

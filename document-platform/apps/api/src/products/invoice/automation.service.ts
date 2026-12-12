@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import {
   BadRequestException,
   ConflictException,
@@ -40,8 +41,8 @@ export class RecurringService {
     private readonly entitlements: PlatformPlanAccess,
   ) {}
 
-  list(organizationId: string) {
-    return this.prisma.invRecurringProfile.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } });
+  list(organizationId: string, cursor?: CursorListArgs) {
+    return this.prisma.invRecurringProfile.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...cursor });
   }
 
   async create(userId: string, organizationId: string, dto: RecurringProfileDto) {

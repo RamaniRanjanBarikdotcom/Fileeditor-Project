@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
@@ -21,11 +23,10 @@ export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}
 
   @Get('projects/:projectId/conversations')
-  async list(@Request() req: any, @Param('projectId') projectId: string) {
-    return {
-      success: true,
-      data: await this.conversations.list(req.user.userId, req.user.orgId, projectId),
-    };
+  async list(@Request() req: any, @Param('projectId') projectId: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.conversations.list(req.user.userId, req.user.orgId, projectId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('projects/:projectId/conversations')
@@ -41,10 +42,10 @@ export class ConversationsController {
   }
 
   @Get('conversations/:conversationId')
-  async get(@Request() req: any, @Param('conversationId') conversationId: string) {
+  async get(@Request() req: any, @Param('conversationId') conversationId: string, @Query('after') after?: string, @Query('limit') limit?: string) {
     return {
       success: true,
-      data: await this.conversations.get(req.user.userId, req.user.orgId, conversationId),
+      data: await this.conversations.get(req.user.userId, req.user.orgId, conversationId, optionalCursor(after, limit)),
     };
   }
 

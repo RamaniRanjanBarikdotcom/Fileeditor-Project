@@ -13,7 +13,7 @@ OTEL_LOGS_BEARER_TOKEN is optional for collectors that require it. The payload
 contains the event type and product. Pino records request and job context
 locally. Use the request ID returned in the response header for correlation.
 
-API and standalone Blog Studio expose /api/v1/health/live and /api/v1/health/ready.
+API and standalone Blog Studio expose /health/live and /health/ready and their /api/v1 aliases.
 Web and the storefront renderer expose /health/live and /health/ready.
 Set WORKER_HEALTH_PORT to expose the same worker probes. Worker readiness
 requires running consumers, Redis connectivity, and the engines required by
@@ -52,10 +52,12 @@ redis-cli -u "$REVIEWED_REDIS_URL" SET platform:public-cache:registry:version "$
 
 With FEATURE_CURSOR_PAGINATION enabled, request the first page with
 `after=start` and pass the returned `nextCursor` for the next page. Sizes from
-1 to 100 are supported. Docs files and conversions accept `pageSize`; catalog,
-tools, Blog Studio documents and collections, and invoice documents accept
-`limit`. Existing offset and array response shapes continue with their current
-queries. A change to filters or sort order starts a new cursor sequence.
+1 to 100 are supported. Docs files, conversions and Memory records accept
+`pageSize`. Catalog, storefront order and license records, Blog Studio, other
+Memory collections, and Invoice collections accept `limit`. Legacy callers
+continue with their existing query and response shapes. A change to filters or
+sort order starts a new cursor sequence. Whole-selection reports, such as the
+stock-level summary, retain their aggregate response.
 
 FEATURE_STREAM_TEXT_OUTPUT enables output validation and spooling on disk for
 text formats. The worker streams each validated file to storage and removes

@@ -65,11 +65,11 @@ test('core API boots without product routes when all product flags are disabled'
         const routes = server.router.stack.map((entry) => entry.route?.path).filter(Boolean);
         assert.ok(routes.includes('/auth/login'));
         assert.ok(routes.includes('/health/live'));
-        for (const prefix of ['/tools', '/files', '/conversions', '/capabilities', '/blog-studio', '/invoicing', '/public/invoices', '/inventory', '/ai']) {
+        for (const prefix of ['/tools', '/files', '/conversions', '/capabilities', '/blog-studio', '/invoicing', '/public/invoices', '/inventory', '/ai', '/scraper', '/commerce', '/admin/support']) {
           assert.equal(routes.some((route) => route === prefix || route.startsWith(prefix + '/')), false, prefix);
         }
         const names = [...app.container.getModules().values()].map((item) => item.metatype?.name);
-        for (const name of ['DocsProductModule', 'EventsModule', 'ConversionsModule', 'AiMemoryModule', 'BlogStudioModule', 'InvoicingModule']) {
+        for (const name of ['DocsProductModule', 'EventsModule', 'ConversionsModule', 'AiMemoryModule', 'BlogStudioModule', 'InvoicingModule', 'ScraperModule', 'SellerCommerceModule', 'AdminModule']) {
           assert.equal(names.includes(name), false, name);
         }
       } finally {
@@ -82,7 +82,7 @@ test('core API boots without product routes when all product flags are disabled'
     env: {
       ...process.env, REDIS_ENABLED: 'false', FEATURE_PUBLIC_TOOLS: 'false', FEATURE_DOCS: 'false',
       FEATURE_BLOG_STUDIO: 'false', MEMORY_ENABLED: 'false', FEATURE_INVOICING: 'false',
-      FEATURE_PLATFORM_ENTITLEMENTS: 'true',
+      FEATURE_PLATFORM_ENTITLEMENTS: 'true', FEATURE_SCRAPER: 'false', FEATURE_COMMERCE: 'false', FEATURE_ADMIN_PORTAL: 'false',
     },
     encoding: 'utf8',
     timeout: 15_000,

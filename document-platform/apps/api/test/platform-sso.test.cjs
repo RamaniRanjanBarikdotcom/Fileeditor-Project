@@ -4,8 +4,10 @@ const test = require('node:test');
 const bcrypt = require('bcrypt');
 const cookieParser = require('cookie-parser');
 const { Test } = require('@nestjs/testing');
+const { StorageClient } = require('@docconv/storage');
 
-test('a shared login reaches Docs and Invoicing and rotated refresh tokens detect reuse', async () => {
+test('a shared login reaches Docs and Invoicing and rotated refresh tokens detect reuse', async (t) => {
+  t.mock.method(StorageClient.prototype, 'ensureAllBuckets', async () => undefined);
   Object.assign(process.env, {
     NODE_ENV: 'test',
     FEATURE_DOCS: 'true',

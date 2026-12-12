@@ -1,3 +1,4 @@
+import { docsEnabled } from '@docconv/platform-sdk';
 import { Controller, Get, Res, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
@@ -123,8 +124,9 @@ export class HealthController {
       services.storage = { status: 'down', error: 'Storage client not initialized' };
     }
 
-    // 4. Worker Heartbeat(s) — REQUIRED
-    if (this.redis.isEnabled()) {
+    // The legacy heartbeat represents the document-worker pool.
+    const requiresDocsWorker = process.env.APP_RUNTIME !== 'blog' && docsEnabled(process.env);
+    if (this.redis.isEnabled() && requiresDocsWorker) {
       try {
         // Enumerate all active worker heartbeat keys
         const keys = await this.redis.keys('worker:heartbeat:*');
@@ -182,7 +184,7 @@ export class HealthController {
         services.workers = { status: 'down', error: 'Cannot query worker heartbeats' };
       }
     } else {
-      services.workers = { status: 'disabled', note: 'Redis not enabled; worker heartbeat not tracked' };
+      services.workers = { status: 'disabled', note: 'Document-worker heartbeats are disabled for this runtime.' };
     }
 
     // 5. Gotenberg — REQUIRED when native processing is enabled

@@ -1,3 +1,4 @@
+import { cursorPage, type CursorListArgs } from '../../common/cursor-page';
 import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
@@ -92,7 +93,7 @@ export class DownloadsService {
   /**
    * Get all products, releases, and licenses in user's library.
    */
-  async getUserLibrary(userId: string) {
+  async getUserLibrary(userId: string, cursor?: CursorListArgs) {
     const entitlements = await this.prisma.entitlement.findMany({
       where: {
         userId,
@@ -116,10 +117,12 @@ export class DownloadsService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
     });
 
-    return entitlements.map((ent) => {
+    const page = cursor ? cursorPage(entitlements, cursor.take - 1) : { data: entitlements };
+    const data = page.data.map((ent) => {
       const release = ent.product.releases[0];
       const license = ent.product.licenses[0];
 
@@ -158,5 +161,6 @@ export class DownloadsService {
           : null,
       };
     });
+    return cursor ? { data, nextCursor: 'nextCursor' in page ? page.nextCursor : null } : { data };
   }
 }

@@ -1,3 +1,5 @@
+import { Query } from '@nestjs/common';
+import { optionalCursor } from '../../common/cursor-page';
 import { Controller, Get, Post, Param, UseGuards, Req, Ip, Headers } from '@nestjs/common';
 import { DownloadsService } from './downloads.service';
 import { JwtAuthGuard } from '@docconv/platform-sdk';
@@ -13,9 +15,9 @@ export class DownloadsController {
    * Get user's purchased digital library.
    */
   @Get('library')
-  async getMyLibrary(@Req() req: any) {
-    const data = await this.downloadsService.getUserLibrary(req.user.userId);
-    return { success: true, data };
+  async getMyLibrary(@Req() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const result = await this.downloadsService.getUserLibrary(req.user.userId, optionalCursor(after, limit));
+    return { success: true, ...result };
   }
 
   /**

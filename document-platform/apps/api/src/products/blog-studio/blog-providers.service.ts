@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { safeHttp } from '../../common/safe-http';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
@@ -25,13 +26,16 @@ export class BlogProvidersService {
     private readonly urlSecurity: UrlSecurityService,
   ) {}
 
-  async listProviders(organizationId: string) {
+  async listProviders(organizationId: string, cursor?: CursorListArgs) {
     const providers = await this.prisma.blogProviderCredential.findMany({
       where: { organizationId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...cursor,
+      select: { id: true, providerType: true, label: true, maskedIdentifier: true, customEndpoint: true,
+        isActive: true, lastTestedAt: true, lastTestSuccess: true, createdAt: true, updatedAt: true },
     });
 
-    return providers.map((p: any) => ({
+    return providers.map((p) => ({
       id: p.id,
       providerType: p.providerType,
       label: p.label,

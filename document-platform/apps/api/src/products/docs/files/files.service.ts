@@ -224,9 +224,10 @@ export class FilesService implements OnModuleInit {
   /**
    * Get a file by ID.
    */
-  async getFile(fileId: string, userId: string) {
+  async getFile(fileId: string, userId: string, organizationId: string) {
+    if (!organizationId) throw new NotFoundException('File not found.');
     const file = await this.prisma.storedFile.findFirst({
-      where: { id: fileId, userId, deletedAt: null },
+      where: { id: fileId, userId, organizationId, deletedAt: null },
     });
 
     if (!file) throw new NotFoundException('File not found.');
@@ -236,8 +237,8 @@ export class FilesService implements OnModuleInit {
   /**
    * Get a signed download URL for a file.
    */
-  async getDownloadUrl(fileId: string, userId: string) {
-    const file = await this.getFile(fileId, userId);
+  async getDownloadUrl(fileId: string, userId: string, organizationId: string) {
+    const file = await this.getFile(fileId, userId, organizationId);
     const url = await this.storage.getSignedDownloadUrl(
       'inputs',
       file.storageKey,
@@ -250,13 +251,14 @@ export class FilesService implements OnModuleInit {
   /**
    * Soft-delete a file.
    */
-  async deleteFile(fileId: string, userId: string) {
-    const file = await this.getFile(fileId, userId);
+  async deleteFile(fileId: string, userId: string, organizationId: string) {
+    const file = await this.getFile(fileId, userId, organizationId);
 
-    await this.prisma.storedFile.update({
-      where: { id: file.id },
+    const removed = await this.prisma.storedFile.updateMany({
+      where: { id: file.id, userId, organizationId, deletedAt: null },
       data: { deletedAt: new Date(), status: 'DELETED' },
     });
+    if (!removed.count) throw new NotFoundException('File not found.');
 
     // Delete from storage
     try {

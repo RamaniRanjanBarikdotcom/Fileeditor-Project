@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { UpdateBlogStudioSettingsDto, CreatePromptTemplateDto } from './blog-studio.dto';
@@ -107,7 +108,7 @@ export class BlogSettingsService {
 
   // ─── Prompt Templates ───────────────────────────────────────
 
-  async listPromptTemplates(organizationId: string, stage?: string) {
+  async listPromptTemplates(organizationId: string, stage?: string, cursor?: CursorListArgs) {
     const where: any = { organizationId };
     if (stage) {
       where.stage = stage;
@@ -117,8 +118,10 @@ export class BlogSettingsService {
       where,
       orderBy: [
         { isDefault: 'desc' },
-        { version: 'desc' }
+        { version: 'desc' },
+        { id: 'desc' }
       ],
+      ...cursor,
     });
   }
 

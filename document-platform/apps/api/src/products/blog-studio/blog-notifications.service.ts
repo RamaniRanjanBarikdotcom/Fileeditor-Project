@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { Injectable } from '@nestjs/common';
 import type { BlogNotificationType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -6,15 +7,15 @@ import { PrismaService } from '../../common/prisma.service';
 export class BlogNotificationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(organizationId: string, userId: string, unreadOnly = false) {
+  list(organizationId: string, userId: string, unreadOnly = false, cursor?: CursorListArgs) {
     return this.prisma.blogNotification.findMany({
       where: {
         organizationId,
         OR: [{ userId }, { userId: null }],
         ...(unreadOnly && { readAt: null }),
       },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ?? { take: 100 }),
     });
   }
 

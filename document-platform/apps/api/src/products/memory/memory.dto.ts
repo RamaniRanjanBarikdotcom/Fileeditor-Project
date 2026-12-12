@@ -185,6 +185,11 @@ export class UpdateMemoryDto {
 
 export class MemoryQueryDto {
   @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  after?: string;
+
+  @IsOptional()
   @IsUUID()
   projectId?: string;
 

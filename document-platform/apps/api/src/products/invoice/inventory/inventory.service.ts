@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor, type CursorListArgs } from '../../../common/cursor-page';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InvDocument, InvDocumentLine, Prisma } from '@prisma/client';
 import { Dec } from '@docconv/invoice-engine';
@@ -20,10 +21,11 @@ export class InventoryService {
 
   // ── Warehouses ──────────────────────────────────────────────
 
-  listWarehouses(organizationId: string) {
+  listWarehouses(organizationId: string, cursor?: CursorListArgs) {
     return this.prisma.invWarehouse.findMany({
       where: { organizationId, archivedAt: null },
-      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      ...cursor,
     });
   }
 
@@ -248,11 +250,11 @@ export class InventoryService {
     await tx.invDocument.update({ where: { organizationId, id: orderId }, data: { status } });
   }
 
-  listReceipts(organizationId: string, purchaseOrderId?: string) {
+  listReceipts(organizationId: string, purchaseOrderId?: string, cursor?: CursorListArgs) {
     return this.prisma.invGoodsReceipt.findMany({
       where: { organizationId, ...(purchaseOrderId ? { purchaseOrderId } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ?? { take: 200 }),
       include: { warehouse: { select: { name: true } }, purchaseOrder: { select: { number: true } } },
     });
   }
@@ -298,8 +300,9 @@ export class InventoryService {
     };
   }
 
-  async movements(organizationId: string, query: { itemId?: string; warehouseId?: string; page?: string }) {
+  async movements(organizationId: string, query: { itemId?: string; warehouseId?: string; page?: string; after?: string; limit?: string }) {
     const page = Math.max(1, Number(query.page) || 1);
+    const cursor = optionalCursor(query.after, query.limit);
     const where: Prisma.InvStockMovementWhereInput = {
       organizationId,
       ...(query.itemId ? { itemId: query.itemId } : {}),
@@ -308,17 +311,20 @@ export class InventoryService {
     const [items, total] = await Promise.all([
       this.prisma.invStockMovement.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor ?? { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
         include: {
           item: { select: { name: true, unit: true } },
           warehouse: { select: { name: true } },
           document: { select: { number: true, documentType: true } },
         },
       }),
-      this.prisma.invStockMovement.count({ where }),
+      cursor ? null : this.prisma.invStockMovement.count({ where }),
     ]);
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(items, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
     return { items, total, page, pageSize: PAGE_SIZE };
   }
 

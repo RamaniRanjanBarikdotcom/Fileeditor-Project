@@ -8,11 +8,11 @@ edits are included in local baseline checks and excluded from plan commits.
 
 | Check | Before | After |
 | --- | --- | --- |
-| Frozen pnpm install | Passed | Pending |
-| Typecheck | Passed | Pending |
-| Lint | Passed | Pending |
-| Test | 182 passed, two Poppler skips | Pending |
-| Build | Passed | Pending |
+| Frozen pnpm install | Passed | Passed in workspace and clean branch snapshot |
+| Typecheck | Passed | Passed |
+| Lint | Passed | Passed |
+| Test | 182 passed, two Poppler skips | 241 clean-checkout passes, 12 fixture passes and both host-skipped Poppler cases passed in Docker |
+| Build | Passed | Passed |
 
 Web build baseline is 3,836,605 bytes across generated static JavaScript chunks.
 The existing local API started in 2.76 seconds and reported 184.3 MiB of
@@ -54,7 +54,7 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | K Scraper | DONE | de7c402 | Policy, shared host rate limit, page cap, challenges, export formats and synthetic HTTP/Redis/Postgres/S3 flow | The dedicated worker requires signed egress access and atomically reserves page usage and credits. Cross-workspace export access is denied. All four checks and fresh/adopted migrations passed. |
 | L1 Commerce storage | DONE | a9e070e | Fresh and adopted Postgres, partition routing with commerce_app, cross-schema denial, and plan retention archiving | Additive commerce tables, UTC monthly partitions and R2 storage paths. Archive markers are durable. Removing existing partitions is NEEDS HUMAN. All four checks passed. |
 | L2 Commerce credentials and privacy | DONE | 8447e37 | Per-object keys, tenant/object binding, tamper rejection, dedicated key checks and buyer-data allowlist | AES-256-GCM credential envelopes and a dedicated private bucket. The draft data policy and marketplace approval are NEEDS HUMAN. All four checks passed. |
-| L3 Commerce sync | DONE | task commit | Synthetic API/worker/storage flow, incremental cursor replay, live Redis cooldown and 429 retry, tenant isolation, explicit confirmation and audit, dead-letter routing | Separate queues and connector interface, durable sync and confirmation records, recovery and tenant-scoped records. Real marketplace connectors require approval. All four checks and fresh/adopted migrations passed. |
+| L3 Commerce sync | DONE | 1e6a8de | Synthetic API/worker/storage flow, incremental cursor replay, live Redis cooldown and 429 retry, tenant isolation, explicit confirmation and audit, dead-letter routing | Separate queues and connector interface, durable sync and confirmation records, recovery and tenant-scoped records. Real marketplace connectors require approval. All four checks and fresh/adopted migrations passed. |
 
 ## E2 entitlement call sites
 
@@ -109,6 +109,63 @@ the relevant routes. Workspace Tiptap now loads with the rich-text editor.
 Gotenberg reuses its managed renderers. Storefront Chromium remains isolated
 per request. Structured binary validation still uses bounded buffers.
 
+## Final verification
+
+All 30 planned tasks have task commits. No task remains TODO, IN PROGRESS or
+BLOCKED. The acceptance review corrected workspace scoping on Docs file
+reads, signed downloads and deletion. It also corrected scoped admin guard
+order and core-only readiness, preserved the four log context fields,
+expanded cursor coverage and repaired clean-checkout dependencies in the
+SSO and worker PDF tests.
+
+| Acceptance area | Verification |
+| --- | --- |
+| A and B | Inventory and ADRs reviewed. SDK contract tests, import boundaries, standalone Blog Studio and disabled-product startup passed. |
+| C and D | Both migration paths passed. Commerce-role writes to platform subscriptions were denied. Workspace scoping, shared sign-in, token rotation and anonymous claims passed. |
+| E and F | Bundle grants, temporary overrides, usage atomicity and rollover, credit debits, signed webhook ordering, payment grace and hosted checkout contracts passed with test providers. |
+| G and H | All 50 tool routes returned HTTP 200. Queue assignment and priority passed. The quiet workspace completed in 188 ms during a 1,000-job burst against a 5-second budget. |
+| J and I | Standalone Blog Studio boot and export forwarding passed. Browser processing and cache isolation passed. Final Merge PDF Lighthouse 12.8.2 scored 92 mobile and 99 desktop with 3.33 s and 0.74 s LCP. |
+| N and M | Structured context, protected metrics, readiness, 80% and 100% alerts, and admin role enforcement passed. Audited preview and disabled workspace rejection passed. |
+| O and P | 53 affected Turbo tasks and the three Compose manifest checks passed. Four images built and ran as non-root during Phase O. Webpack analyzer reports and populated catalog query and cursor tests passed. |
+| K and L | Robots, host limits, page caps, challenges, signed exports, atomic crawl metering and tenant denial passed. Commerce partitioning, credential envelopes, data minimization, incremental sync, live Redis cooldown, confirmed writes and dead-letter routing passed. |
+
+The final clean-checkout pass used a frozen install and passed typecheck, lint,
+test and build after correcting the review findings. It passed all 12
+dedicated fixture tests against disposable loopback services. The host skipped
+two Poppler tests. Both passed in the six-test PDF extractor suite under
+Docker. The repeated verification produced no additional failures.
+
+### Final measurements
+
+| Metric | Matched pre-Phase-P sample | Final branch sample |
+| --- | --- | --- |
+| /health/live p95 | 4.74 ms | 4.93 ms |
+| /feature-flags p95 | 5.05 ms | 3.98 ms |
+| /tools p95 | 7.79 ms | 7.85 ms |
+| /tools/categories p95 | 10.10 ms | 5.79 ms |
+| /products p95 | 8.11 ms | 5.90 ms |
+| API idle RSS | 231.0 MiB | 232.2 MiB |
+| Generated web static JS | 4,065,048 bytes | 4,083,358 bytes |
+
+The original branch baseline bundle was 3,836,605 bytes. The original API
+baseline ran in Docker, and the matched sample above ran natively against
+disposable fixtures. The separate core-only extraction comparison measured
+659 to 551 ms median startup and 262.9 to 185.1 MiB idle RSS.
+
+### Remaining risks and compatibility
+
+- The final web bundle is 6.4% larger than the original baseline. API p95
+  observations use a small local sample with mostly empty catalog tables.
+- Cursor coverage extends the record collection paths. Whole-selection
+  reports, finite metadata responses and legacy clients retain their existing
+  response shapes.
+- Automatic fallback OCR uses legacy accounting. Explicit logged-in OCR
+  uses the opt-in credit ledger. Managed AI cost guards depend on conservative
+  price caps for each deployed model.
+- Billing, Scraper and Commerce were verified with local fixtures or sandbox
+  contracts. Hosted Razorpay behavior, real marketplace accounts, legal
+  policies, production networks and production configuration require review.
+
 ## NEEDS HUMAN
 
 | Item | Status | Action |
@@ -117,7 +174,7 @@ per request. Structured binary validation still uses bounded buffers.
 | Non-local migrations | NEEDS HUMAN | The release operator verifies the approved target and backup, then runs `DATABASE_URL="$REVIEWED_DATABASE_URL" corepack pnpm db:migrate` from `document-platform/`. |
 | Live billing, production DNS and cookies | NEEDS HUMAN | Validate billing in sandbox. For approved HTTPS sibling hosts set `FEATURE_PLATFORM_SSO=true AUTH_COOKIE_DOMAIN=.apptoolkitlab.com COOKIE_SECURE=true` in the server environment, add each exact origin to `CORS_ORIGIN`, then restart the approved deployment. |
 | Billing sandbox accounts and hosted UI | NEEDS HUMAN | Use the local read and Stripe listener commands in [the sandbox runbook](docs/BILLING-SANDBOX.md). Confirm checkout, payment method updates, invoices and cancellation in both provider accounts before publication. |
-| Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |
+| Repository publishing and history | NEEDS HUMAN | Publish the reviewed feature branch with `git push -u origin feat/platform-core` when ready. The owner handles protected-branch settings, required checks, and any history decision. |
 | Scraper policy and egress activation | NEEDS HUMAN | Approve and publish the [draft policy and isolated deployment runbook](docs/SCRAPER-POLICY-DRAFT.md). Set `SCRAPER_APPROVED_POLICY_VERSION=public-crawl-v1` only after approval. |
 | Commerce archive removal | NEEDS HUMAN | Review archived object coverage using the exact [partition and archive commands](docs/COMMERCE-STORAGE.md). Approve a maintenance window before removing an existing partition. |
 | Customer data, marketplace accounts and policy | NEEDS HUMAN | Review each marketplace data protection policy and approve the [commerce data policy draft](docs/COMMERCE-DATA-POLICY.md). Use fixtures and fake providers until the owner approves production use. |

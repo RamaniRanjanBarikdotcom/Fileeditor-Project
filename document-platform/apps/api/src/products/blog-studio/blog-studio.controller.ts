@@ -228,8 +228,10 @@ export class BlogStudioController {
   @Get('providers')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
-  async listProviders(@Request() req: any) {
-    return { success: true, data: await this.providersService.listProviders(req.user.orgId) };
+  async listProviders(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.providersService.listProviders(req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('providers')
@@ -270,11 +272,10 @@ export class BlogStudioController {
   @Get('prompts')
   @RequireFeatures('blogStudioFullSuite')
   @UseGuards(BlogStudioPermissionGuard)
-  async listPrompts(@Request() req: any, @Query('stage') stage?: string) {
-    return {
-      success: true,
-      data: await this.settingsService.listPromptTemplates(req.user.orgId, stage),
-    };
+  async listPrompts(@Request() req: any, @Query('stage') stage?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.settingsService.listPromptTemplates(req.user.orgId, stage, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('prompts')
@@ -290,8 +291,10 @@ export class BlogStudioController {
   @Get('destinations')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
-  async listDestinations(@Request() req: any) {
-    return { success: true, data: await this.publishingService.listDestinations(req.user.orgId) };
+  async listDestinations(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.publishingService.listDestinations(req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('destinations')
@@ -396,20 +399,18 @@ export class BlogStudioController {
 
   @Get('publishing')
   @RequireFeatures('blogStudioPublishing')
-  async listPublishing(@Request() req: any, @Query('destinationId') destinationId?: string) {
-    return {
-      success: true,
-      data: await this.publishingService.listPublications(req.user.orgId, destinationId),
-    };
+  async listPublishing(@Request() req: any, @Query('destinationId') destinationId?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.publishingService.listPublications(req.user.orgId, destinationId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Get('remote-posts')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
-  async listRemotePosts(@Request() req: any, @Query('destinationId') destinationId?: string) {
-    return {
-      success: true,
-      data: await this.publishingService.listRemotePosts(req.user.orgId, destinationId),
-    };
+  async listRemotePosts(@Request() req: any, @Query('destinationId') destinationId?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.publishingService.listRemotePosts(req.user.orgId, destinationId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Get('remote-posts/:id')
@@ -457,8 +458,10 @@ export class BlogStudioController {
 
   @Get('schedules')
   @RequireFeatures('blogStudioScheduler')
-  async listSchedules(@Request() req: any) {
-    return { success: true, data: await this.schedulerService!.listSchedules(req.user.orgId) };
+  async listSchedules(@Request() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.schedulerService!.listSchedules(req.user.orgId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('schedules')
@@ -590,11 +593,10 @@ export class BlogStudioController {
 
   @Get('images')
   @RequireFeatures('blogStudioImages')
-  async listImages(@Request() req: any, @Query('blogId') blogId?: string) {
-    return {
-      success: true,
-      data: await this.imagesService.listGallery(req.user.orgId, blogId),
-    };
+  async listImages(@Request() req: any, @Query('blogId') blogId?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.imagesService.listGallery(req.user.orgId, blogId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('blogs/:blogId/images/:imageId/featured')
@@ -629,19 +631,19 @@ export class BlogStudioController {
     @Request() req: any,
     @Query('limit') limit = '50',
     @Query('offset') offset = '0',
+    @Query('after') after?: string,
   ) {
     return {
       success: true,
-      data: await this.logsService.getLogs(req.user.orgId, Number(limit), Number(offset)),
+      data: await this.logsService.getLogs(req.user.orgId, Number(limit), Number(offset), optionalCursor(after, limit)),
     };
   }
 
   @Get('notifications')
-  async notifications(@Request() req: any, @Query('unread') unread?: string) {
-    return {
-      success: true,
-      data: await this.notificationsService.list(req.user.orgId, req.user.userId, unread === 'true'),
-    };
+  async notifications(@Request() req: any, @Query('unread') unread?: string, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.notificationsService.list(req.user.orgId, req.user.userId, unread === 'true', page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Post('notifications/:id/read')

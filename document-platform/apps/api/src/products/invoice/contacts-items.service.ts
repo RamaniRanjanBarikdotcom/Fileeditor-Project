@@ -1,3 +1,4 @@
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -64,7 +65,7 @@ export class ContactsService {
     private readonly access: InvoicingAccessService,
   ) {}
 
-  async list(organizationId: string, query: { q?: string; type?: string; page?: string }) {
+  async list(organizationId: string, query: { q?: string; type?: string; page?: string; after?: string; limit?: string }) {
     const where: Prisma.InvContactWhereInput = {
       organizationId,
       archivedAt: null,
@@ -72,10 +73,15 @@ export class ContactsService {
       ...search(query.q, ['name', 'legalName', 'email', 'taxId', 'phone']),
     };
     const current = page(query.page);
+    const cursor = optionalCursor(query.after, query.limit);
     const [items, total] = await Promise.all([
-      this.prisma.invContact.findMany({ where, orderBy: { name: 'asc' }, skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE }),
-      this.prisma.invContact.count({ where }),
+      this.prisma.invContact.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], ...(cursor ?? { skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE }) }),
+      cursor ? null : this.prisma.invContact.count({ where }),
     ]);
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(items, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
     return { items, total, page: current, pageSize: PAGE_SIZE };
   }
 
@@ -230,7 +236,7 @@ export class ItemsService {
     private readonly entitlements: PlatformPlanAccess,
   ) {}
 
-  async list(organizationId: string, query: { q?: string; kind?: string; page?: string; lowStock?: string }) {
+  async list(organizationId: string, query: { q?: string; kind?: string; page?: string; lowStock?: string; after?: string; limit?: string }) {
     const where: Prisma.InvItemWhereInput = {
       organizationId,
       archivedAt: null,
@@ -238,22 +244,27 @@ export class ItemsService {
       ...search(query.q, ['name', 'sku', 'barcode', 'hsnSac']),
     };
     const current = page(query.page);
+    const cursor = optionalCursor(query.after, query.limit);
     const [items, total] = await Promise.all([
       this.prisma.invItem.findMany({
         where,
-        orderBy: { name: 'asc' },
-        skip: (current - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        ...(cursor ?? { skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE }),
         include: { stockLevels: { select: { warehouseId: true, onHand: true } } },
       }),
-      this.prisma.invItem.count({ where }),
+      cursor ? null : this.prisma.invItem.count({ where }),
     ]);
-    return {
-      items: items.map(({ stockLevels, ...item }) => ({
+    const rows = items.map(({ stockLevels, ...item }) => ({
         ...item,
         onHand: stockLevels.reduce((total, level) => total.add(level.onHand.toString()), Dec.ZERO).toString(),
         stock: stockLevels.map((level) => ({ warehouseId: level.warehouseId, onHand: level.onHand.toString() })),
-      })),
+      }));
+    if (cursor) {
+      const { data, nextCursor } = cursorPage(rows, cursor.take - 1);
+      return { items: data, nextCursor };
+    }
+    return {
+      items: rows,
       total,
       page: current,
       pageSize: PAGE_SIZE,

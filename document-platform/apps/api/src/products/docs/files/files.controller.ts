@@ -96,20 +96,20 @@ export class FilesController {
   @Get(':id')
   @ApiOperation({ summary: 'Get file details' })
   async getFile(@Request() req: any, @Param('id') id: string) {
-    const file = await this.filesService.getFile(id, req.user.userId);
+    const file = await this.filesService.getFile(id, req.user.userId, req.user.orgId);
     return { success: true, data: file };
   }
 
   @Get(':id/download')
   @ApiOperation({ summary: 'Get signed download URL' })
   async download(@Request() req: any, @Param('id') id: string) {
-    const result = await this.filesService.getDownloadUrl(id, req.user.userId);
+    const result = await this.filesService.getDownloadUrl(id, req.user.userId, req.user.orgId);
     return { success: true, data: result };
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a file' })
   async delete(@Request() req: any, @Param('id') id: string) {
-    return this.filesService.deleteFile(id, req.user.userId);
+    return this.filesService.deleteFile(id, req.user.userId, req.user.orgId);
   }
 }

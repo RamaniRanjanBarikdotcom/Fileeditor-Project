@@ -28,7 +28,13 @@ export function createLogger(config: LoggerConfig): pino.Logger {
   const options: pino.LoggerOptions = {
     level,
     name: serviceName,
-    mixin: () => ({ product: 'platform', orgId: null, jobId: null, requestId: null, ...getLogContext() }),
+    mixin: () => {
+      const context = getLogContext();
+      return {
+        product: context?.product ?? 'platform', orgId: context?.orgId ?? null,
+        jobId: context?.jobId ?? null, requestId: context?.requestId ?? null,
+      };
+    },
     // Redact sensitive fields — never log file contents or secrets
     redact: {
       paths: [

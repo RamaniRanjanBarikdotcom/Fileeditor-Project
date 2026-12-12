@@ -1,3 +1,4 @@
+import { type CursorListArgs } from '../../common/cursor-page';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -25,10 +26,11 @@ export class BusinessesService {
     private readonly files: PlatformAssets,
   ) {}
 
-  list(organizationId: string) {
+  list(organizationId: string, cursor?: CursorListArgs) {
     return this.prisma.invBusiness.findMany({
       where: { organizationId, archivedAt: null },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      ...cursor,
     });
   }
 

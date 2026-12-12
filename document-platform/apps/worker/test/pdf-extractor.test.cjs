@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { Readable } = require('node:stream');
 const JSZip = require('jszip');
@@ -40,15 +39,8 @@ test('creates an exact-visual DOCX containing a rendered image for every PDF pag
     }),
   );
   await validateOutputBuffer(output, 'docx');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-docx-test-'));
-  const outputPath = path.join(directory, 'visual.docx');
-  try {
-    fs.writeFileSync(outputPath, output);
-    const listing = execFileSync('unzip', ['-l', outputPath], { encoding: 'utf8' });
-    assert.match(listing, /word\/media\/.*\.png/);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+  const archive = await JSZip.loadAsync(output);
+  assert.ok(Object.keys(archive.files).some((entry) => /^word\/media\/.*\.png$/.test(entry)));
 });
 
 test('renders every PDF page to validated PNG and JPG archives with Poppler', async (t) => {
@@ -87,25 +79,16 @@ test('creates a fixed-position DOCX with individually editable PDF text boxes', 
     }),
   );
   await validateOutputBuffer(output, 'docx');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fixed-docx-test-'));
-  const outputPath = path.join(directory, 'fixed.docx');
-  try {
-    fs.writeFileSync(outputPath, output);
-    const documentXml = execFileSync('unzip', ['-p', outputPath, 'word/document.xml'], {
-      encoding: 'utf8',
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    assert.match(documentXml, /<v:textbox/);
-    assert.match(documentXml, /<v:shapetype[^>]+id="_x0000_t202"/);
-    assert.match(documentXml, /AppToolkitLab PDF conversion fixture/);
-    assert.match(documentXml, /behindDoc="1"/);
-    assert.ok(
-      documentXml.indexOf('<wp:extent') < documentXml.indexOf('<wp:wrapNone'),
-      'Word requires wp:wrapNone to follow wp:extent inside wp:anchor',
-    );
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+  const archive = await JSZip.loadAsync(output);
+  const documentXml = await archive.file('word/document.xml').async('string');
+  assert.match(documentXml, /<v:textbox/);
+  assert.match(documentXml, /<v:shapetype[^>]+id="_x0000_t202"/);
+  assert.match(documentXml, /AppToolkitLab PDF conversion fixture/);
+  assert.match(documentXml, /behindDoc="1"/);
+  assert.ok(
+    documentXml.indexOf('<wp:extent') < documentXml.indexOf('<wp:wrapNone'),
+    'Word requires wp:extent to follow wp:wrapNone inside wp:anchor',
+  );
 });
 
 test('normalizes extracted PDF content into readable Markdown', () => {

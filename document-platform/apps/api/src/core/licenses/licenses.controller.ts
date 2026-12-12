@@ -1,3 +1,5 @@
+import { Query } from '@nestjs/common';
+import { cursorPage, optionalCursor } from '../../common/cursor-page';
 import {
   Controller,
   Post,
@@ -70,9 +72,10 @@ export class LicensesController {
    */
   @Get('my-licenses')
   @UseGuards(JwtAuthGuard)
-  async getMyLicenses(@Req() req: any) {
-    const data = await this.licensesService.getUserLicenses(req.user.userId);
-    return { success: true, data };
+  async getMyLicenses(@Req() req: any, @Query('after') after?: string, @Query('limit') limit?: string) {
+    const page = optionalCursor(after, limit);
+    const rows = await this.licensesService.getUserLicenses(req.user.userId, page);
+    return { success: true, ...(page ? cursorPage(rows, page.take - 1) : { data: rows }) };
   }
 
   @Get('certificate-public-key')
