@@ -1,5 +1,7 @@
 import {
   Controller,
+  Inject,
+  Optional,
   Post,
   Get,
   Delete,
@@ -14,9 +16,8 @@ import {
 import { TierUploadInterceptor, type UploadRequest } from './tier-upload.interceptor';
 import { getOrganizationAccess } from '../../../common/organization-access';
 import { PrismaService } from '../../../common/prisma.service';
-import { uploadLimit } from '@docconv/shared-types';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
-import { JwtAuthGuard } from '@docconv/platform-sdk';
+import { JwtAuthGuard, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { FilesService } from './files.service';
 import { BadRequestException } from '@nestjs/common';
 import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -46,6 +47,7 @@ export class FilesController {
   constructor(
     private readonly filesService: FilesService,
     private readonly prisma: PrismaService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   @Post('upload')
@@ -61,13 +63,13 @@ export class FilesController {
   @Post('paste')
   @ApiOperation({ summary: 'Upload pasted content (HTML, Markdown, or text)' })
   async paste(@Request() req: any, @Body() body: PasteContentDto) {
-    const { tier } = await getOrganizationAccess(this.prisma, req.user.userId, req.user.orgId);
+    const access = await getOrganizationAccess(this.prisma, req.user.userId, req.user.orgId, this.sdk);
     const result = await this.filesService.uploadPastedContent(
       req.user.userId,
       req.user.orgId,
       body.content,
       body.format,
-      uploadLimit(tier, process.env),
+      await access.uploadLimitBytes(process.env),
     );
     return { success: true, data: result };
   }

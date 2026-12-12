@@ -95,7 +95,7 @@ export default function InvoicesOverviewPage() {
               <div className="h-full rounded-full bg-indigo-600" style={{ width: `${Math.min(100, (used / Math.max(1, invoiceLimit)) * 100)}%` }} />
             </div>
           )}
-          {usage?.plan.isFree && (
+          {invoiceLimit !== undefined && invoiceLimit >= 0 && (
             <Link href="/app/invoices/settings?tab=plan" className="mt-2 inline-block text-xs font-bold text-indigo-600 hover:underline">
               Upgrade for unlimited invoices
             </Link>

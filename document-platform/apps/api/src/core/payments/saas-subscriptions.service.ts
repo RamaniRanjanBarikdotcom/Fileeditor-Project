@@ -208,9 +208,9 @@ export class SaasSubscriptionsService {
         prices: { where: { currency: input.currency, interval: input.interval, isActive: true } },
       },
     });
-    if (!plan || plan.isFree) throw new NotFoundException('This plan is not available for purchase.');
+    if (!plan) throw new NotFoundException('This plan is not available for purchase.');
     const price = plan.prices[0];
-    if (!price) {
+    if (!price || price.amountMinorUnits <= 0) {
       throw new ConflictException(`This plan is not sold in ${input.currency} per ${input.interval.toLowerCase()}.`);
     }
     const existing = await this.prisma.saasSubscription.findUnique({

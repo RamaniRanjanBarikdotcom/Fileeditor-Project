@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 
-const { SubscriptionPlanTier, CurrencyCode, PaymentProvider } = require('@prisma/client');
+const { CurrencyCode, PaymentProvider } = require('@prisma/client');
 const { getBlogStudioAllowance } = require('../dist/products/blog-studio/blog-usage.service');
 const { subscriptionProviderForCurrency } = require('../dist/core/payments/saas-subscriptions.service');
 const { BlogOutboxService } = require('../dist/products/blog-studio/blog-outbox.service');
@@ -129,23 +129,23 @@ test('image generation omits the legacy response format for current GPT Image mo
 });
 
 test('Blog Studio uses exact base allowances and add-on replacement limits', () => {
-  assert.deepEqual(getBlogStudioAllowance(SubscriptionPlanTier.FREE, false), {
+  assert.deepEqual(getBlogStudioAllowance(undefined, false), {
     blogs: 1,
     credits: 25,
   });
-  assert.deepEqual(getBlogStudioAllowance(SubscriptionPlanTier.PRO, false), {
+  assert.deepEqual(getBlogStudioAllowance({ 'blog.generations.monthly': 5, 'blog.credits.monthly': 100 }, false), {
     blogs: 5,
     credits: 100,
   });
-  assert.deepEqual(getBlogStudioAllowance(SubscriptionPlanTier.BUSINESS, false), {
+  assert.deepEqual(getBlogStudioAllowance({ 'blog.generations.monthly': 15, 'blog.credits.monthly': 300 }, false), {
     blogs: 15,
     credits: 300,
   });
-  assert.deepEqual(getBlogStudioAllowance(SubscriptionPlanTier.BUSINESS, true), {
+  assert.deepEqual(getBlogStudioAllowance({ 'blog.generations.monthly': 15, 'blog.credits.monthly': 300 }, true), {
     blogs: 40,
     credits: 800,
   });
-  assert.deepEqual(getBlogStudioAllowance(SubscriptionPlanTier.FREE, false, true), {
+  assert.deepEqual(getBlogStudioAllowance(undefined, false, true), {
     blogs: 2_000_000_000,
     credits: 2_000_000_000,
   });

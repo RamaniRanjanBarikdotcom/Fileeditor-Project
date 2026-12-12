@@ -1,9 +1,8 @@
-import { ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { ConflictException, HttpException, HttpStatus, Injectable, Inject, Optional } from '@nestjs/common';
 import {
   Prisma,
   PlatformRole,
   ReservationStatus,
-  SubscriptionPlanTier,
   SubscriptionStatus,
 } from '@prisma/client';
 import {
@@ -12,20 +11,32 @@ import {
   type BlogUsage,
   usageToCredits,
 } from '@docconv/blog-engine';
+import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { legacyEntitlement } from '../../common/organization-access';
 import { PrismaService } from '../../common/prisma.service';
 
 export const BLOG_STUDIO_PRODUCT_SLUG = 'blog-studio-addon';
 
-const PLAN_LIMITS: Record<SubscriptionPlanTier, { blogs: number; credits: number }> = {
-  FREE: { blogs: 1, credits: 25 },
-  PRO: { blogs: 5, credits: 100 },
-  BUSINESS: { blogs: 15, credits: 300 },
-};
 const ADMIN_USAGE_LIMIT = 2_000_000_000;
 
 @Injectable()
 export class BlogUsageService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
+  ) {}
+
+  private async platformLimits(organizationId: string) {
+    if (!this.sdk) return undefined;
+    const [blogs, credits] = await Promise.all([
+      this.sdk.entitlements.limit(organizationId, 'blog.generations.monthly'),
+      this.sdk.entitlements.limit(organizationId, 'blog.credits.monthly'),
+    ]);
+    return {
+      'blog.generations.monthly': blogs === 'unlimited' ? ADMIN_USAGE_LIMIT : blogs,
+      'blog.credits.monthly': credits === 'unlimited' ? ADMIN_USAGE_LIMIT : credits,
+    };
+  }
 
   estimate(input: BlogGenerationInput) {
     return estimateBlogCredits(input);
@@ -38,6 +49,7 @@ export class BlogUsageService {
     internalMetadata?: Record<string, unknown>,
   ) {
     const estimatedCredits = this.estimate(input);
+    const platformLimits = await this.platformLimits(organizationId);
     const reserveOnce = () =>
       this.prisma.$transaction(
         async (tx) => {
@@ -75,9 +87,7 @@ export class BlogUsageService {
             },
           });
           const limits = getBlogStudioAllowance(
-            organization.subscriptions[0]?.plan.tier ||
-              organization.plan?.tier ||
-              SubscriptionPlanTier.FREE,
+            platformLimits ?? organization.subscriptions[0]?.plan.entitlementsJson ?? organization.plan?.entitlementsJson,
             Boolean(activeAddon),
             isAdmin,
           );
@@ -277,9 +287,7 @@ export class BlogUsageService {
       },
     });
     const limits = getBlogStudioAllowance(
-      organization.subscriptions[0]?.plan.tier ||
-        organization.plan?.tier ||
-        SubscriptionPlanTier.FREE,
+      await this.platformLimits(organizationId) ?? organization.subscriptions[0]?.plan.entitlementsJson ?? organization.plan?.entitlementsJson,
       Boolean(activeAddon),
       isAdmin,
     );
@@ -417,10 +425,16 @@ function paymentRequired(message: string) {
 }
 
 export function getBlogStudioAllowance(
-  tier: SubscriptionPlanTier,
+  entitlements: unknown,
   hasAddon: boolean,
   isAdmin = false,
 ) {
   if (isAdmin) return { blogs: ADMIN_USAGE_LIMIT, credits: ADMIN_USAGE_LIMIT };
-  return hasAddon ? { blogs: 40, credits: 800 } : (PLAN_LIMITS[tier] ?? PLAN_LIMITS.FREE);
+  if (hasAddon) return { blogs: 40, credits: 800 };
+  const blogs = legacyEntitlement(entitlements, 'blog.generations.monthly');
+  const credits = legacyEntitlement(entitlements, 'blog.credits.monthly');
+  return {
+    blogs: typeof blogs === 'number' ? blogs : 1,
+    credits: typeof credits === 'number' ? credits : 25,
+  };
 }

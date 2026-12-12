@@ -440,6 +440,7 @@ model SubscriptionPlan {
   retentionDays    Int                  @map("retention_days")
   hasApiAccess     Boolean              @default(false) @map("has_api_access")
   maxTeamSeats     Int                  @default(1) @map("max_team_seats")
+  entitlementsJson Json                 @default("{}") @map("entitlements_json")
   createdAt        DateTime             @default(now()) @map("created_at")
   updatedAt        DateTime             @updatedAt @map("updated_at")
 
@@ -574,6 +575,7 @@ model Tool {
   acceptedFormats  String[]             @map("accepted_formats")
   outputFormats    String[]             @map("output_formats")
   minimumPlan      SubscriptionPlanTier @default(FREE) @map("minimum_plan")
+  requiredEntitlement String            @default("docs.access") @map("required_entitlement")
   anonymousEnabled Boolean              @default(true) @map("anonymous_enabled")
   costUnits        Int                  @default(1) @map("cost_units")
   maxFileSizeBytes BigInt               @default(10485760) @map("max_file_size_bytes") // default 10MB

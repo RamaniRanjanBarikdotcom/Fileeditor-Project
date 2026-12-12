@@ -6,7 +6,7 @@ import { ConversionsService } from '../conversions/conversions.service';
 import { ToolsService } from './tools.service';
 import { AnonymousQuotaService } from './anonymous-quota.service';
 import { anonymousOwnerHash } from './anonymous-claim.service';
-import { OutputFormat, featureEnabled, isServerPdfOperation, uploadLimit } from '@docconv/shared-types';
+import { OutputFormat, featureEnabled, isServerPdfOperation, uploadLimitForCapability } from '@docconv/shared-types';
 import { getExtension } from '@docconv/file-validation';
 import { getToolDefinition } from '@docconv/tool-registry';
 import { PlatformRole } from '@prisma/client';
@@ -77,7 +77,7 @@ export class AnonymousToolsService {
       quotaConsumed = true;
 
       const principal = await this.getAnonymousPrincipal();
-      const limit = uploadLimit(null, process.env);
+      const limit = uploadLimitForCapability('anonymous', process.env);
       const storedFile = isUrlTool
         ? await this.files.uploadPastedContent(
             principal.userId,
@@ -149,13 +149,12 @@ export class AnonymousToolsService {
     const inputSize = isUrlTool ? Buffer.byteLength(params.url!, 'utf8') : params.file!.size;
     await this.tools.validateToolExecution(
       params.slug,
-      access.tier,
+      access,
       inputSize,
       inputFormat,
-      access.platformRole,
     );
 
-    const limit = uploadLimit(access.tier, process.env);
+    const limit = await access.uploadLimitBytes(process.env);
     const storedFile = isUrlTool
       ? await this.files.uploadPastedContent(
           params.userId,

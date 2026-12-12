@@ -1,11 +1,12 @@
 import {
-  type CallHandler, type ExecutionContext, Injectable, type NestInterceptor,
+  type CallHandler, type ExecutionContext, Injectable, Inject, Optional, type NestInterceptor,
   BadRequestException, PayloadTooLargeException,
 } from '@nestjs/common';
-import { ErrorCode, uploadLimit } from '@docconv/shared-types';
+import { ErrorCode, uploadLimitForCapability } from '@docconv/shared-types';
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import { getOrganizationAccess } from '../../../common/organization-access';
+import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { PrismaService } from '../../../common/prisma.service';
 
 export type UploadRequest = Request & {
@@ -49,15 +50,20 @@ export async function parseTierUpload(request: UploadRequest, response: Response
 
 @Injectable()
 export class TierUploadInterceptor implements NestInterceptor {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
+  ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler) {
     const http = context.switchToHttp();
     const request = http.getRequest<UploadRequest>();
     const access = request.user
-      ? await getOrganizationAccess(this.prisma, request.user.userId, request.user.orgId)
+      ? await getOrganizationAccess(this.prisma, request.user.userId, request.user.orgId, this.sdk)
       : undefined;
-    const maxBytes = uploadLimit(access?.tier ?? null, process.env);
+    const maxBytes = access
+      ? await access.uploadLimitBytes(process.env)
+      : uploadLimitForCapability('anonymous', process.env);
     await parseTierUpload(request, http.getResponse<Response>(), maxBytes);
     request.uploadLimitBytes = maxBytes;
     return next.handle();

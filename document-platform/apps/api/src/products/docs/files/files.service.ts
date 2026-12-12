@@ -4,7 +4,7 @@ import { PrismaService } from '../../../common/prisma.service';
 import { MalwareScanStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
 import { validateFile, validateFilename, sanitizeFilename, getExtension } from '@docconv/file-validation';
-import { MIME_TYPES, uploadLimit } from '@docconv/shared-types';
+import { MIME_TYPES, uploadLimitForCapability } from '@docconv/shared-types';
 import { UrlInspectorService } from './url-inspector.service';
 import { UrlSecurityError } from '@docconv/url-security';
 import { fileTooLarge } from './tier-upload.interceptor';
@@ -36,7 +36,7 @@ export class FilesService implements OnModuleInit {
     userId: string,
     orgId: string,
     file: { originalname: string; buffer: Buffer; mimetype: string; size: number },
-    maxSize = uploadLimit('FREE', process.env),
+    maxSize = uploadLimitForCapability('standard', process.env),
   ) {
     if (file.size > maxSize || file.buffer.length > maxSize) throw fileTooLarge(maxSize);
 

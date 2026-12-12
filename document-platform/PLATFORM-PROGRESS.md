@@ -35,8 +35,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | D1 Organizations | DONE | aae5eef | Personal workspace signup, organization role changes and revocation, feature-flag defaults | Existing organization billing and signup flows preserved. JWT validation now uses current membership. The checkout exposes the team flag and has no invite routes. All four checks passed. |
 | D2 SSO | DONE | 0ad5add | HTTP login through Docs and Invoicing, parent cookie flags, rotation and replay | Shared cookie scope is opt-in through FEATURE_PLATFORM_SSO. Verified on loopback with synthetic hostnames. All four checks passed. |
 | D3 Anonymous claim | DONE | ef6cbf4 | Signed browser cookie, signup claim, stable worker output path, concurrent local Postgres claims | FEATURE_ANONYMOUS_CLAIM is opt-in. It tracks new jobs through their existing expiry and gives the signed-in browser a retry endpoint. IP-HMAC quota stays in place. All four checks and both migration paths passed. |
-| E1 Entitlements and usage | DONE | task commit | Bundle and override, concurrent hard limit, idempotency and conflicts, UTC rollover, credit balance, fresh and adopted SQL | Platform models, free seed on signup, materialized grants, Redis cache rotation, and opt-in SDK runtime. All four checks passed. |
-| E2 Plan checks | TODO | | | |
+| E1 Entitlements and usage | DONE | f2d025e | Bundle and override, concurrent hard limit, idempotency and conflicts, UTC rollover, credit balance, fresh and adopted SQL | Platform models, free seed on signup, materialized grants, Redis cache rotation, and opt-in SDK runtime. All four checks passed. |
+| E2 Plan checks | DONE | task commit | Tool capability and denied access, configured upload amounts, legacy allowances, fresh and adopted SQL | Replaced runtime eligibility checks and backfilled persisted capabilities. See the call-site list below. All four checks passed. |
 | E3 Credits | TODO | | | |
 | F1 Billing providers | TODO | | | |
 | F2 Billing webhooks | TODO | | | |
@@ -55,6 +55,22 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | L1 Commerce storage | TODO | | | |
 | L2 Commerce credentials and privacy | TODO | | | |
 | L3 Commerce sync | TODO | | | |
+
+## E2 entitlement call sites
+
+- Docs execution evaluates the tool's `required_entitlement` in
+  `tools.service.ts` and `anonymous-tools.service.ts`.
+- Docs multipart, pasted content, file defaults and URL capture use upload
+  capabilities in `tier-upload.interceptor.ts`, `files.controller.ts`,
+  `files.service.ts`, `conversions.service.ts`, and shared `upload-limits.ts`.
+- Blog Studio reservation and dashboard allowance use `blog.generations.monthly`
+  and `blog.credits.monthly` in `blog-usage.service.ts`.
+- Invoice checkout uses a configured positive price in
+  `saas-subscriptions.service.ts` and invoice settings. The invoice dashboard
+  shows its upgrade link based on the metered invoice allowance.
+- Remaining tier metadata identifies the legacy default seed row and labels
+  the plan in existing API responses. Legacy checkout still compares IDs to
+  prevent a second subscription to an already active plan.
 
 ## Local query observations
 

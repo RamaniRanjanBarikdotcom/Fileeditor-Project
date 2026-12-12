@@ -1,24 +1,24 @@
-import { getOrganizationAccess } from '../../../common/organization-access';
+import { getOrganizationAccess, type OrganizationAccess } from '../../../common/organization-access';
 import {
   Injectable,
+  Inject,
+  Optional,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma.service';
-import { PlatformRole, SubscriptionPlanTier } from '@prisma/client';
+import { PlatformRole } from '@prisma/client';
 import { createProcessingContext } from '@docconv/processing-core';
 import { getToolDefinition } from '@docconv/tool-registry';
-
-const PLAN_HIERARCHY: Record<SubscriptionPlanTier, number> = {
-  [SubscriptionPlanTier.FREE]: 0,
-  [SubscriptionPlanTier.PRO]: 1,
-  [SubscriptionPlanTier.BUSINESS]: 2,
-};
+import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 
 @Injectable()
 export class ToolsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
+  ) {}
 
   /**
    * Get all published tools for directory and navigation.
@@ -80,10 +80,9 @@ export class ToolsService {
    */
   async validateToolExecution(
     toolSlug: string,
-    userTier: SubscriptionPlanTier | null,
+    access: OrganizationAccess | null,
     fileSizeBytes: number,
     inputFormat: string,
-    platformRole?: PlatformRole,
   ) {
     const tool = await this.getToolBySlug(toolSlug);
 
@@ -102,22 +101,16 @@ export class ToolsService {
       );
     }
 
-    // 1. Check anonymous support if not logged in
-    if (!userTier && platformRole !== PlatformRole.ADMIN && !tool.anonymousEnabled) {
-      throw new ForbiddenException(
-        `Tool '${tool.name}' requires at least a Free registered account.`,
-      );
-    }
-
-    // 2. Check minimum subscription tier
-    // Anonymous visitors receive FREE-tier tool access only when the tool
-    // explicitly opts in via anonymousEnabled.
-    const userRank = userTier ? PLAN_HIERARCHY[userTier] : PLAN_HIERARCHY.FREE;
-    const requiredRank = PLAN_HIERARCHY[tool.minimumPlan];
-    if (platformRole !== PlatformRole.ADMIN && userRank < requiredRank) {
-      throw new ForbiddenException(
-        `Tool '${tool.name}' requires the ${tool.minimumPlan} plan or higher. Please upgrade to access.`,
-      );
+    if (access?.platformRole !== PlatformRole.ADMIN) {
+      if (!access && !tool.anonymousEnabled) {
+        throw new ForbiddenException(`Tool '${tool.name}' requires an account.`);
+      }
+      const allowed = access
+        ? await access.hasEntitlement(tool.requiredEntitlement)
+        : tool.requiredEntitlement === 'docs.access';
+      if (!allowed) {
+        throw new ForbiddenException(`Tool '${tool.name}' requires an additional workspace capability.`);
+      }
     }
 
     // 3. Validate accepted input format
@@ -144,7 +137,7 @@ export class ToolsService {
   }
 
   getAuthenticatedAccess(userId: string, organizationId: string) {
-    return getOrganizationAccess(this.prisma, userId, organizationId);
+    return getOrganizationAccess(this.prisma, userId, organizationId, this.sdk);
   }
 
   private withCapabilities<T extends { slug: string; maxFileSizeBytes: bigint }>(tool: T) {

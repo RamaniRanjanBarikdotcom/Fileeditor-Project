@@ -407,7 +407,7 @@ function PlanTab() {
               </ul>
               {isCurrent ? (
                 <p className="mt-4 text-sm font-bold text-indigo-600">Your plan</p>
-              ) : !plan.isFree && price ? (
+              ) : price && price.amountMinorUnits > 0 ? (
                 <button type="button" className={`${primaryButton} mt-4 w-full`} onClick={() => void checkout(plan.key)}>Choose {plan.name}</button>
               ) : null}
             </section>

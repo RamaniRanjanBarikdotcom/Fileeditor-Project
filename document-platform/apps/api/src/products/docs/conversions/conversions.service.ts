@@ -1,6 +1,8 @@
-import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, uploadLimit } from '@docconv/shared-types';
+import { CONVERSION_PROGRESS_CHANNEL, ErrorCode, conversionPreviousStates, conversionQualityLevel, uploadLimitForCapability } from '@docconv/shared-types';
 import {
   Injectable,
+  Inject,
+  Optional,
   NotFoundException,
   BadRequestException,
   ServiceUnavailableException,
@@ -39,6 +41,8 @@ import {
   SubscriptionPlanTier,
   SubscriptionStatus,
 } from '@prisma/client';
+import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { legacyEntitlement } from '../../../common/organization-access';
 import { ConversionOutboxService } from './conversion-outbox.service';
 import { RedisService } from '../../../common/redis.service';
 
@@ -57,6 +61,7 @@ export class ConversionsService implements OnModuleInit {
     @InjectQueue(QUEUE_NAMES.PDF) private readonly pdfQueue: Queue,
     private readonly outbox: ConversionOutboxService,
     private readonly redis: RedisService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {
     this.storageClient = new StorageClient(
       createStorageConfig(process.env as Record<string, string | undefined>),
@@ -177,6 +182,9 @@ export class ConversionsService implements OnModuleInit {
       Math.max(60, Number(process.env.TEMP_FILE_MAX_TTL_SECONDS || 600)),
     );
 
+    const expandedUpload = await this.sdk?.entitlements.has(orgId, 'docs.upload.expanded');
+    const uploadMegabytes = await this.sdk?.entitlements.limit(orgId, 'docs.max_file_mb');
+
     // ─── Transactional Job Creation, Quota Reservation & Outbox Event ───
     const { job, outboxEvent } = await this.prisma.$transaction(async (tx) => {
       // Serialize quota checks per organization. Without this lock, concurrent
@@ -245,7 +253,9 @@ export class ConversionsService implements OnModuleInit {
       if (sourceFile.sizeBytes > tool.maxFileSizeBytes) {
         throw new ForbiddenException('This file exceeds the technical limit for this tool.');
       }
-      if (!isAdmin && sourceFile.sizeBytes > plan.maxFileSizeBytes) {
+      const fileLimit = typeof uploadMegabytes === 'number' ? BigInt(uploadMegabytes * 1024 * 1024)
+        : uploadMegabytes === 'unlimited' ? BigInt(tool.maxFileSizeBytes) : plan.maxFileSizeBytes;
+      if (!isAdmin && sourceFile.sizeBytes > fileLimit) {
         throw new ForbiddenException('This file exceeds the active subscription plan limit.');
       }
 
@@ -277,6 +287,8 @@ export class ConversionsService implements OnModuleInit {
         );
       }
 
+      const expanded = expandedUpload ?? legacyEntitlement(plan.entitlementsJson, 'docs.upload.expanded') === true;
+      const uploadCapability = organization.slug === 'internal-anonymous-tools' ? 'anonymous' : expanded ? 'expanded' : 'standard';
       const newJob = await tx.conversionJob.create({
         data: {
           id: jobId,
@@ -293,7 +305,7 @@ export class ConversionsService implements OnModuleInit {
           settingsJson: {
             ...settings,
             ...(inputFormat === InputFormat.URL
-              ? { urlMaxBytes: uploadLimit(organization.slug === 'internal-anonymous-tools' ? null : plan.tier, process.env) }
+              ? { urlMaxBytes: uploadLimitForCapability(uploadCapability, process.env, Number(fileLimit)) }
               : {}),
           } as any,
           status: JobStatus.QUEUED,

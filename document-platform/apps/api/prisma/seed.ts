@@ -26,6 +26,14 @@ async function main() {
     update: {},
     create: {
       tier: SubscriptionPlanTier.FREE,
+      entitlementsJson: {
+        'docs.access': true,
+        'docs.tools.advanced': false,
+        'docs.tools.enterprise': false,
+        'docs.upload.expanded': false,
+        'blog.generations.monthly': 1,
+        'blog.credits.monthly': 25,
+      },
       name: 'Free Starter',
       monthlyOpsLimit: 300, // ~10 ops/day
       maxFileSizeBytes: BigInt(25 * 1024 * 1024), // 25 MB
@@ -40,6 +48,14 @@ async function main() {
     update: {},
     create: {
       tier: SubscriptionPlanTier.PRO,
+      entitlementsJson: {
+        'docs.access': true,
+        'docs.tools.advanced': true,
+        'docs.tools.enterprise': false,
+        'docs.upload.expanded': true,
+        'blog.generations.monthly': 5,
+        'blog.credits.monthly': 100,
+      },
       name: 'Pro Developer',
       monthlyOpsLimit: 500,
       maxFileSizeBytes: BigInt(100 * 1024 * 1024), // 100 MB
@@ -54,6 +70,14 @@ async function main() {
     update: {},
     create: {
       tier: SubscriptionPlanTier.BUSINESS,
+      entitlementsJson: {
+        'docs.access': true,
+        'docs.tools.advanced': true,
+        'docs.tools.enterprise': true,
+        'docs.upload.expanded': true,
+        'blog.generations.monthly': 15,
+        'blog.credits.monthly': 300,
+      },
       name: 'Business Enterprise',
       monthlyOpsLimit: 5000,
       maxFileSizeBytes: BigInt(250 * 1024 * 1024), // 250 MB
