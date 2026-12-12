@@ -89,3 +89,58 @@ test('core API boots without product routes when all product flags are disabled'
   });
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('the standalone Blog Studio deployment registers its own product and the shared core', () => {
+  const result = require('node:child_process').spawnSync(process.execPath, ['-e', `
+    require('reflect-metadata');
+    const assert = require('node:assert/strict');
+    const { MODULE_METADATA } = require('@nestjs/common/constants');
+    const { AppModule } = require('./dist/app.module');
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule).map((entry) => entry.name);
+    for (const required of ['BlogStudioModule', 'AuthModule', 'HealthModule', 'BlogCoreExportsModule']) {
+      assert.ok(imports.includes(required), required);
+    }
+    for (const unused of ['DocsProductModule', 'InvoicingModule', 'AiMemoryModule', 'PaymentsModule']) {
+      assert.equal(imports.includes(unused), false, unused);
+    }
+  `], {
+    cwd: require('node:path').join(__dirname, '..'),
+    env: {
+      ...process.env, APP_RUNTIME: 'blog', BLOG_CORE_API_URL: 'http://127.0.0.1:4201',
+      FEATURE_BLOG_STUDIO: 'true', FEATURE_DOCS: 'true', FEATURE_INVOICING: 'true', MEMORY_ENABLED: 'true',
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('standalone Blog Studio exports forward the caller credential to core conversion routes', async () => {
+  const previousUrl = process.env.BLOG_CORE_API_URL;
+  const previousFetch = global.fetch;
+  const { Test } = require('@nestjs/testing');
+  const { PlatformDocumentExports } = require('@docconv/platform-sdk');
+  const { BlogCoreExportsModule, withBlogExportAuthorization } = require('../dist/core/blog-core-exports.module');
+  const compiled = await Test.createTestingModule({ imports: [BlogCoreExportsModule] }).compile();
+  const exports = compiled.get(PlatformDocumentExports);
+  const calls = [];
+  try {
+    process.env.BLOG_CORE_API_URL = 'https://core.example.test';
+    global.fetch = async (url, options) => {
+      calls.push([url.href, options.headers.authorization, options.redirect]);
+      const id = calls.length === 1 ? 'source' : 'job';
+      return new Response(JSON.stringify({ data: { id } }));
+    };
+    await assert.rejects(exports.queue('user', 'org', '<p>Fixture</p>', 'pdf'), /unavailable/i);
+    assert.deepEqual(await withBlogExportAuthorization('Bearer synthetic', () =>
+      exports.queue('user', 'org', '<p>Fixture</p>', 'pdf')), { id: 'job' });
+    assert.deepEqual(calls, [
+      ['https://core.example.test/api/v1/files/paste', 'Bearer synthetic', 'error'],
+      ['https://core.example.test/api/v1/conversions', 'Bearer synthetic', 'error'],
+    ]);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.BLOG_CORE_API_URL;
+    else process.env.BLOG_CORE_API_URL = previousUrl;
+    await compiled.close();
+  }
+});

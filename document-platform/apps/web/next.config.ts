@@ -33,11 +33,14 @@ const nextConfig: NextConfig = {
     '@docconv/processing-core',
   ],
   async rewrites() {
+    const core = (process.env.INTERNAL_API_URL || 'http://localhost:4201').replace(/\/$/, '');
+    const blog = process.env.BLOG_STUDIO_API_URL?.replace(/\/$/, '');
     return [
-      {
-        source: '/api/v1/:path*',
-        destination: `${process.env.INTERNAL_API_URL || 'http://localhost:4201'}/api/v1/:path*`,
-      },
+      ...(blog ? [
+        { source: '/api/v1/blog-studio/subscription/:path*', destination: `${core}/api/v1/blog-studio/subscription/:path*` },
+        { source: '/api/v1/blog-studio/:path*', destination: `${blog}/api/v1/blog-studio/:path*` },
+      ] : []),
+      { source: '/api/v1/:path*', destination: `${core}/api/v1/:path*` },
     ];
   },
   async headers() {

@@ -9,6 +9,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { validateEnvironment } from './common/env.validator';
 import { UrlSecurityFilter } from './common/url-security.filter';
@@ -27,6 +28,11 @@ async function bootstrap() {
   // ─── Security ──────────────────────────────────────────────
   app.use(helmet());
   app.use(cookieParser());
+  if (process.env.APP_RUNTIME === 'blog' && process.env.BLOG_CORE_API_URL) {
+    const { withBlogExportAuthorization } = await import('./core/blog-core-exports.module');
+    app.use((request: Request, _response: Response, next: NextFunction) =>
+      withBlogExportAuthorization(request.get('authorization'), next));
+  }
   app.useGlobalFilters(new UrlSecurityFilter());
 
   const corsOrigins = envConfig.corsOrigins;

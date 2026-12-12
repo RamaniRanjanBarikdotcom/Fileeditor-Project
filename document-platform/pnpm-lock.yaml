@@ -209,6 +209,12 @@ importers:
         specifier: ^5.7.0
         version: 5.9.3
 
+  apps/blog-studio-api:
+    dependencies:
+      '@docconv/api':
+        specifier: workspace:*
+        version: link:../api
+
   apps/blog-studio-desktop:
     dependencies:
       '@docconv/blog-engine':

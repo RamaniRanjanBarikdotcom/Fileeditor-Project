@@ -1,0 +1,13 @@
+{
+  "name": "@docconv/blog-studio-api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node main.cjs",
+    "build": "node --check main.cjs",
+    "typecheck": "node --check main.cjs"
+  },
+  "dependencies": {
+    "@docconv/api": "workspace:*"
+  }
+}
