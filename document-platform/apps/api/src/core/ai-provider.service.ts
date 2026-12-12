@@ -1,5 +1,6 @@
 import { safeRequest } from '@docconv/url-security';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { AI_MAX_OUTPUT_TOKENS, AiBudgetService } from './ai-budget.service';
 import { ConfigService } from '@nestjs/config';
 
 import { AiProvider, estimateTokens, type AiPromptMessage, type StructuredGenerationOptions } from '@docconv/platform-sdk';
@@ -12,7 +13,7 @@ export class OpenAiCompatibleProvider extends AiProvider {
   private readonly apiKey?: string;
   private readonly timeoutMs: number;
 
-  constructor(config: ConfigService) {
+  constructor(config: ConfigService, private readonly budget: AiBudgetService) {
     super();
     this.providerName = config.get<string>('AI_PROVIDER', 'openai-compatible');
     this.baseUrl = config
@@ -26,6 +27,10 @@ export class OpenAiCompatibleProvider extends AiProvider {
 
   isConfigured(): boolean {
     return Boolean(this.apiKey && this.chatModel);
+  }
+
+  override async reserveImage(orgId: string, body: unknown) {
+    await this.budget.reserve('image', Buffer.byteLength(JSON.stringify(body)), orgId);
   }
 
   async generate(messages: AiPromptMessage[], signal?: AbortSignal): Promise<string> {
@@ -142,6 +147,11 @@ export class OpenAiCompatibleProvider extends AiProvider {
         'AI assistance is not configured. Set server-side AI_API_KEY and model settings.',
       );
     }
+    const kind = path === '/embeddings' ? 'embedding' : 'text';
+    const boundedBody = kind === 'text' && process.env.FEATURE_COST_GUARDS === 'true'
+      ? { ...body, max_completion_tokens: AI_MAX_OUTPUT_TOKENS } : body;
+    const payload = JSON.stringify(boundedBody);
+    await this.budget.reserve(kind, Buffer.byteLength(payload));
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(new Error('AI provider request timed out.')),
@@ -158,7 +168,7 @@ export class OpenAiCompatibleProvider extends AiProvider {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(body),
+        body: payload,
         signal,
       });
       if (response.status < 200 || response.status >= 300) {

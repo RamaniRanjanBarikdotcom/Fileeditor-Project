@@ -3,7 +3,7 @@ import { DelayedError, Worker, type Job } from 'bullmq';
 import type IORedis from 'ioredis';
 import { BLOG_SCRAPE_QUEUE, StorefrontError, StorefrontScraper, type StorefrontScrapeRequest } from '@docconv/blog-engine';
 import { UrlSecurityError } from '@docconv/url-security';
-import { workerLogger as logger } from '@docconv/logging';
+import { observeJob, workerLogger as logger } from '@docconv/logging';
 import { renderStorefront } from './storefront-renderer';
 
 export function startStorefrontWorker(connection: IORedis) {
@@ -34,13 +34,13 @@ export function startStorefrontWorker(connection: IORedis) {
       return { error: 'The storefront could not be retrieved safely.' };
     }
   };
-  return new Worker<StorefrontScrapeRequest & { organizationId?: string }>(spec.name, async (job, token) => {
+  return new Worker<StorefrontScrapeRequest & { organizationId?: string }>(spec.name, (job, token) => observeJob(() => connection, 'blog', job.id, job.data.organizationId, async () => {
     if (!queueFairnessEnabled()) return scrape(job);
     return runTenantQueueJob(connection, spec.id, job.data.organizationId, spec.timeoutMs, async (until) => {
       await job.moveToDelayed(until, token);
       throw new DelayedError();
     }, () => scrape(job));
-  }, { connection, prefix: spec.prefix, concurrency: spec.concurrency });
+  }), { connection, prefix: spec.prefix, concurrency: spec.concurrency });
 }
 
 async function renderInIsolatedService(

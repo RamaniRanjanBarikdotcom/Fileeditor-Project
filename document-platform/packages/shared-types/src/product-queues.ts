@@ -18,6 +18,8 @@ const QUEUES = [
 
 export type ProductQueueId = typeof QUEUES[number][1];
 
+export const PRODUCT_QUEUE_IDS = QUEUES.map(([, id]) => id);
+
 function configuredInteger(raw: string | undefined, fallback: number, maximum: number) {
   const value = Number(raw);
   return Number.isSafeInteger(value) && value > 0 ? Math.min(value, maximum) : fallback;

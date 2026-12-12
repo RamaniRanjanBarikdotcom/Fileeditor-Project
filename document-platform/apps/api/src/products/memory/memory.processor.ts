@@ -1,3 +1,4 @@
+import { observeJob } from '@docconv/logging';
 import { RedisService } from '../../common/redis.service';
 import { queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
@@ -18,6 +19,11 @@ export class MemoryProcessor extends WorkerHost {
   }
 
   async process(job: Job, token?: string): Promise<unknown> {
+    return observeJob(() => this.redis.getClient(), 'memory', job.id, job.data.organizationId,
+      () => this.processWithFairness(job, token));
+  }
+
+  private async processWithFairness(job: Job, token?: string) {
     if (!queueFairnessEnabled()) return this.processJob(job);
     return runTenantQueueJob(this.redis.getClient(), memoryQueue.id, job.data.organizationId,
       memoryQueue.timeoutMs, async (until) => {

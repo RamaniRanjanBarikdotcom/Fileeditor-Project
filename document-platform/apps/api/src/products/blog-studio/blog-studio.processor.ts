@@ -1,3 +1,4 @@
+import { observeJob, updateLogContext } from '@docconv/logging';
 import { RedisService } from '../../common/redis.service';
 import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { platformCreditsEnabled, queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
@@ -49,6 +50,11 @@ export class BlogStudioProcessor extends WorkerHost {
   }
 
   async process(job: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>, token?: string) {
+    return observeJob(() => this.redis.getClient(), 'blog', job.id, job.data.organizationId,
+      () => this.processWithFairness(job, token));
+  }
+
+  private async processWithFairness(job: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>, token?: string) {
     if (!queueFairnessEnabled()) return this.processJob(job);
     const organizationId = job.data.organizationId ?? (job.data.jobId && (await this.prisma.blogGenerationJob.findUnique({
       where: { id: job.data.jobId }, select: { organizationId: true },
@@ -69,6 +75,7 @@ export class BlogStudioProcessor extends WorkerHost {
     const record = await this.prisma.blogGenerationJob.findUnique({
       where: { id: queueJob.data.jobId },
     });
+    if (record) updateLogContext({ orgId: record.organizationId });
     if (!record || record.status !== BlogGenerationStatus.QUEUED) return;
     if (record.cancelRequestedAt) {
       await this.cancel(record.id);

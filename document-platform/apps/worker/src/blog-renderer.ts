@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
-import { workerLogger as logger } from '@docconv/logging';
+import { runWithLogContext, workerLogger as logger } from '@docconv/logging';
 import { UrlSecurityError } from '@docconv/url-security';
 import { renderStorefront } from './storefront-renderer';
 
@@ -20,6 +20,10 @@ const limit = Number(process.env.BLOG_SCRAPER_MAX_BROWSERS || 2);
 const maxBrowsers = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 8) : 2;
 let active = 0;
 createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, async (request, response) => {
+  if (request.method === 'GET' && (request.url === '/health/live' || request.url === '/health/ready')) {
+    response.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok"}');
+    return;
+  }
   if (request.method !== 'POST' || request.url !== '/render') {
     response.writeHead(404).end();
     return;
@@ -34,9 +38,9 @@ createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, async (request, 
   try {
     const { url, jobId } = await parseRenderRequest(request);
     const signal = AbortSignal.any([AbortSignal.timeout(25_000), disconnect.signal]);
-    const result = await renderStorefront(url, signal, (details) => {
-      logger.warn({ scrapeJobId: jobId, ...details }, 'Blocked storefront destination');
-    });
+    const result = await runWithLogContext({ product: 'blog', jobId }, () => renderStorefront(url, signal, (details) => {
+      logger.warn(details, 'Blocked storefront destination');
+    }));
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
   } catch (error) {
     if (error instanceof UrlSecurityError) {

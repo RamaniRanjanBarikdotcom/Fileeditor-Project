@@ -1,4 +1,4 @@
-import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { AiProvider, chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
 import { creditCost, platformCreditsEnabled } from '@docconv/shared-types';
 import { Inject, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -23,6 +23,7 @@ export class BlogImagesService {
     private readonly urlSecurity: UrlSecurityService,
     private readonly usage: BlogUsageService,
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
+    @Optional() private readonly ai?: AiProvider,
   ) {}
 
   async listGallery(organizationId: string, blogId?: string) {
@@ -82,16 +83,18 @@ export class BlogImagesService {
 
     await chargePlatformCredits(this.sdk, platformCreditsEnabled(process.env), organizationId,
       'blog.image', randomUUID(), creditCost('blog.image'));
+    const size = closestImageSize(dto.width, dto.height);
+    const request = buildImageGenerationRequest(model, dto.prompt, size);
+    await this.ai?.reserveImage(organizationId, request);
     let buffer: Buffer;
     let mimeType = 'image/png';
     let actualWidth = 1024;
     let actualHeight = 1024;
     try {
-      const size = closestImageSize(dto.width, dto.height);
       [actualWidth, actualHeight] = size.split('x').map(Number) as [number, number];
       const response = await safeHttp.post(
         endpoint,
-        buildImageGenerationRequest(model, dto.prompt, size),
+        request,
         {
           timeout: 120_000,
           maxRedirects: 0,

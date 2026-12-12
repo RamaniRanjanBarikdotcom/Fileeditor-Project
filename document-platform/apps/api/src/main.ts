@@ -4,6 +4,10 @@
 
 // Must stay the first import: later modules read process.env at load time.
 import './load-env';
+import { randomUUID } from 'node:crypto';
+import { apiLogger, recordMetric, reportOperationalError, runWithLogContext } from '@docconv/logging';
+import { RedisService } from './common/redis.service';
+import { requestProduct } from './core/health/platform-metrics';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -19,13 +23,35 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
-    logger: ['error', 'warn', 'log', 'debug', 'verbose'],
+    logger: {
+      log: (message, ...args) => apiLogger.info({ context: args.at(-1) }, message),
+      error: (message, ...args) => apiLogger.error({ context: args.at(-1) }, message),
+      warn: (message, ...args) => apiLogger.warn({ context: args.at(-1) }, message),
+      debug: (message, ...args) => apiLogger.debug({ context: args.at(-1) }, message),
+      verbose: (message, ...args) => apiLogger.trace({ context: args.at(-1) }, message),
+    },
   });
 
   // Respect reverse proxy topology so client IP addresses and quotas are accurate
   app.getHttpAdapter().getInstance().set('trust proxy', envConfig.trustProxy);
 
   // ─── Security ──────────────────────────────────────────────
+  const metrics = process.env.FEATURE_PLATFORM_OBSERVABILITY === 'true';
+  const redis = app.get(RedisService);
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const context = { requestId: randomUUID(), product: requestProduct(request.path), orgId: null };
+    const start = performance.now();
+    response.setHeader('x-request-id', context.requestId);
+    if (metrics) response.once('finish', () => runWithLogContext(context, () => {
+      const elapsedMs = performance.now() - start;
+      const failed = response.statusCode >= 500;
+      apiLogger.info({ status: response.statusCode, method: request.method, elapsedMs }, 'Request completed');
+      if (failed) reportOperationalError('http_5xx');
+      if (redis.isEnabled()) void recordMetric(redis.getClient(), context.product, 'request', elapsedMs, failed)
+        .catch(() => undefined);
+    }));
+    return runWithLogContext(context, next);
+  });
   app.use(helmet());
   app.use(cookieParser());
   if (process.env.APP_RUNTIME === 'blog' && process.env.BLOG_CORE_API_URL) {
@@ -105,8 +131,8 @@ async function bootstrap() {
   // ─── Start Server ─────────────────────────────────────────
   const port = process.env.PORT || 4201;
   await app.listen(port);
-  console.log(`🚀 AppToolkitLab API running on http://localhost:${port}`);
-  if (swaggerEnabled) console.log(`📚 Swagger docs at http://localhost:${port}/api/docs`);
+  apiLogger.info({ port }, 'AppToolkitLab API listening');
+  if (swaggerEnabled) apiLogger.info({ port }, 'Swagger docs are available at /api/docs');
 }
 
 bootstrap();

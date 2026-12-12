@@ -13,6 +13,7 @@ export abstract class AiProvider {
   abstract readonly chatModel: string;
   abstract readonly embeddingModel: string;
   abstract isConfigured(): boolean;
+  async reserveImage(_orgId: string, _body: unknown): Promise<void> {}
   abstract generate(messages: AiPromptMessage[], signal?: AbortSignal): Promise<string>;
   abstract generateStructured<T>(
     messages: AiPromptMessage[],

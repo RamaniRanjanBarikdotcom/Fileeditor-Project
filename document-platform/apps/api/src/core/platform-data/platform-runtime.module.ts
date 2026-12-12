@@ -2,6 +2,7 @@ import {
   AuthenticationRequiredError, entitlementLimit, PlatformEmail, PlatformSdkModule,
   PlanLimitError, positiveAmount, type PlatformRequest, type PlatformSdk,
 } from '@docconv/platform-sdk';
+import { updateLogContext } from '@docconv/logging';
 import { featureEnabled } from '@docconv/shared-types';
 import { Global, Module } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -31,6 +32,7 @@ function runtimeSdk(
         if (!jwtPayload?.sub) throw new AuthenticationRequiredError();
         const principal = await auth.validateUser(jwtPayload);
         if (!principal?.orgId || !principal.roles.length) throw new AuthenticationRequiredError();
+        updateLogContext({ orgId: principal.orgId });
         return { userId: principal.userId, orgId: principal.orgId, roles: principal.roles };
       },
     },

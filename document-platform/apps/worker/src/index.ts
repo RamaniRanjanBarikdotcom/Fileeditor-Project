@@ -1,7 +1,7 @@
 import { Worker, Job, UnrecoverableError, DelayedError } from 'bullmq';
 import { PrismaClient, JobStatus, FileStatus, ReservationStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
-import { workerLogger as logger } from '@docconv/logging';
+import { observeJob, updateLogContext, workerLogger as logger } from '@docconv/logging';
 import { GotenbergAdapter } from './adapters/gotenberg';
 import { PandocAdapter } from './adapters/pandoc';
 import { SheetJSAdapter } from './adapters/sheetjs';
@@ -66,6 +66,7 @@ const redis = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
 
 logger.info('Starting conversion worker...');
 
+import { startWorkerHealth } from './worker-health';
 import { QUEUE_NAMES, queueConfiguration, queueFairnessEnabled, runTenantQueueJob, selectWorkerQueues } from '@docconv/shared-types';
 
 const processJob = async (job: Job, queueKey: string) => {
@@ -79,6 +80,7 @@ const processJob = async (job: Job, queueKey: string) => {
     include: { sourceFile: true },
   });
 
+  if (conversionJob) updateLogContext({ orgId: conversionJob.organizationId });
   const startedAt = new Date(processingStartedAt);
   const awaitingDebit = conversionJob && conversionJob.platformCreditCost > 0 && !conversionJob.platformCreditChargedAt;
   if (!conversionJob || awaitingDebit || !await claimConversion(prisma, jobId, conversionJob.attemptCount, startedAt)) {
@@ -486,7 +488,7 @@ logger.info({
 
 const workers = enabledDocumentQueues.map((queueName) => {
   const spec = queueConfiguration(queueName);
-  const worker = new Worker(spec.name, async (job, token) => {
+  const worker = new Worker(spec.name, (job, token) => observeJob(() => redis, 'docs', job.data.conversionId, null, async () => {
     if (!queueFairnessEnabled()) return processJob(job, queueName);
     const record = await prisma.conversionJob.findUnique({
       where: { id: job.data.conversionId }, select: { organizationId: true, sourceFormat: true },
@@ -497,7 +499,7 @@ const workers = enabledDocumentQueues.map((queueName) => {
       await job.moveToDelayed(until, token);
       throw new DelayedError();
     }, () => processJob(job, queueName));
-  }, { connection: redis, prefix: spec.prefix, concurrency: spec.concurrency });
+  }), { connection: redis, prefix: spec.prefix, concurrency: spec.concurrency });
   worker.on('failed', (job, err) => {
     logger.error({ queueName, jobId: job?.id, err }, 'Worker reported job failure');
   });
@@ -540,6 +542,10 @@ if (unavailableEngines.length > 0) {
   logger.error({ unavailableEngines }, 'Worker is missing required conversion engines');
 }
 
+const workerHealth = startWorkerHealth(async () =>
+  workers.length > 0 && workers.every((worker) => worker.isRunning()) &&
+  (!enabledDocumentQueues.length || process.env.PROCESSING_NATIVE_ENABLED !== 'true' || !unavailableEngines.length) &&
+  await redis.ping() === 'PONG');
 const sendHeartbeat = async () => {
   try {
     await redis.set(
@@ -559,6 +565,7 @@ heartbeatInterval.unref();
 const shutdown = async () => {
   logger.info('Shutting down workers...');
   clearInterval(heartbeatInterval);
+  workerHealth?.close();
   await stopRecovery();
   await Promise.all(workers.map((w) => w.close()));
   await redis.del(HEARTBEAT_KEY).catch(() => undefined);

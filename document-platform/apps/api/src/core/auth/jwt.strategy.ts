@@ -1,3 +1,4 @@
+import { updateLogContext } from '@docconv/logging';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -22,6 +23,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException();
     }
+    updateLogContext({ orgId: user.orgId });
     return user;
   }
 }

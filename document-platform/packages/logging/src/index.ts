@@ -3,6 +3,9 @@
 // ═══════════════════════════════════════════════════════════════
 
 import pino from 'pino';
+import { getLogContext } from './context';
+export * from './context';
+export * from './observability';
 
 // ─── Configuration ───────────────────────────────────────────
 
@@ -10,6 +13,7 @@ export interface LoggerConfig {
   level?: string;
   pretty?: boolean;
   serviceName: string;
+  destination?: pino.DestinationStream;
 }
 
 // ─── Create Logger ───────────────────────────────────────────
@@ -24,6 +28,7 @@ export function createLogger(config: LoggerConfig): pino.Logger {
   const options: pino.LoggerOptions = {
     level,
     name: serviceName,
+    mixin: () => ({ product: 'platform', orgId: null, jobId: null, requestId: null, ...getLogContext() }),
     // Redact sensitive fields — never log file contents or secrets
     redact: {
       paths: [
@@ -67,7 +72,7 @@ export function createLogger(config: LoggerConfig): pino.Logger {
     });
   }
 
-  return pino(options);
+  return config.destination ? pino(options, config.destination) : pino(options);
 }
 
 // ─── Child Logger Helpers ────────────────────────────────────
@@ -85,7 +90,7 @@ export function withUserId(logger: pino.Logger, userId: string): pino.Logger {
 }
 
 export function withOrgId(logger: pino.Logger, organizationId: string): pino.Logger {
-  return logger.child({ organizationId });
+  return logger.child({ orgId: organizationId });
 }
 
 // ─── Pre-configured Loggers ─────────────────────────────────
