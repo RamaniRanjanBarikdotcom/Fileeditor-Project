@@ -3,7 +3,7 @@ RUN mkdir /pandoc-runtime \
     && cp -L /lib/ld-musl-*.so.1 /usr/lib/libz.so.1 /usr/lib/liblua-5.4.so.0 \
       /usr/lib/libgmp.so.10 /usr/lib/libffi.so.8 /pandoc-runtime/
 
-FROM node:22-bookworm-slim
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS engines
 
 WORKDIR /app
 
@@ -36,6 +36,7 @@ RUN printf '<p>Sandbox check</p>' | pandoc --sandbox -f html -t docx -o /tmp/pan
     && test -s /tmp/pandoc-check.docx \
     && rm /tmp/pandoc-check.docx
 
+FROM engines AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json turbo.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/worker/package.json apps/worker/package.json
@@ -44,8 +45,12 @@ RUN --mount=type=cache,id=toolsuite-pnpm-store,target=/root/.local/share/pnpm/st
     corepack pnpm install --frozen-lockfile --filter @docconv/worker... --filter @docconv/api
 
 COPY apps/api/prisma ./apps/api/prisma
+COPY apps/api/prisma.config.ts apps/api/prisma.config.ts
 COPY apps/worker ./apps/worker
 RUN corepack pnpm db:generate \
     && corepack pnpm --filter @docconv/worker... run build
 
+FROM engines AS runtime
+COPY --from=build --chown=node:node /app /app
+USER node
 CMD ["node", "apps/worker/dist/index.js"]

@@ -11,7 +11,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test test/*.test.cjs",
-    "lint": "eslint src/",
+    "lint": "oxlint src",
     "clean": "rm -rf dist"
   }
 }

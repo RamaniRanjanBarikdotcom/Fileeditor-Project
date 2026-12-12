@@ -1,0 +1,27 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "platformAutomerge": false,
+  "separateMinorPatch": true,
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "matchPackageNames": ["@nestjs/**", "prisma", "@prisma/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "NestJS and Prisma"
+    },
+    {
+      "matchPackageNames": ["gotenberg/gotenberg", "chromium", "puppeteer", "puppeteer-core"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rendering engines"
+    },
+    {
+      "matchPackageNames": ["gotenberg/gotenberg", "chromium", "puppeteer", "puppeteer-core", "prisma", "@prisma/**", "@nestjs/**"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}

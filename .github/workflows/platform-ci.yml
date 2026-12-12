@@ -1,0 +1,89 @@
+name: Platform CI
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  affected:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: document-platform
+    outputs:
+      containers: ${{ steps.matrix.outputs.containers }}
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: document-platform/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: document-platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Determine affected workspaces
+        id: matrix
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base=origin/main
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            base="$BEFORE_SHA"
+          fi
+          if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            base="$(git rev-list --max-parents=0 HEAD | head -1)"
+          fi
+          echo "comparison=$base" >> "$GITHUB_OUTPUT"
+          git diff --name-only -z "$base"...HEAD > "$RUNNER_TEMP/platform-changed"
+          pnpm exec turbo run lint typecheck test build --filter="...[$base]" --dry=json > "$RUNNER_TEMP/platform-tasks.json"
+          matrix=$(node scripts/ci-container-matrix.mjs "$RUNNER_TEMP/platform-tasks.json" "$RUNNER_TEMP/platform-changed")
+          echo "containers=$matrix" >> "$GITHUB_OUTPUT"
+      - name: Generate Prisma client
+        run: pnpm db:generate
+      - name: Check boundaries and workspace infrastructure
+        env:
+          BASE_REF: ${{ steps.matrix.outputs.comparison }}
+        run: |
+          pnpm lint
+          node --test tests/platform-schemas.test.mjs tests/product-databases.test.mjs tests/queue-configuration.test.mjs tests/worker-queue-selection.test.mjs tests/ci-container-matrix.test.mjs
+          git diff --check "$BASE_REF"...HEAD
+      - name: Check affected apps and packages
+        env:
+          BASE_REF: ${{ steps.matrix.outputs.comparison }}
+        run: pnpm exec turbo run lint typecheck test build --filter="...[$BASE_REF]"
+  container:
+    needs: affected
+    if: needs.affected.outputs.containers != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.affected.outputs.containers) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: document-platform
+          file: document-platform/${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          tags: apptoolkitlab/${{ matrix.app }}:${{ github.sha }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max

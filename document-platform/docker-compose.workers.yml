@@ -1,0 +1,13 @@
+services:
+  worker:
+    image: apptoolkitlab/worker:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    env_file: ${WORKER_RUNTIME_ENV:-.env}
+    environment:
+      WORKER_QUEUES: ${WORKER_QUEUES:-docs:*,blog:*}
+      WORKER_HEALTH_PORT: '4204'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4204/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    restart: unless-stopped

@@ -1,0 +1,31 @@
+services:
+  api:
+    image: apptoolkitlab/api:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    env_file: ${PLATFORM_RUNTIME_ENV:-.env}
+    environment:
+      PORT: '4201'
+    ports: ['127.0.0.1:${CORE_API_PORT:-4201}:4201']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4201/api/v1/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+  web:
+    image: apptoolkitlab/web:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    ports: ['127.0.0.1:${CORE_WEB_PORT:-5173}:5173']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:5173/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  blog-studio-api:
+    image: apptoolkitlab/blog-studio-api:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    profiles: [blog-studio]
+    env_file: ${BLOG_RUNTIME_ENV:-.env}
+    environment:
+      FEATURE_BLOG_STUDIO: 'true'
+      BLOG_CORE_API_URL: http://api:4201
+      PORT: '4203'
+    restart: unless-stopped
