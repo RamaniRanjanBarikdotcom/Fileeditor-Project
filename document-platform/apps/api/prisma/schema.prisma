@@ -2324,3 +2324,132 @@ model InvRecurringProfile {
   @@map("inv_recurring_profiles")
   @@schema("public")
 }
+
+// ─── Platform products, entitlements and billing ────────────
+
+model PlatformProduct {
+  id      String @id @default(uuid())
+  key     String @unique
+  name    String
+  status  String @default("draft")
+  flagKey String @map("flag_key")
+  plans   PlatformPlan[]
+
+  @@map("products")
+  @@schema("platform")
+}
+
+model PlatformPlan {
+  id               String  @id @default(uuid())
+  key              String  @unique
+  productId        String? @map("product_id")
+  name             String
+  interval         String
+  priceRefStripe   String? @unique @map("price_ref_stripe")
+  priceRefRazorpay String? @unique @map("price_ref_razorpay")
+  isPublic         Boolean @default(false) @map("is_public")
+  trialDays        Int     @default(0) @map("trial_days")
+
+  product       PlatformProduct?          @relation(fields: [productId], references: [id])
+  entitlements  PlatformPlanEntitlement[]
+  subscriptions PlatformSubscription[]
+
+  @@index([productId])
+  @@map("plans")
+  @@schema("platform")
+}
+
+model PlatformPlanEntitlement {
+  planId         String   @map("plan_id")
+  entitlementKey String   @map("entitlement_key")
+  valueInt       Int?     @map("value_int")
+  valueBool      Boolean? @map("value_bool")
+
+  plan PlatformPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, entitlementKey])
+  @@map("plan_entitlements")
+  @@schema("platform")
+}
+
+model PlatformSubscription {
+  id                 String    @id @default(uuid())
+  orgId              String    @map("org_id")
+  planId             String    @map("plan_id")
+  provider           String
+  providerSubId      String    @map("provider_sub_id")
+  status             String
+  currentPeriodStart DateTime  @map("current_period_start")
+  currentPeriodEnd   DateTime  @map("current_period_end")
+  cancelAt           DateTime? @map("cancel_at")
+
+  plan PlatformPlan @relation(fields: [planId], references: [id])
+
+  @@unique([provider, providerSubId])
+  @@index([orgId, status, currentPeriodEnd])
+  @@index([planId])
+  @@map("subscriptions")
+  @@schema("platform")
+}
+
+model PlatformOrgEntitlementOverride {
+  orgId          String    @map("org_id")
+  entitlementKey String    @map("entitlement_key")
+  value          Json
+  reason         String
+  expiresAt      DateTime? @map("expires_at")
+
+  @@id([orgId, entitlementKey])
+  @@map("org_entitlement_overrides")
+  @@schema("platform")
+}
+
+model PlatformOrgEntitlement {
+  orgId          String    @map("org_id")
+  entitlementKey String    @map("entitlement_key")
+  value          Json
+  source         String
+  validUntil     DateTime? @map("valid_until")
+
+  @@id([orgId, entitlementKey])
+  @@map("org_entitlements")
+  @@schema("platform")
+}
+
+model PlatformUsageCounter {
+  orgId       String   @map("org_id")
+  key         String
+  periodStart DateTime @map("period_start")
+  used        Int      @default(0)
+
+  @@id([orgId, key, periodStart])
+  @@map("usage_counters")
+  @@schema("platform")
+}
+
+model PlatformUsageEvent {
+  id             String   @id @default(uuid())
+  orgId          String   @map("org_id")
+  key            String
+  amount         Int
+  idempotencyKey String   @unique @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([orgId, key, createdAt])
+  @@map("usage_events")
+  @@schema("platform")
+}
+
+model PlatformCreditLedger {
+  id             String   @id @default(uuid())
+  orgId          String   @map("org_id")
+  delta          Int
+  reason         String
+  idempotencyKey String   @unique @map("idempotency_key")
+  balanceAfter   Int      @map("balance_after")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([orgId, createdAt])
+  @@map("credit_ledger")
+  @@schema("platform")
+}

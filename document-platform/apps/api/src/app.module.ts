@@ -10,6 +10,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { APP_GUARD } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
+import { PlatformRuntimeModule } from './core/platform-data/platform-runtime.module';
 import { AuthModule } from './core/auth/auth.module';
 import { UsersModule } from './core/users/users.module';
 import { OrganizationsModule } from './core/organizations/organizations.module';
@@ -83,6 +84,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     LicensesModule,
     DownloadsModule,
     AuthModule,
+    ...(featureEnabled(process.env.FEATURE_PLATFORM_ENTITLEMENTS) ? [PlatformRuntimeModule] : []),
     UsersModule,
     OrganizationsModule,
     HealthModule,

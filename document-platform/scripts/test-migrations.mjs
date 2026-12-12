@@ -97,6 +97,10 @@ async function assertTenantInheritance(client) {
       INSERT INTO public.blog_products (id, collection_id, title, org_id, updated_at)
       VALUES (${productId}, ${collectionId}, 'Fixture product', 'untrusted', now())
     `;
+    const starter = await tx.platformOrgEntitlement.findUnique({
+      where: { orgId_entitlementKey: { orgId, entitlementKey: 'docs.conversions.monthly' } },
+    });
+    assert.equal(starter?.value, 300);
     const tenantView = await tx.blogProduct.findMany({ where: { organizationId: orgId }, select: { id: true } });
     assert.deepEqual(tenantView, [{ id: productId }]);
     assert.equal(await tx.blogProduct.count({ where: { id: productId, organizationId: 'untrusted' } }), 0);
@@ -115,6 +119,12 @@ async function assertReady(url) {
       ['blog', 'commerce', 'docs', 'invoice', 'memory', 'platform', 'scraper']);
     await assertSchemaRoles(client);
     await assertTenantInheritance(client);
+    const checks = await client.$queryRaw`
+      SELECT constraint_name FROM information_schema.check_constraints
+      WHERE constraint_schema = 'platform'
+        AND constraint_name IN ('usage_event_positive', 'credit_ledger_valid')
+    `;
+    assert.equal(checks.length, 2);
     const familyColumns = await client.$queryRawUnsafe(
       "SELECT count(*)::int AS count FROM information_schema.columns WHERE table_schema='public' AND table_name='refresh_sessions' AND column_name='family_id' AND is_nullable='NO'",
     );

@@ -52,6 +52,7 @@ test('core API boots without product routes when all product flags are disabled'
     const assert = require('node:assert/strict');
     const { Test } = require('@nestjs/testing');
     const { AppModule } = require('./dist/app.module');
+    const { PLATFORM_SDK } = require('@docconv/platform-sdk');
     const { PrismaService } = require('./dist/common/prisma.service');
     async function main() {
       const compiled = await Test.createTestingModule({ imports: [AppModule] })
@@ -59,6 +60,7 @@ test('core API boots without product routes when all product flags are disabled'
       const app = compiled.createNestApplication();
       try {
         await app.init();
+        assert.equal(typeof app.get(PLATFORM_SDK).entitlements.limit, 'function');
         const server = app.getHttpAdapter().getInstance();
         const routes = server.router.stack.map((entry) => entry.route?.path).filter(Boolean);
         assert.ok(routes.includes('/auth/login'));
@@ -80,6 +82,7 @@ test('core API boots without product routes when all product flags are disabled'
     env: {
       ...process.env, REDIS_ENABLED: 'false', FEATURE_PUBLIC_TOOLS: 'false', FEATURE_DOCS: 'false',
       FEATURE_BLOG_STUDIO: 'false', MEMORY_ENABLED: 'false', FEATURE_INVOICING: 'false',
+      FEATURE_PLATFORM_ENTITLEMENTS: 'true',
     },
     encoding: 'utf8',
     timeout: 15_000,
