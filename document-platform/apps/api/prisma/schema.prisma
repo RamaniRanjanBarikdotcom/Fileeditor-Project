@@ -452,6 +452,7 @@ model SubscriptionPlan {
 }
 
 model Organization {
+  disabledAt  DateTime? @map("disabled_at")
   id          String   @id @default(uuid())
   name        String
   slug        String   @unique

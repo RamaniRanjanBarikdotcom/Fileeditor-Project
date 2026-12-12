@@ -139,7 +139,7 @@ export class PlatformDataService {
     return rows;
   }
 
-  private async effective(tx: Prisma.TransactionClient, orgId: string, now: Date): Promise<Effective[]> {
+  async effective(tx: Prisma.TransactionClient, orgId: string, now: Date): Promise<Effective[]> {
     const rows = await tx.platformOrgEntitlement.findMany({ where: { orgId } });
     if (!rows.length || rows.some((row) => row.validUntil && row.validUntil <= now)) {
       return this.recomputeIn(tx, orgId, now);

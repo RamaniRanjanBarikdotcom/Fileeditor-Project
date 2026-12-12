@@ -4,7 +4,10 @@ require('reflect-metadata');
 const { QUEUE_NAMES } = require('@docconv/shared-types');
 const { ConversionOutboxService } = require('../dist/products/docs/conversions/conversion-outbox.service');
 
-test('outbox publishes with a stable queue id and records success', async () => {
+for (const [eventType, expectedId] of [
+  ['CONVERSION_REQUESTED', 'conversion-1'],
+  ['CONVERSION_SUPPORT_RETRY_1', 'event-1'],
+]) test(`outbox delivers ${eventType} with its stable queue ID`, async () => {
   const queueCalls = [];
   const updates = [];
   const queue = {
@@ -17,6 +20,7 @@ test('outbox publishes with a stable queue id and records success', async () => 
       updateMany: async () => ({ count: 1 }),
       findUnique: async () => ({
         id: 'event-1',
+        eventType,
         aggregateId: 'conversion-1',
         attemptCount: 1,
         payloadJson: {
@@ -43,7 +47,7 @@ test('outbox publishes with a stable queue id and records success', async () => 
   assert.equal(await service.publish('event-1'), true);
   assert.equal(queueCalls.length, 1);
   assert.equal(queueCalls[0][0], 'convert');
-  assert.equal(queueCalls[0][2].jobId, 'conversion-1');
+  assert.equal(queueCalls[0][2].jobId, expectedId);
   assert.equal(updates[0].data.status, 'PUBLISHED');
 });
 
@@ -55,6 +59,7 @@ test('outbox keeps failed delivery retryable', async () => {
       updateMany: async () => ({ count: 1 }),
       findUnique: async () => ({
         id: 'event-2',
+        eventType: 'CONVERSION_REQUESTED',
         aggregateId: 'conversion-2',
         attemptCount: 2,
         payloadJson: {
@@ -90,7 +95,7 @@ test('chargeable OCR is debited idempotently before dispatch', async () => {
     outboxEvent: {
       updateMany: async () => ({ count: 1 }),
       findUnique: async () => ({
-        aggregateId: 'job', attemptCount: 1,
+        aggregateId: 'job', eventType: 'CONVERSION_REQUESTED', attemptCount: 1,
         payloadJson: { queueName: QUEUE_NAMES.IMAGE, jobData: { conversionId: 'job' }, platformCreditCost: 3 },
       }),
       update: async () => undefined,

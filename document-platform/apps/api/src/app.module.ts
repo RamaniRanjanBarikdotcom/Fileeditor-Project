@@ -83,6 +83,8 @@ const platformBillingEnabled = !standaloneBlog && featureEnabled(process.env.FEA
     UsersModule,
     OrganizationsModule,
     HealthModule,
+    ...(!standaloneBlog && featureEnabled(process.env.FEATURE_ADMIN_PORTAL)
+      ? [require('./core/admin/admin.module').AdminModule] : []),
     ...(!standaloneBlog && docsEnabled(process.env) ? [require('./products/docs/docs-product.module').DocsProductModule] : []),
     ...(blogEnabled || invoiceOn ? [require('./core/assets.module').AssetsModule] : []),
     ...(blogEnabled || memoryEnabled ? [require('./core/ai-provider.module').AiProviderModule] : []),

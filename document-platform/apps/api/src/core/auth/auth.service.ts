@@ -503,7 +503,7 @@ export class AuthService {
         platformRole: true,
         ...(payload.orgId ? {
           memberships: {
-            where: { organizationId: payload.orgId },
+            where: { organizationId: payload.orgId, organization: { disabledAt: null } },
             select: { role: true },
             take: 1,
           },

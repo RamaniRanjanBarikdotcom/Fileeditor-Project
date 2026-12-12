@@ -14,7 +14,7 @@ import { PlatformDataService } from './platform-data.service';
 
 @Global()
 @Module({ providers: [PlatformDataService], exports: [PlatformDataService] })
-class PlatformDataModule {}
+export class PlatformDataModule {}
 
 function runtimeSdk(
   data: PlatformDataService,

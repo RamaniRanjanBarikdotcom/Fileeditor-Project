@@ -91,7 +91,7 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
       if (payload.platformCreditCost && !await this.authorizeCredits(event.aggregateId, id)) return false;
       const queue = this.queueForName(payload.queueName);
       await queue.add('convert', payload.jobData, {
-        jobId: event.aggregateId,
+        jobId: event.eventType.startsWith('CONVERSION_SUPPORT_RETRY_') ? event.id : event.aggregateId,
         ...(payload.jobPriority && { priority: payload.jobPriority }),
         attempts: 3,
         backoff: { type: 'exponential', delay: 2_000 },

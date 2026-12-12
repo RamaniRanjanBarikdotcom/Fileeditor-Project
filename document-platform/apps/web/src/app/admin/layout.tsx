@@ -4,11 +4,13 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Settings, LogOut, ShieldAlert, Sparkles, PenTool } from 'lucide-react';
+import { useFeatureFlags } from '../../lib/use-feature-flags';
 import { fetchApi, setAccessToken } from '../../lib/api';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { adminPortalEnabled } = useFeatureFlags();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -36,6 +38,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const navItems = [
+    ...(adminPortalEnabled ? [{ name: 'Platform Support', path: '/admin/support', icon: ShieldAlert }] : []),
     {
       name: 'Blog Studio Dashboard',
       path: '/admin/blog-studio',
