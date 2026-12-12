@@ -1,5 +1,6 @@
+import { RedisService } from '../../common/redis.service';
 import { chargePlatformCredits, PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
-import { platformCreditsEnabled } from '@docconv/shared-types';
+import { platformCreditsEnabled, queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
 import { Inject } from '@nestjs/common';
 import { Optional } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
@@ -9,7 +10,7 @@ import {
   BlogDocumentStatus,
   Prisma,
 } from '@prisma/client';
-import { Job } from 'bullmq';
+import { DelayedError, Job } from 'bullmq';
 import {
   BlogEngine,
   BlogGenerationCancelledError,
@@ -41,12 +42,25 @@ export class BlogStudioProcessor extends WorkerHost {
     private readonly publishing: BlogPublishingService,
     private readonly notifications: BlogNotificationsService,
     private readonly research: BlogResearchService,
+    private readonly redis: RedisService,
     @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {
     super();
   }
 
-  async process(queueJob: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>) {
+  async process(job: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>, token?: string) {
+    if (!queueFairnessEnabled()) return this.processJob(job);
+    const organizationId = job.data.organizationId ?? (job.data.jobId && (await this.prisma.blogGenerationJob.findUnique({
+      where: { id: job.data.jobId }, select: { organizationId: true },
+    }))?.organizationId);
+    return runTenantQueueJob(this.redis.getClient(), blogGenerationQueue.id, organizationId,
+      blogGenerationQueue.timeoutMs, async (until) => {
+        await job.moveToDelayed(until, token);
+        throw new DelayedError();
+      }, () => this.processJob(job));
+  }
+
+  private async processJob(queueJob: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>) {
     if (queueJob.name === 'process_schedule') {
       if (!queueJob.data.scheduleId || !queueJob.data.organizationId) return;
       return this.scheduler?.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId);

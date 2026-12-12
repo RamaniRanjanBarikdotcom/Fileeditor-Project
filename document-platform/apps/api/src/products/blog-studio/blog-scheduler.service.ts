@@ -1,3 +1,5 @@
+import { Inject, Optional } from '@nestjs/common';
+import { PLATFORM_SDK, productQueuePriority, type PlatformSdk } from '@docconv/platform-sdk';
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { CreateBlogScheduleDto, UpdateBlogScheduleDto } from './blog-studio.dto';
@@ -16,6 +18,7 @@ export class BlogSchedulerService {
     @InjectQueue(BLOG_STUDIO_QUEUE) private readonly blogQueue: Queue,
     private readonly studio: BlogStudioService,
     private readonly publishing: BlogPublishingService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   async listSchedules(organizationId: string) {
@@ -64,7 +67,7 @@ export class BlogSchedulerService {
     const job = await this.blogQueue.add(
       'process_schedule',
       { scheduleId: schedule.id, organizationId },
-      { delay, jobId: `schedule-${schedule.id}` }
+      { delay, jobId: `schedule-${schedule.id}`, priority: await productQueuePriority(this.sdk, organizationId, 'blog') }
     );
 
     await this.prisma.blogSchedule.update({
@@ -141,6 +144,7 @@ export class BlogSchedulerService {
       { scheduleId: updated.id, organizationId },
       {
         delay: Math.max(0, scheduledAt.getTime() - Date.now()),
+        priority: await productQueuePriority(this.sdk, organizationId, 'blog'),
         jobId: `schedule-${updated.id}`,
       },
     );

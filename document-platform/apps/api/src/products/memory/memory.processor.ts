@@ -1,5 +1,7 @@
+import { RedisService } from '../../common/redis.service';
+import { queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { DelayedError, Job } from 'bullmq';
 import {
   MEMORY_JOB_MAINTAIN,
   MEMORY_JOB_CLEANUP,
@@ -11,11 +13,20 @@ import { MemoryMaintenanceService } from './memory-maintenance.service';
 
 @Processor(MEMORY_QUEUE, { concurrency: memoryQueue.concurrency })
 export class MemoryProcessor extends WorkerHost {
-  constructor(private readonly maintenance: MemoryMaintenanceService) {
+  constructor(private readonly maintenance: MemoryMaintenanceService, private readonly redis: RedisService) {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
+  async process(job: Job, token?: string): Promise<unknown> {
+    if (!queueFairnessEnabled()) return this.processJob(job);
+    return runTenantQueueJob(this.redis.getClient(), memoryQueue.id, job.data.organizationId,
+      memoryQueue.timeoutMs, async (until) => {
+        await job.moveToDelayed(until, token);
+        throw new DelayedError();
+      }, () => this.processJob(job));
+  }
+
+  private async processJob(job: Job) {
     const deadline = AbortSignal.timeout(memoryQueue.timeoutMs);
     if (job.name === MEMORY_JOB_MAINTAIN) {
       const { conversationId, sourceMessageId, projectId } = job.data as {

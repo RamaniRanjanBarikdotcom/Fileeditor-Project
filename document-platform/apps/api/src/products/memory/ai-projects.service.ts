@@ -76,8 +76,8 @@ export class AiProjectsService {
 
   async refreshSummary(userId: string, organizationId: string | undefined, projectId: string) {
     await this.access.assertCanWrite(userId, organizationId);
-    await this.access.project(userId, organizationId, projectId);
-    await this.jobs.refreshProject(projectId);
+    const project = await this.access.project(userId, organizationId, projectId);
+    await this.jobs.refreshProject(projectId, project.organizationId);
     return { queued: true };
   }
 

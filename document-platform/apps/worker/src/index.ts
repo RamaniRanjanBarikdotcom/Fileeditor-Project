@@ -1,4 +1,4 @@
-import { Worker, Job, UnrecoverableError } from 'bullmq';
+import { Worker, Job, UnrecoverableError, DelayedError } from 'bullmq';
 import { PrismaClient, JobStatus, FileStatus, ReservationStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
 import { workerLogger as logger } from '@docconv/logging';
@@ -65,7 +65,7 @@ const redis = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
 
 logger.info('Starting conversion worker...');
 
-import { QUEUE_NAMES, queueConfiguration } from '@docconv/shared-types';
+import { QUEUE_NAMES, queueConfiguration, queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
 
 const processJob = async (job: Job, queueKey: string) => {
   const { conversionId: jobId } = job.data;
@@ -471,7 +471,18 @@ function safeErrorMessage(code: ErrorCode, error: unknown): string {
 
 const workers = Object.values(QUEUE_NAMES).map((queueName) => {
   const spec = queueConfiguration(queueName);
-  const worker = new Worker(spec.name, (job) => processJob(job, queueName), { connection: redis, prefix: spec.prefix, concurrency: spec.concurrency });
+  const worker = new Worker(spec.name, async (job, token) => {
+    if (!queueFairnessEnabled()) return processJob(job, queueName);
+    const record = await prisma.conversionJob.findUnique({
+      where: { id: job.data.conversionId }, select: { organizationId: true, sourceFormat: true },
+    });
+    if (!record) return { skipped: true };
+    const timeout = queueConfiguration(queueName, process.env, conversionTimeoutMs(process.env, record.sourceFormat)).timeoutMs;
+    return runTenantQueueJob(redis, spec.id, record.organizationId, timeout, async (until) => {
+      await job.moveToDelayed(until, token);
+      throw new DelayedError();
+    }, () => processJob(job, queueName));
+  }, { connection: redis, prefix: spec.prefix, concurrency: spec.concurrency });
   worker.on('failed', (job, err) => {
     logger.error({ queueName, jobId: job?.id, err }, 'Worker reported job failure');
   });

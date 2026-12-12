@@ -1,5 +1,5 @@
-import { queueConfiguration } from '@docconv/shared-types';
-import { Worker } from 'bullmq';
+import { queueConfiguration, queueFairnessEnabled, runTenantQueueJob } from '@docconv/shared-types';
+import { DelayedError, Worker, type Job } from 'bullmq';
 import type IORedis from 'ioredis';
 import { BLOG_SCRAPE_QUEUE, StorefrontError, StorefrontScraper, type StorefrontScrapeRequest } from '@docconv/blog-engine';
 import { UrlSecurityError } from '@docconv/url-security';
@@ -12,7 +12,7 @@ export function startStorefrontWorker(connection: IORedis) {
     throw new Error('BLOG_RENDERER_URL is required for containerized storefront scraping.');
   }
   const spec = queueConfiguration(BLOG_SCRAPE_QUEUE);
-  return new Worker<StorefrontScrapeRequest>(spec.name, async (job) => {
+  const scrape = async (job: Job<StorefrontScrapeRequest & { organizationId?: string }>) => {
     const signal = AbortSignal.timeout(spec.timeoutMs);
     const onBlocked = (details: { hostname: string; address: string }) => {
       logger.warn({ scrapeJobId: job.id, ...details }, 'Blocked storefront destination');
@@ -33,6 +33,13 @@ export function startStorefrontWorker(connection: IORedis) {
       logger.warn({ scrapeJobId: job.id, err: error }, 'Storefront scrape failed');
       return { error: 'The storefront could not be retrieved safely.' };
     }
+  };
+  return new Worker<StorefrontScrapeRequest & { organizationId?: string }>(spec.name, async (job, token) => {
+    if (!queueFairnessEnabled()) return scrape(job);
+    return runTenantQueueJob(connection, spec.id, job.data.organizationId, spec.timeoutMs, async (until) => {
+      await job.moveToDelayed(until, token);
+      throw new DelayedError();
+    }, () => scrape(job));
   }, { connection, prefix: spec.prefix, concurrency: spec.concurrency });
 }
 

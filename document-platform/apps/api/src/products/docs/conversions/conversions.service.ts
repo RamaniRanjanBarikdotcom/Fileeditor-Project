@@ -42,7 +42,7 @@ import {
   SubscriptionPlanTier,
   SubscriptionStatus,
 } from '@prisma/client';
-import { PLATFORM_SDK, type PlatformSdk } from '@docconv/platform-sdk';
+import { PLATFORM_SDK, productQueuePriority, type PlatformSdk } from '@docconv/platform-sdk';
 import { legacyEntitlement } from '../../../common/organization-access';
 import { ConversionOutboxService } from './conversion-outbox.service';
 import { RedisService } from '../../../common/redis.service';
@@ -169,6 +169,7 @@ export class ConversionsService implements OnModuleInit {
     const platformCreditCost = !anonymous && explicitOcr && platformCreditsEnabled(process.env)
       ? await this.quoteOcrCredits(sourceFile.storageKey, sourceFile.sizeBytes)
       : 0;
+    const jobPriority = await productQueuePriority(this.sdk, orgId, 'docs');
     const storesSecret = Boolean(operationSpec && 'secret' in operationSpec);
     if (storesSecret) {
       const password = String(secrets.password ?? '');
@@ -311,6 +312,7 @@ export class ConversionsService implements OnModuleInit {
           engine: resolvedAdapter.engine,
           settingsJson: {
             ...settings,
+            ...(jobPriority && { platformQueuePriority: jobPriority }),
             ...(inputFormat === InputFormat.URL
               ? { urlMaxBytes: uploadLimitForCapability(uploadCapability, process.env, Number(fileLimit)) }
               : {}),
@@ -364,7 +366,7 @@ export class ConversionsService implements OnModuleInit {
           aggregateType: 'ConversionJob',
           aggregateId: newJob.id,
           eventType: 'CONVERSION_REQUESTED',
-          payloadJson: { queueName, jobData, platformCreditCost } as any,
+          payloadJson: { queueName, jobData, platformCreditCost, jobPriority } as any,
         },
       });
 

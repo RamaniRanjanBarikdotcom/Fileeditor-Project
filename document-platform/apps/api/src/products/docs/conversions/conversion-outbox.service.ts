@@ -11,6 +11,7 @@ type ConversionOutboxPayload = {
   queueName: string;
   jobData: ConversionJobData;
   platformCreditCost?: number;
+  jobPriority?: number;
 };
 
 @Injectable()
@@ -91,6 +92,7 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
       const queue = this.queueForName(payload.queueName);
       await queue.add('convert', payload.jobData, {
         jobId: event.aggregateId,
+        ...(payload.jobPriority && { priority: payload.jobPriority }),
         attempts: 3,
         backoff: { type: 'exponential', delay: 2_000 },
         removeOnComplete: { age: 86_400, count: 10_000 },

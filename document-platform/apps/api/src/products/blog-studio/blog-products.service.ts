@@ -138,7 +138,7 @@ export class BlogProductsService {
       url,
       sourceType: normalizeSourceType(collection.sourceType),
       selectors: scrapeConfig,
-    });
+    }, organizationId);
     if (!products.length) throw new BadGatewayException('No public products were found.');
     let inserted = 0;
     let updated = 0;

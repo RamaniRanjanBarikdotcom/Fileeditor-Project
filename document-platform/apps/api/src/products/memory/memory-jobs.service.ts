@@ -1,6 +1,7 @@
+import { PLATFORM_SDK, productQueuePriority, type PlatformSdk } from '@docconv/platform-sdk';
 import { queueConfiguration } from '@docconv/shared-types';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { apiLogger } from '@docconv/logging';
 import { MemoryMaintenanceService } from './memory-maintenance.service';
@@ -18,16 +19,18 @@ export class MemoryJobsService {
   constructor(
     @InjectQueue(MEMORY_QUEUE) private readonly queue: Queue,
     private readonly maintenance: MemoryMaintenanceService,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
-  async afterMessage(conversationId: string, sourceMessageId: string, projectId: string) {
+  async afterMessage(conversationId: string, sourceMessageId: string, projectId: string, organizationId: string) {
     if (this.queuesEnabled) {
       try {
         await this.queue.add(
           MEMORY_JOB_MAINTAIN,
-          { conversationId, sourceMessageId, projectId },
+          { conversationId, sourceMessageId, projectId, organizationId },
           {
-            jobId: `memory:${sourceMessageId}`,
+            priority: await productQueuePriority(this.sdk, organizationId, 'memory'),
+            jobId: `memory-${sourceMessageId}`,
             attempts: 4,
             backoff: { type: 'exponential', delay: 2_000 },
             removeOnComplete: 500,
@@ -38,7 +41,7 @@ export class MemoryJobsService {
           MEMORY_JOB_CLEANUP,
           {},
           {
-            jobId: `memory-cleanup:${new Date().toISOString().slice(0, 10)}`,
+            jobId: `memory-cleanup-${new Date().toISOString().slice(0, 10)}`,
             attempts: 3,
             backoff: { type: 'exponential', delay: 5_000 },
             removeOnComplete: 30,
@@ -53,14 +56,15 @@ export class MemoryJobsService {
     void this.runInline(conversationId, sourceMessageId, projectId);
   }
 
-  async refreshProject(projectId: string) {
+  async refreshProject(projectId: string, organizationId: string) {
     if (this.queuesEnabled) {
       try {
         await this.queue.add(
           MEMORY_JOB_PROJECT_SUMMARY,
-          { projectId, force: true },
+          { projectId, force: true, organizationId },
           {
-            jobId: `memory-summary:${projectId}:${Math.floor(Date.now() / 300_000)}`,
+            priority: await productQueuePriority(this.sdk, organizationId, 'memory'),
+            jobId: `memory-summary-${projectId}-${Math.floor(Date.now() / 300_000)}`,
             attempts: 3,
             backoff: { type: 'exponential', delay: 5_000 },
             removeOnComplete: 100,

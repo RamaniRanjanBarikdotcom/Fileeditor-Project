@@ -1,5 +1,6 @@
+import { PLATFORM_SDK, productQueuePriority, type PlatformSdk } from '@docconv/platform-sdk';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { OutboxStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../common/prisma.service';
@@ -13,6 +14,7 @@ export class BlogOutboxService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue(BLOG_STUDIO_QUEUE) private readonly queue: Queue,
+    @Optional() @Inject(PLATFORM_SDK) private readonly sdk?: PlatformSdk,
   ) {}
 
   onModuleInit() {
@@ -73,11 +75,13 @@ export class BlogOutboxService implements OnModuleInit, OnModuleDestroy {
     const event = await this.prisma.outboxEvent.findUnique({ where: { id } });
     if (!event) return false;
     try {
+      const priority = await productQueuePriority(this.sdk, event.organizationId, 'blog');
       await this.queue.add(
         'generate-blog',
-        { jobId: event.aggregateId },
+        { jobId: event.aggregateId, organizationId: event.organizationId ?? undefined },
         {
           jobId: event.aggregateId,
+          ...(priority && { priority }),
           attempts: 3,
           backoff: { type: 'exponential', delay: 2_000 },
           removeOnComplete: { age: 86_400, count: 5_000 },
