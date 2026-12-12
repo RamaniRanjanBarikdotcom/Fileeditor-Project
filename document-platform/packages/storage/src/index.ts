@@ -17,6 +17,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { randomUUID } from 'crypto';
 import { Upload } from '@aws-sdk/lib-storage';
+import { CommerceCredentialVault, commerceMasterKey } from './commerce-credentials';
 
 // ─── Configuration ───────────────────────────────────────────
 
@@ -298,4 +299,18 @@ export class StorageClient {
     const bucketTypes: BucketType[] = ['quarantine', 'inputs', 'outputs', 'previews', 'templates'];
     await Promise.all(bucketTypes.map((type) => this.ensureBucket(type)));
   }
+}
+
+export * from './commerce-credentials';
+export * from './commerce-data';
+
+export function createCommerceCredentialVault(env: Record<string, string | undefined> = process.env) {
+  const bucket = env.COMMERCE_CREDENTIALS_BUCKET;
+  if (!bucket || bucket === env.COMMERCE_RAW_BUCKET) throw new Error('A separate private commerce credential bucket is required.');
+  const storage = new StorageClient(createStorageConfig({
+    ...env, STORAGE_PUBLIC_ENDPOINT: undefined, STORAGE_BUCKET_OUTPUTS: bucket,
+    STORAGE_ACCESS_KEY: env.COMMERCE_CREDENTIALS_ACCESS_KEY || env.STORAGE_ACCESS_KEY,
+    STORAGE_SECRET_KEY: env.COMMERCE_CREDENTIALS_SECRET_KEY || env.STORAGE_SECRET_KEY,
+  }));
+  return new CommerceCredentialVault(storage, commerceMasterKey(env));
 }

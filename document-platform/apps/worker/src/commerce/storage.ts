@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
-import { createStorageConfig, StorageClient } from '@docconv/storage';
+import { createStorageConfig, minimizeCommercePage, StorageClient, type CommerceResource } from '@docconv/storage';
 
 export class CommerceStorage {
   private readonly storage: StorageClient;
@@ -11,7 +11,8 @@ export class CommerceStorage {
     this.storage = new StorageClient(createStorageConfig({ ...process.env, STORAGE_BUCKET_OUTPUTS: bucket }));
   }
 
-  async storeRaw(orgId: string, connectionId: string, resource: string, body: Buffer, date = new Date()) {
+  async storeRaw(orgId: string, connectionId: string, resource: CommerceResource, records: unknown[], date = new Date()) {
+    const body = Buffer.from(JSON.stringify(minimizeCommercePage(resource, records)));
     const digest = createHash('sha256').update(body).digest('hex');
     const prefix = [orgId, connectionId, date.toISOString().slice(0, 10), resource].map(encodeURIComponent).join('/');
     const key = `commerce-raw/${prefix}/${digest}.json`;

@@ -52,8 +52,8 @@ and 8.86 ms for `/products`. Requests were spaced below the API throttle.
 | O CI/CD and contributing | DONE | 356377b | 52 affected Turbo tasks, four images and non-root runtime checks, three Compose configs. All four workspace checks passed. | Active root GitHub workflow selects SHA-tagged image builds. Pinned stages, deployment targets, Renovate patches and contribution guidance are in place. Hosted CI and repository settings require the owner. |
 | P Performance | DONE | 3a0ba09 | Matched HTTP sample, populated Prisma query counts and cursor continuation, output spool tests, analyzer reports, both migration paths | Public read caches, five indexes, primary catalog and tenant list cursors, and text staging behind flags. Legacy secondary lists retain their established results. The bundle and idle RSS increased in this measurement. |
 | K Scraper | DONE | de7c402 | Policy, shared host rate limit, page cap, challenges, export formats and synthetic HTTP/Redis/Postgres/S3 flow | The dedicated worker requires signed egress access and atomically reserves page usage and credits. Cross-workspace export access is denied. All four checks and fresh/adopted migrations passed. |
-| L1 Commerce storage | DONE | task commit | Fresh and adopted Postgres, partition routing with commerce_app, cross-schema denial, and plan retention archiving | Additive commerce tables, UTC monthly partitions and R2 storage paths. Archive markers are durable. Removing existing partitions is NEEDS HUMAN. All four checks passed. |
-| L2 Commerce credentials and privacy | TODO | | | |
+| L1 Commerce storage | DONE | a9e070e | Fresh and adopted Postgres, partition routing with commerce_app, cross-schema denial, and plan retention archiving | Additive commerce tables, UTC monthly partitions and R2 storage paths. Archive markers are durable. Removing existing partitions is NEEDS HUMAN. All four checks passed. |
+| L2 Commerce credentials and privacy | DONE | task commit | Per-object keys, tenant/object binding, tamper rejection, dedicated key checks and buyer-data allowlist | AES-256-GCM credential envelopes and a dedicated private bucket. The draft data policy and marketplace approval are NEEDS HUMAN. All four checks passed. |
 | L3 Commerce sync | TODO | | | |
 
 ## E2 entitlement call sites
@@ -120,4 +120,4 @@ per request. Structured binary validation still uses bounded buffers.
 | Repository publishing and history | NEEDS HUMAN | Owner handles protected branch and repository settings. |
 | Scraper policy and egress activation | NEEDS HUMAN | Approve and publish the [draft policy and isolated deployment runbook](docs/SCRAPER-POLICY-DRAFT.md). Set `SCRAPER_APPROVED_POLICY_VERSION=public-crawl-v1` only after approval. |
 | Commerce archive removal | NEEDS HUMAN | Review archived object coverage using the exact [partition and archive commands](docs/COMMERCE-STORAGE.md). Approve a maintenance window before removing an existing partition. |
-| Customer data, marketplace accounts and policy | NEEDS HUMAN | Use fixtures and fake providers until the owner approves production use. |
+| Customer data, marketplace accounts and policy | NEEDS HUMAN | Review each marketplace data protection policy and approve the [commerce data policy draft](docs/COMMERCE-DATA-POLICY.md). Use fixtures and fake providers until the owner approves production use. |
