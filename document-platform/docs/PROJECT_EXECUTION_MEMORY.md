@@ -5,7 +5,7 @@
 **Parent company:** https://gonexel.com/  
 **Repository:** `document-platform`  
 **Purpose:** Permanent record of project plans, active work, completed work, verification evidence, decisions, blockers and remaining tasks.  
-**Last updated:** 2026-09-21
+**Last updated:** 2026-12-09
 
 ---
 
@@ -94,7 +94,7 @@ Only `VERIFIED` means completed.
 | Backend                 | NestJS                                                                   |
 | Database                | PostgreSQL with Prisma                                                   |
 | Queue                   | BullMQ with Redis in Docker/hybrid; disabled on Redis-free hosting       |
-| File storage            | S3-compatible storage with MinIO locally                                 |
+| File storage            | S3-compatible storage with Silo in the local Compose stack               |
 | Conversion worker       | Separate Node.js worker                                                  |
 | Browser rendering       | Gotenberg with Chromium                                                  |
 | Office rendering        | Gotenberg with LibreOffice                                               |
@@ -1691,3 +1691,38 @@ commerce is our own. Full findings and the upgrade plan: `docs/BLOG_STUDIO_SAAS_
   `apps/api/.env` sets a stale `API_URL=http://localhost:3000` that Prisma loads, so live tests use
   `E2E_API_URL`; the web Dockerfile built a fixed package list → now builds all web dependencies.
 - Verified: 157 unit tests, 45 live integration tests, 20 browser checks, lint and typechecks clean.
+
+## 2026-12-09 — Local startup preparation
+
+- Status `VERIFIED`. Created the ignored local `.env` from `.env.example` and started Docker Desktop.
+- The original Compose startup failed because Docker Hub denied pulls of the MinIO image. The pinned Quay server and client alternatives also returned HTTP 401. No local MinIO volume was present.
+- Updated Compose to use a pinned MinIO-compatible Silo image for storage and bucket initialization. Bucket initialization now exits on a command failure. Updated the startup guide with a Docker-only workflow.
+- The initial application build failed during the web dependency download. A retry reused the partial cache and built the web, API, worker, and database initializer images successfully.
+- `docker compose config --quiet` passed. Silo created all five buckets and passed a temporary S3 write and read check. Prisma migrations and seeding completed, `docker compose up -d --no-build --wait` succeeded, `/` and `/tools` returned HTTP 200, and the API readiness check reported the worker and its engines up.
+- `sh scripts/smoke-conversion.sh` and `sh scripts/smoke-anonymous-url.sh` passed and downloaded valid PDFs. Left the local stack running on port `5173`.
+
+## 2026-12-09 — Workspace converter (`/app`) redesign and session-refresh race
+
+- Status `VERIFIED`. First page of the page-by-page UI/UX pass.
+- **Redesign** (`apps/web/src/app/app/page.tsx`): three-step flow (source → output → convert), output
+  cards with plain quality labels, a progress view (upload, queue, converting, ready) with elapsed time and a
+  working Cancel (also during upload, keeps the selected file), a result view (download, same source to
+  another format, start over), recent conversions and help notes beside the form, keyboard-operable drop
+  zone, invalid-address messages, live status for screen readers, focus moved to the result.
+- **Shared workspace UI** (`apps/web/src/components/workspace/WorkspaceUI.tsx`): page header, panel, badges,
+  job status badge and button styles, to be reused by the remaining `/app/*` pages.
+- **Format list fixed** (`apps/web/src/lib/workspace-conversions.ts`): the old page offered pairs the API
+  rejects (CSV→PDF, TXT→HTML, XLSX/CSV before a file was chosen) and hid supported ones (PPTX, JSON,
+  PDF→page images). The list now mirrors `CONVERSION_MATRIX`; `test/workspace-conversions.test.mjs`
+  fails if they drift.
+- **Auth bug fixed** (`apps/web/src/lib/api.ts`): `fetchApi`'s 401 handler ran its own refresh in parallel
+  with `restoreAccessToken`. The refresh cookie rotates, so the API saw a replay, ended the session family,
+  and the losing call cleared the new token. Visible as the navbar showing "Sign in" while signed in,
+  intermittent "could not be loaded" panels, and later forced logouts. All refreshes in a tab now share one
+  request, and a 401 retries with a token another call already obtained.
+- Verified: web production build and TypeScript clean, oxlint clean (113 files), 4 new unit tests pass.
+  Real headless Chromium run against the Docker stack: PDF→Word and URL→PDF conversions completed and
+  downloaded, cancel, unsupported file, invalid URL, dark mode and 390 px width, no console errors, a
+  single token refresh per page load.
+- Pre-existing, not fixed: `apps/web/test/pdf-tools.test.mjs` needs
+  `tests/fixtures/pdf/encrypted-aes256.pdf`, which was never committed (1 of 38 web tests fails).

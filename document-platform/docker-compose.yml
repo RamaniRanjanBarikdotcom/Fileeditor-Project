@@ -32,10 +32,10 @@ services:
       timeout: 5s
       retries: 5
 
-  # ─── MinIO (S3-compatible object storage) ────────────────────
+  # ─── Silo (MinIO-compatible object storage) ──────────────────
   minio:
     networks: [data]
-    image: minio/minio:latest
+    image: &local-storage-image pgsty/silo:RELEASE.2026-12-07T07-00-00Z
     container_name: docconv-minio
     restart: always
     environment:
@@ -45,7 +45,7 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
+      test: ['CMD', 'silo', 'healthcheck', 'ready']
       interval: 5s
       timeout: 5s
       retries: 5
@@ -53,22 +53,17 @@ services:
   # ─── MinIO bucket initialization ─────────────────────────────
   minio-init:
     networks: [data]
-    image: minio/mc:latest
+    image: *local-storage-image
     container_name: docconv-minio-init
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set docconv http://minio:9000 minioadmin minioadmin;
-      mc mb docconv/docconv-quarantine --ignore-existing;
-      mc mb docconv/docconv-inputs --ignore-existing;
-      mc mb docconv/docconv-outputs --ignore-existing;
-      mc mb docconv/docconv-previews --ignore-existing;
-      mc mb docconv/docconv-templates --ignore-existing;
-      echo 'All buckets created successfully';
-      exit 0;
-      "
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mc alias set docconv http://minio:9000 minioadmin minioadmin
+        mc mb --ignore-existing docconv/docconv-quarantine docconv/docconv-inputs docconv/docconv-outputs docconv/docconv-previews docconv/docconv-templates
 
   # ─── Gotenberg (Chromium + LibreOffice document conversion) ──
   gotenberg:

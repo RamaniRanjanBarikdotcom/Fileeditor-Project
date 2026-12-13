@@ -52,6 +52,16 @@ export function getAccessToken(): string | null {
 export function restoreAccessToken(): Promise<string | null> {
   const cached = getAccessToken();
   if (cached) return Promise.resolve(cached);
+  return refreshAccessToken();
+}
+
+/**
+ * Exchanges the refresh cookie for a new access token. Every caller in this
+ * tab shares one in-flight request: the cookie rotates on use, and the API
+ * treats a second request with the old cookie as token replay and ends the
+ * whole session.
+ */
+function refreshAccessToken(): Promise<string | null> {
   if (restorePromise) return restorePromise;
 
   restorePromise = fetch('/api/v1/auth/refresh', {
@@ -96,6 +106,7 @@ export async function fetchApi<T = any>(
   if (inMemoryAccessToken && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
   }
+  const tokenUsed = inMemoryAccessToken;
 
   // Include credentials for HttpOnly refresh cookies
   const fetchOptions: RequestInit = {
@@ -129,28 +140,19 @@ export async function fetchApi<T = any>(
     endpoint.includes('/auth/reset-password');
 
   if (response.status === 401 && !isAnonymousEndpoint) {
-    try {
-      const refreshRes = await fetch('/api/v1/auth/refresh', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'AppToolkitLabApp',
-        },
-        credentials: 'include',
-      });
-
-      if (refreshRes.ok) {
-        const refreshData = await refreshRes.json();
-        if (refreshData.data?.accessToken) {
-          setAccessToken(refreshData.data.accessToken);
-          headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
-          response = await fetch(url, { ...fetchOptions, headers });
-        }
-      } else {
-        // Refresh cookie is expired — clear everything and force re-login.
-        setAccessToken(null);
+    // Another call may have refreshed the session while this request was in
+    // flight; reuse that token instead of spending the refresh cookie again.
+    const current = getAccessToken();
+    const token = current && current !== tokenUsed ? current : await refreshAccessToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+      try {
+        response = await fetch(url, { ...fetchOptions, headers });
+      } catch {
+        // Keep the 401 response; the caller reports it.
       }
-    } catch {
+    } else if (getAccessToken() === tokenUsed) {
+      // The refresh cookie is expired or revoked: sign out locally.
       setAccessToken(null);
     }
   }

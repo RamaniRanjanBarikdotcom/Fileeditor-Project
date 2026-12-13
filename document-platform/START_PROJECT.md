@@ -3,21 +3,18 @@
 > Choose exactly one runtime mode. Do not run `node:dev` and `docker:up` at the same time because
 > both try to use ports 5173 and 4201.
 
-Project directory:
-
-```bash
-cd "/Users/ramani/Documents/file editor project/document-platform"
-```
-
 ## Recommended local start
 
-Docker supplies every required database, queue, storage and conversion service:
+Start Docker Desktop and run these commands from the Git repository root. The containers supply Node.js, PostgreSQL, Redis, S3-compatible storage, and the conversion engines.
 
 ```bash
-corepack pnpm docker:up
+cd document-platform
+test -f .env || (umask 077; cp .env.example .env)
+docker compose up -d --build --wait
+curl -fsS http://localhost:4201/api/v1/health/ready
 ```
 
-Open <http://localhost:5173>. You do not need to run `node:dev` after this command.
+Open <http://localhost:5173>.
 
 ## Daily start without Docker
 
@@ -67,8 +64,8 @@ corepack pnpm hybrid:dev
 ## Stop commands
 
 - For a foreground Node.js process, press `Control+C` in its terminal.
-- To stop AppToolkitLab Docker services, run:
+- To stop AppToolkitLab Docker services, run this command from `document-platform`.
 
 ```bash
-corepack pnpm docker:down
+docker compose down
 ```

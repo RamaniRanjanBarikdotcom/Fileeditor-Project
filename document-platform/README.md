@@ -114,7 +114,9 @@ _(Note: For a real production server, you might want to run the 3 apps using a p
 
 ## 4. Fully Docker-based
 
-To run the entire stack inside Docker (useful for quick testing on any machine).
+Start Docker Desktop and follow [the local startup commands](START_PROJECT.md) to run the entire stack without host Node.js. The `minio` Compose service uses the MinIO-compatible Silo image for local S3 storage.
+
+If Node.js and Corepack are installed, the workspace scripts also provide startup and log commands.
 
 ```bash
 # Build the current source, start everything, and wait for health checks
