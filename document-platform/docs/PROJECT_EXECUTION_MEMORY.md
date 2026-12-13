@@ -1821,3 +1821,15 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Corrected §5.3 defaults using the current controllers and services. Document tools, store, and assistant conversations remain available by membership where they have no role check. Existing billing reads and legacy Blog Studio checkout also use membership. Blog Studio ordinary actions and logs remain available to viewers, and destination sync stays under owner/admin destination management. Inventory receipt cancellation stays owner/admin-only, while receiving stock still requires purchasing. Invoice contact/item CSV exports are distinct from imports because views and exports are readable by viewers. Invoice payment deletion stays owner/admin-only.
 - The Phase 2 viewer-write example must distinguish ordinary Blog Studio and document-tool actions from actions denied by their current guards, per the user's §5.3 compatibility instruction. Phase 1 makes no API authorization change.
 - `corepack pnpm --filter @docconv/app-registry test`: 5/5, including the compile-time permission key contract. `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test`: passed (162/162). `corepack pnpm audit --prod`: no known vulnerabilities. `git diff --cached --check`: pass.
+
+### ACC-102 — Access control schema and M1 migration
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §6.
+
+The migration test will apply the existing migrations, insert representative legacy-role records, then apply M1 and verify the backfills and uniqueness constraints. The audit-log table changes belong to M2.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Added M1 and its Prisma models. SQL runs in one transaction, creates five system templates, maps all four legacy tenant roles, backfills super admins and support staff, and enforces uniqueness of global role keys. Existing fields and migration files were preserved.
+- `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed fresh, adopted, and representative pre-M1-to-current backfill paths. The initial test failed with “M1 migration is missing” as expected. Two later attempts exposed a reserved alias and Prisma's omission of the constraint name in raw error details. The final test obtains PostgreSQL's exact constraint diagnostics directly and verifies the named partial index.
+- `corepack pnpm db:generate`, `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (55/55), and `corepack pnpm test` (162/162): passed. `git diff --cached --check`: pass.

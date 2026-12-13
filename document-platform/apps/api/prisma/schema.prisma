@@ -337,6 +337,11 @@ model User {
   blogCsvImports          BlogCsvImport[]          @relation("BlogCsvImportCreator")
   blogNotifications       BlogNotification[]
 
+  isSuperAdmin            Boolean                  @default(false) @map("is_super_admin")
+  accessVersion           Int                      @default(1) @map("access_version")
+  tokensValidAfter        DateTime?                @map("tokens_valid_after") // access tokens issued before this are rejected (force sign-out)
+  platformRoleAssignments PlatformRoleAssignment[]
+
   @@map("users")
 }
 
@@ -354,6 +359,8 @@ model RefreshSession {
   createdAt DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  activeOrganizationId String? @map("active_organization_id") // remembers the selected tenant across refreshes
 
   @@index([userId])
   @@index([familyId])
@@ -463,6 +470,15 @@ model Organization {
   invWarehouses           InvWarehouse[]
   invRecurringProfiles    InvRecurringProfile[]
 
+  status          TenantStatus               @default(ACTIVE)
+  suspendedAt     DateTime?                  @map("suspended_at")
+  suspendedReason String?                    @map("suspended_reason")
+  accessVersion   Int                        @default(1) @map("access_version")
+  tenantApps      TenantApp[]
+  tenantOverrides TenantPermissionOverride[]
+  roles           Role[]
+  invites         OrganizationInvite[]
+
   @@map("organizations")
 }
 
@@ -475,6 +491,12 @@ model OrganizationMember {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status          MemberStatus               @default(ACTIVE)
+  invitedByUserId String?                    @map("invited_by_user_id")
+  updatedAt       DateTime                   @default(now()) @updatedAt @map("updated_at")
+  memberRoles     MemberRole[]
+  overrides       MemberPermissionOverride[]
 
   @@unique([organizationId, userId])
   @@map("organization_members")
@@ -2187,4 +2209,278 @@ model InvRecurringProfile {
   @@index([active, nextRunOn])
   @@index([organizationId])
   @@map("inv_recurring_profiles")
+}
+
+enum PermissionScope {
+  PLATFORM
+  TENANT
+}
+
+enum PermissionRisk {
+  LOW
+  HIGH
+}
+
+enum AccessAppStatus {
+  ACTIVE
+  BETA
+  RETIRED
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION
+}
+
+enum TenantAppStatus {
+  ENABLED
+  DISABLED
+}
+
+enum TenantAppSource {
+  DEFAULT
+  PLAN
+  MANUAL
+}
+
+enum GrantEffect {
+  ALLOW
+  DENY
+}
+
+enum RoleBundle {
+  NONE
+  ALL_IN_CEILING
+  ALL_GRANTABLE_IN_CEILING
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum AuditCategory {
+  SECURITY
+  ACCESS
+  ACTIVITY
+  DENIED
+  SYSTEM
+}
+
+enum AuditActorType {
+  ANONYMOUS
+  USER
+  PLATFORM_STAFF
+  SUPER_ADMIN
+  SYSTEM
+  API_KEY
+}
+
+enum AuditOutcome {
+  ALLOWED
+  DENIED
+  FAILED
+}
+
+model AccessApp {
+  key            String          @id @db.VarChar(40)
+  name           String
+  description    String?
+  status         AccessAppStatus @default(ACTIVE)
+  isCore         Boolean         @default(false) @map("is_core")
+  defaultEnabled Boolean         @default(false) @map("default_enabled")
+  manifestHash   String          @map("manifest_hash") @db.VarChar(64)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  permissions Permission[]
+  tenantApps  TenantApp[]
+
+  @@map("access_apps")
+}
+
+model Permission {
+  key                        String          @id @db.VarChar(120)
+  appKey                     String          @map("app_key") @db.VarChar(40)
+  scope                      PermissionScope
+  description                String
+  risk                       PermissionRisk  @default(LOW)
+  grantable                  Boolean         @default(true)
+  planFeature                String?         @map("plan_feature") @db.VarChar(60)
+  blockedDuringImpersonation Boolean         @default(false) @map("blocked_during_impersonation")
+  deprecatedAt               DateTime?       @map("deprecated_at")
+  createdAt                  DateTime        @default(now()) @map("created_at")
+  updatedAt                  DateTime        @updatedAt @map("updated_at")
+
+  app             AccessApp                  @relation(fields: [appKey], references: [key], onDelete: Restrict)
+  rolePermissions RolePermission[]
+  memberOverrides MemberPermissionOverride[]
+  tenantOverrides TenantPermissionOverride[]
+
+  @@index([appKey])
+  @@map("permissions")
+}
+
+model TenantApp {
+  id                 String          @id @default(uuid())
+  organizationId     String          @map("organization_id")
+  appKey             String          @map("app_key") @db.VarChar(40)
+  status             TenantAppStatus @default(ENABLED)
+  source             TenantAppSource
+  saasSubscriptionId String?         @map("saas_subscription_id")
+  expiresAt          DateTime?       @map("expires_at")
+  changedByUserId    String?         @map("changed_by_user_id")
+  reason             String?
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  app          AccessApp    @relation(fields: [appKey], references: [key], onDelete: Restrict)
+
+  @@unique([organizationId, appKey])
+  @@index([appKey, status])
+  @@map("tenant_apps")
+}
+
+/// Super admin adjustments to one tenant's ceiling (ALLOW adds a permission, DENY removes one).
+model TenantPermissionOverride {
+  id              String      @id @default(uuid())
+  organizationId  String      @map("organization_id")
+  permissionKey   String      @map("permission_key") @db.VarChar(120)
+  effect          GrantEffect
+  reason          String
+  createdByUserId String      @map("created_by_user_id")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permission   Permission   @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@unique([organizationId, permissionKey])
+  @@map("tenant_permission_overrides")
+}
+
+model Role {
+  id              String          @id @default(uuid())
+  organizationId  String?         @map("organization_id") // NULL = platform role or system template
+  scope           PermissionScope
+  key             String          @db.VarChar(60)
+  name            String          @db.VarChar(80)
+  description     String?
+  isSystem        Boolean         @default(false) @map("is_system")
+  bundle          RoleBundle      @default(NONE)
+  createdByUserId String?         @map("created_by_user_id")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+  deletedAt       DateTime?       @map("deleted_at")
+
+  organization        Organization?            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions         RolePermission[]
+  memberRoles         MemberRole[]
+  platformAssignments PlatformRoleAssignment[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId, deletedAt])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId        String @map("role_id")
+  permissionKey String @map("permission_key") @db.VarChar(120)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@id([roleId, permissionKey])
+  @@index([permissionKey])
+  @@map("role_permissions")
+}
+
+model MemberRole {
+  id              String    @id @default(uuid())
+  membershipId    String    @map("membership_id")
+  roleId          String    @map("role_id")
+  grantedByUserId String?   @map("granted_by_user_id") // NULL = system/backfill/super admin via CLI
+  expiresAt       DateTime? @map("expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  membership OrganizationMember @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role               @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, roleId])
+  @@index([roleId])
+  @@index([grantedByUserId])
+  @@map("member_roles")
+}
+
+model MemberPermissionOverride {
+  id              String      @id @default(uuid())
+  membershipId    String      @map("membership_id")
+  permissionKey   String      @map("permission_key") @db.VarChar(120)
+  effect          GrantEffect
+  grantedByUserId String?     @map("granted_by_user_id")
+  reason          String?
+  expiresAt       DateTime?   @map("expires_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  membership OrganizationMember @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  permission Permission         @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@unique([membershipId, permissionKey])
+  @@index([grantedByUserId])
+  @@map("member_permission_overrides")
+}
+
+model PlatformRoleAssignment {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  roleId          String    @map("role_id")
+  grantedByUserId String?   @map("granted_by_user_id")
+  expiresAt       DateTime? @map("expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([grantedByUserId])
+  @@map("platform_role_assignments")
+}
+
+model OrganizationInvite {
+  id               String    @id @default(uuid())
+  organizationId   String    @map("organization_id")
+  email            String // store lower-cased
+  roleIds          String[]  @map("role_ids")
+  tokenHash        String    @unique @map("token_hash") // sha256 of the random token
+  invitedByUserId  String    @map("invited_by_user_id")
+  expiresAt        DateTime  @map("expires_at")
+  acceptedAt       DateTime? @map("accepted_at")
+  acceptedByUserId String?   @map("accepted_by_user_id")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@map("organization_invites")
+}
+
+model ImpersonationSession {
+  id             String    @id @default(uuid())
+  actorUserId    String    @map("actor_user_id") // the super admin
+  targetUserId   String    @map("target_user_id")
+  organizationId String    @map("organization_id")
+  reason         String
+  startedAt      DateTime  @default(now()) @map("started_at")
+  expiresAt      DateTime  @map("expires_at")
+  endedAt        DateTime? @map("ended_at")
+  ipAddress      String?   @map("ip_address")
+  userAgent      String?   @map("user_agent")
+
+  @@index([actorUserId, startedAt])
+  @@index([targetUserId, startedAt])
+  @@index([organizationId, startedAt])
+  @@map("impersonation_sessions")
 }
