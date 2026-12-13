@@ -94,6 +94,13 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     }
   }
 
+  const enforcement = env.ACCESS_ENFORCEMENT ?? 'shadow';
+  if (!['off', 'shadow', 'enforce'].includes(enforcement)) {
+    errors.push('ACCESS_ENFORCEMENT must be off, shadow, or enforce.');
+  } else if (isProduction && enforcement === 'off') {
+    errors.push('ACCESS_ENFORCEMENT cannot be off in production.');
+  }
+
   const accessCacheTtl = env.ACCESS_CACHE_TTL_SECONDS;
   if (accessCacheTtl !== undefined && (!/^\d+$/.test(accessCacheTtl) ||
       !Number.isSafeInteger(Number(accessCacheTtl)) || Number(accessCacheTtl) < 1)) {

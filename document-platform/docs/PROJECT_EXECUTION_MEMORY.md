@@ -1899,3 +1899,18 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 ### Phase 1 acceptance
 
 Status: `IMPLEMENTED` pending the hosted live regression run. The isolated API proved the four tenant-role access responses (7/7 HTTP tests), the evaluator has 55 passing tests, and the local full suite and migration fixture pass.
+
+Status: `VERIFIED` (2026-12-13 Asia/Kolkata). [Phase 1 draft pull request](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/2) and its [successful hosted acceptance run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49138206057) on `d8e16fd` passed install, lint, typecheck, build, unit tests (221/221), visual (1/1), production audit (zero findings), migration fixtures, integration (52/52), baseline conversions (7/7), memory (8/8), queue-disabled startup (1/1), and both smoke conversions. The hosted integration total includes the seven new permission discovery checks. ACC-101 through ACC-107 are verified.
+
+### ACC-201 — Install shadow-mode access guards
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§9.1–9.3 and 18.
+
+The current optional JWT guard rejects invalid supplied credentials. Shadow mode must preserve that behavior and the order of existing role checks. Use the same safe credential handling in enforce mode.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Registered authentication, tenant, and permission guards around the existing feature and CSRF checks. Shadow records denials in the existing audit table and lets legacy authorization decide the response. In enforce mode, missing rules deny access. The tenant and permission context uses verified JWT claims and server-side versions. No permission list was added to JWTs.
+- Existing invalid-credential rejection on optional JWT routes is preserved. Revocation and impersonation validation are covered independently. The new permission decorators will be attached to routes in ACC-202.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (122/122), and `corepack pnpm test` (229/229): passed. The eight guard cases exercise mode behavior, scope source, typed errors, and boot validation.
+- `ACCESS_ENFORCEMENT=shadow` on the loopback API with `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs`: 7/7.

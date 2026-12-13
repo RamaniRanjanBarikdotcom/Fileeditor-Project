@@ -28,6 +28,7 @@ export class RequestContext {
     const incomingId = req.get('X-Request-Id');
     const requestId = incomingId && uuid.test(incomingId) ? incomingId : randomUUID();
     res.setHeader('X-Request-Id', requestId);
+    res.setHeader('X-Access-Version', '0.0');
     storage.run({ requestId, ip: req.ip, userAgent: req.get('User-Agent') }, next);
   }
 

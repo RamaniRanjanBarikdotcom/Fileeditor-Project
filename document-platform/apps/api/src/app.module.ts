@@ -6,6 +6,9 @@ import { APP_GUARD } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
 import { AccessModule } from './access/access.module';
+import { AuthenticationGuard } from './access/guards/authentication.guard';
+import { PermissionGuard } from './access/guards/permission.guard';
+import { TenantContextGuard } from './access/guards/tenant-context.guard';
 import { MeModule } from './me/me.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -106,6 +109,8 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
     },
+    { provide: APP_GUARD, useClass: AuthenticationGuard },
+    { provide: APP_GUARD, useClass: TenantContextGuard },
     {
       provide: APP_GUARD,
       useClass: FeatureFlagsGuard,
@@ -114,6 +119,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
       provide: APP_GUARD,
       useClass: CsrfOriginGuard,
     },
+    { provide: APP_GUARD, useClass: PermissionGuard },
     {
       provide: APP_GUARD,
       useClass: PlatformRolesGuard,

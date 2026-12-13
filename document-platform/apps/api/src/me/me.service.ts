@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { APP_MANIFESTS, PERMISSION_KEYS, getPermission } from '@docconv/app-registry';
 import { AccessService } from '../access/access.service';
+import type { AccessContext } from '../access/access-context';
 import { AccessError } from '../access/errors';
 import { PrismaService } from '../common/prisma.service';
 
@@ -9,6 +10,7 @@ export interface MePrincipal {
   orgId?: string;
   isSuperAdmin: boolean;
   accessVersion: number;
+  impersonation?: AccessContext['impersonation'];
 }
 
 @Injectable()
@@ -20,6 +22,7 @@ export class MeService {
     const [context, user, tenant] = await Promise.all([
       this.access.resolve(principal.userId, organizationId, {
         allowInactiveTenant: true,
+        impersonation: principal.impersonation,
         principal: {
           id: principal.userId,
           status: 'ACTIVE',

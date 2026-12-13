@@ -2,6 +2,8 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import type { PermissionKey } from '@docconv/app-registry';
 
 const accessErrors = {
+  ROUTE_HAS_NO_ACCESS_RULE: [HttpStatus.FORBIDDEN, 'Access to this route is unavailable.'],
+  SESSION_REVOKED: [HttpStatus.UNAUTHORIZED, 'Your session ended. Sign in again.'],
   AUTH_REQUIRED: [HttpStatus.UNAUTHORIZED, 'Sign in to continue.'],
   TENANT_REQUIRED: [HttpStatus.BAD_REQUEST, 'Select an active workspace.'],
   TENANT_SUSPENDED: [HttpStatus.FORBIDDEN, 'This workspace is suspended.'],
@@ -15,8 +17,8 @@ const accessErrors = {
 export type AccessErrorCode = keyof typeof accessErrors;
 
 export class AccessError extends HttpException {
-  constructor(code: AccessErrorCode, permission?: PermissionKey) {
-    const [statusCode, message] = accessErrors[code];
-    super({ statusCode, code, message, ...(permission && { permission }) }, statusCode);
+  constructor(readonly accessCode: AccessErrorCode, permission?: PermissionKey) {
+    const [statusCode, message] = accessErrors[accessCode];
+    super({ statusCode, code: accessCode, message, ...(permission && { permission }) }, statusCode);
   }
 }

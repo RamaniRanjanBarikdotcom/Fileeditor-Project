@@ -14,6 +14,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { TenantAppsService } from '../access/tenant-apps.service';
+import { AccessError } from '../access/errors';
 import { PlatformRole, SubscriptionStatus, UserStatus } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
@@ -99,6 +100,8 @@ export interface JwtPayload {
   email: string;
   platformRole: PlatformRole;
   orgId?: string; // active organization
+  iat?: number;
+  imp?: { sid: string; act: string };
 }
 
 // ─── Auth Service ────────────────────────────────────────────
@@ -512,6 +515,11 @@ export class AuthService {
       return null;
     }
 
+    if (user.tokensValidAfter &&
+      (typeof payload.iat !== 'number' || payload.iat * 1000 < user.tokensValidAfter.getTime())) {
+      throw new AccessError('SESSION_REVOKED');
+    }
+    const impersonation = payload.imp ? await this.validateImpersonation(payload, user.isSuperAdmin) : undefined;
     return {
       userId: user.id,
       email: user.email,
@@ -520,7 +528,46 @@ export class AuthService {
       isSuperAdmin: user.isSuperAdmin,
       accessVersion: user.accessVersion,
       tokensValidAfter: user.tokensValidAfter,
+      impersonation,
     };
+  }
+
+
+  private async validateImpersonation(payload: JwtPayload, targetIsSuperAdmin: boolean) {
+    const claim = payload.imp;
+    if (!claim || typeof claim.sid !== 'string' || typeof claim.act !== 'string' ||
+      !payload.orgId || targetIsSuperAdmin) {
+      throw new AccessError('AUTH_REQUIRED');
+    }
+    const now = new Date();
+    const [session, actor, targetPlatformRoles] = await Promise.all([
+      this.prisma.impersonationSession.findFirst({
+        where: {
+          id: claim.sid, actorUserId: claim.act, targetUserId: payload.sub, organizationId: payload.orgId,
+          endedAt: null, expiresAt: { gt: now },
+        },
+        select: { id: true, actorUserId: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: claim.act },
+        select: { isSuperAdmin: true, status: true, tokensValidAfter: true },
+      }),
+      this.prisma.platformRoleAssignment.count({
+        where: {
+          userId: payload.sub,
+          role: { scope: 'PLATFORM', deletedAt: null },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+      }),
+    ]);
+    if (!session || !actor?.isSuperAdmin || actor.status !== 'ACTIVE' || targetPlatformRoles > 0) {
+      throw new AccessError('SESSION_REVOKED');
+    }
+    if (actor.tokensValidAfter &&
+      (typeof payload.iat !== 'number' || payload.iat * 1000 < actor.tokensValidAfter.getTime())) {
+      throw new AccessError('SESSION_REVOKED');
+    }
+    return { sessionId: session.id, actorUserId: session.actorUserId };
   }
 
   // ─── Private Helpers ────────────────────────────────────────

@@ -1088,7 +1088,7 @@ providers: [
 
 **`AuthenticationGuard`**
 
-- Reads `ACCESS_RULE`. For `public` without `optionalAuth`, skip authentication. For `public` with `optionalAuth`, authenticate if a bearer token is present and ignore failures (today's `OptionalJwtAuthGuard` behaviour). Otherwise require a valid JWT (today's `JwtAuthGuard`, which uses `JwtStrategy.validate`).
+- Reads `ACCESS_RULE`. For `public` without `optionalAuth`, skip authentication. For `public` with `optionalAuth`, authenticate if credentials are supplied, and reject invalid credentials. Genuinely anonymous requests remain allowed (the existing `OptionalJwtAuthGuard` behavior). Otherwise require a valid JWT (today's `JwtAuthGuard`, which uses `JwtStrategy.validate`).
 - Reject tokens with `iat < users.tokens_valid_after` (401 `SESSION_REVOKED`).
 - Accept impersonation tokens (section 11.3) and put the impersonation data on the request.
 
