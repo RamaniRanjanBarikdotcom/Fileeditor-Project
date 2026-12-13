@@ -496,7 +496,8 @@ export class AuthService {
   async validateUser(payload: JwtPayload) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, status: true, platformRole: true },
+      select: { id: true, email: true, status: true, platformRole: true,
+        isSuperAdmin: true, accessVersion: true, tokensValidAfter: true },
     });
 
     if (!user || user.status !== UserStatus.ACTIVE) {
@@ -508,6 +509,9 @@ export class AuthService {
       email: user.email,
       platformRole: user.platformRole,
       orgId: payload.orgId,
+      isSuperAdmin: user.isSuperAdmin,
+      accessVersion: user.accessVersion,
+      tokensValidAfter: user.tokensValidAfter,
     };
   }
 

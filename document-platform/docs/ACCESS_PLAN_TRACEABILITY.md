@@ -12,7 +12,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-102 | Prisma schema changes and migration M1 (section 6) including backfill SQL. Extend `scripts/test-migrations.mjs`. | 18 | ACC-102 | Prisma schema, `20261213021845_access_control_core/migration.sql`, `scripts/test-migrations.mjs` | Local `corepack pnpm test:migrations` 3 paths, full suite 162/162 | VERIFIED |
 | ACC-103 | `CatalogSyncService` (section 5.4) and the startup `tenant_apps` backfill. | 18 | ACC-103 | API access module and `scripts/test-migrations.mjs` | Local `corepack pnpm test:migrations` concurrent sync, idempotence, backfill and authorization data checks, full suite 162/162 | VERIFIED |
 | ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | API `access/request-context.ts`, `main.ts` | `corepack pnpm --filter @docconv/api test` 59/59, request context 4/4, full suite 166/166 | VERIFIED |
-| ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | — | — | PLANNED |
+| ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | API access, ceiling, and cache services | `corepack pnpm --filter @docconv/api test` 114/114, full suite 221/221, PostgreSQL evaluation via `test:migrations` | VERIFIED |
 | ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | — | — | PLANNED |
 | ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | — | — | PLANNED |
 | ACC-201 | `AuthenticationGuard`, `TenantContextGuard`, `PermissionGuard` with `ACCESS_ENFORCEMENT` modes; env validation. Until migration M2, store DENIED events in the existing `audit_logs` columns (`action = 'access.denied'`, details in `metadata_json`). | 18 | ACC-201 | — | — | PLANNED |
@@ -328,7 +328,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | SEC-14 | `ACCESS_ENFORCEMENT=off` and `RLS_ENABLED=false` are rejected or flagged in production by `env.validator.ts` once those phases are complete. | 20 | ACC-201 / ACC-603 | — | — | PLANNED |
 | SEC-15 | Database roles follow least privilege (Phase 6). | 20 | ACC-603 | — | — | PLANNED |
 | `ACCESS_ENFORCEMENT` | Permission guard mode (section 9.2). Default `shadow` in development during Phase 2, then `enforce`; must be `enforce` in production. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-201 | — | — | PLANNED |
-| `ACCESS_CACHE_TTL_SECONDS` | Access context cache lifetime. Default `300`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-105 | — | — | PLANNED |
+| `ACCESS_CACHE_TTL_SECONDS` | Access context cache lifetime. Default `300`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-105 | `.env.example`, `docker-compose.yml`, `env.validator.ts` | `docker compose config --quiet` and boot TTL tests in `access-evaluation.test.cjs` | VERIFIED |
 | `ACCESS_GRANT_CASCADE` | Cascade revocation (section 8.4). Default `true`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-302 | — | — | PLANNED |
 | `AUDIT_RETENTION_DAYS` | ACTIVITY/DENIED/SYSTEM retention. Default `365`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-601 | — | — | PLANNED |
 | `AUDIT_SECURITY_RETENTION_DAYS` | SECURITY/ACCESS retention. Default `730`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-601 | — | — | PLANNED |

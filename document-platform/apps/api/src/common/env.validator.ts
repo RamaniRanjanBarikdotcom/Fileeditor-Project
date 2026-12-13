@@ -94,6 +94,12 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     }
   }
 
+  const accessCacheTtl = env.ACCESS_CACHE_TTL_SECONDS;
+  if (accessCacheTtl !== undefined && (!/^\d+$/.test(accessCacheTtl) ||
+      !Number.isSafeInteger(Number(accessCacheTtl)) || Number(accessCacheTtl) < 1)) {
+    errors.push('ACCESS_CACHE_TTL_SECONDS must be a positive integer.');
+  }
+
   // Topology-aware Trust Proxy validation
   let trustProxy: string | number | boolean = 'loopback, linklocal, uniquelocal';
   if (env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '') {

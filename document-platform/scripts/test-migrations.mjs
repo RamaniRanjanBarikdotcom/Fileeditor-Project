@@ -148,6 +148,68 @@ async function checkAccessCatalog(client) {
   assert.ok(support.permissions.every(({ permissionKey }) => permissionKey.endsWith('.read')));
 }
 
+async function checkAccessEvaluation(client, url) {
+  const { ConfigService } = requireFromApi('@nestjs/config');
+  const { AccessService } = requireFromApi('./dist/access/access.service.js');
+  const { AccessCacheService } = requireFromApi('./dist/access/access-cache.service.js');
+  const { CeilingService } = requireFromApi('./dist/access/ceiling.service.js');
+  const { FeatureFlagsService } = requireFromApi('./dist/feature-flags/feature-flags.service.js');
+  const { SaasEntitlementsService } = requireFromApi('./dist/saas-plans/saas-entitlements.service.js');
+  run('corepack', ['pnpm', '--filter', '@docconv/api', 'exec', 'prisma', 'db', 'seed'], url);
+  const config = new ConfigService({ NODE_ENV: 'development', FEATURE_INVOICING: 'true' });
+  const cache = new AccessCacheService({ isEnabled: () => false }, config);
+  const access = new AccessService(client, new CeilingService(
+    new FeatureFlagsService(config), new SaasEntitlementsService(client), config,
+  ), cache);
+  const denyCode = (code) => (error) => error.getResponse().code === code;
+
+  const superAdmin = await access.resolve('owner', 'fixture');
+  const viewer = await access.resolve('viewer', 'fixture');
+  assert.equal(access.can('invoice.documents.read', superAdmin), true, 'super admin bypasses a manual tenant disable');
+  assert.equal(access.can('invoice.documents.read', viewer), false, 'viewer has no access to disabled app');
+  assert.equal(access.reasonFor(viewer, ['invoice.documents.read']), 'APP_DISABLED');
+  await client.$transaction([
+    client.tenantApp.update({
+      where: { organizationId_appKey: { organizationId: 'fixture', appKey: 'invoice' } },
+      data: { status: 'ENABLED' },
+    }),
+    client.organization.update({ where: { id: 'fixture' }, data: { accessVersion: { increment: 1 } } }),
+    client.user.update({ where: { id: 'owner' }, data: { isSuperAdmin: false, accessVersion: { increment: 1 } } }),
+  ]);
+  const [owner, admin, member, updatedViewer] = await Promise.all(
+    ['owner', 'admin', 'member', 'viewer'].map((id) => access.resolve(id, 'fixture')),
+  );
+  assert.equal(access.can('tenant.ownership.transfer', owner), true);
+  assert.equal(access.can('tenant.ownership.transfer', admin), false);
+  assert.equal(access.can('invoice.documents.void', admin), true);
+  assert.equal(access.can('invoice.documents.issue', member), true);
+  assert.equal(access.can('invoice.documents.void', member), false);
+  assert.equal(access.can('invoice.documents.issue', updatedViewer), false);
+  assert.equal(access.can('invoice.documents.read', updatedViewer), true);
+  assert.equal(access.can('platform.tenants.read', admin), true);
+  assert.equal(access.can('platform.tenants.suspend', admin), false);
+  assert.equal(access.can('invoice.purchases.manage', member), false, 'free plan lacks purchasing');
+  assert.ok((await access.explain('viewer', 'fixture')).some(({ key, allowed, roleKeys }) =>
+    key === 'invoice.documents.read' && allowed && roleKeys.includes('viewer')));
+
+  await client.$transaction([
+    client.memberPermissionOverride.createMany({
+      data: [
+        { membershipId: 'member', permissionKey: 'invoice.documents.issue', effect: 'DENY' },
+        { membershipId: 'viewer', permissionKey: 'invoice.documents.issue', effect: 'ALLOW', expiresAt: new Date(0) },
+      ],
+    }),
+    client.organization.update({ where: { id: 'fixture' }, data: { accessVersion: { increment: 1 } } }),
+  ]);
+  assert.equal(access.can('invoice.documents.issue', await access.resolve('member', 'fixture')), false);
+  assert.equal(access.can('invoice.documents.issue', await access.resolve('viewer', 'fixture')), false);
+  await client.organizationMember.update({ where: { id: 'member' }, data: { status: 'SUSPENDED' } });
+  await assert.rejects(access.resolve('member', 'fixture'), denyCode('MEMBERSHIP_SUSPENDED'));
+  await client.organization.update({ where: { id: 'fixture' }, data: { status: 'SUSPENDED' } });
+  await assert.rejects(access.resolve('viewer', 'fixture'), denyCode('TENANT_SUSPENDED'));
+  assert.equal(access.can('invoice.documents.read', await access.forSystem('fixture')), false);
+}
+
 async function checkAccessBackfill(url) {
   const schemaSnapshot = await mkdtemp(join(tmpdir(), 'access-migration-'));
   const client = new PrismaClient({ datasourceUrl: url });
@@ -229,6 +291,7 @@ async function checkAccessBackfill(url) {
       $test$
     `;
     await checkAccessCatalog(client);
+    await checkAccessEvaluation(client, url);
   } finally {
     await client.$disconnect();
     await rm(schemaSnapshot, { recursive: true, force: true });
@@ -263,7 +326,7 @@ try {
   await assertReady(adoptedUrl);
   await createDatabase(backfillName);
   await checkAccessBackfill(databaseUrl(backfillName));
-  console.log('Fresh and adopted database migrations, access backfill and catalog sync passed.');
+  console.log('Fresh and adopted database migrations, access backfill, catalog sync and access evaluation passed.');
 } finally {
   await dropDatabase(freshName).catch(() => undefined);
   await dropDatabase(adoptedName).catch(() => undefined);

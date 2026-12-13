@@ -1857,3 +1857,16 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Registered AsyncLocalStorage middleware before CORS, with validated inbound request IDs, an `X-Request-Id` response header, the configured Express client IP, and isolated system-work contexts.
 - `corepack pnpm --filter @docconv/api test`: 59/59. The four added cases cover valid inbound metadata, invalid/missing IDs, concurrent asynchronous request isolation, and restoring the caller after system work.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (166/166), and `git diff --cached --check`: pass.
+
+### ACC-105 — Access evaluation, tenant ceilings, and versioned cache
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§7.1–7.4 and 19.1.
+
+Tests cover tenant ceilings, role bundles, overrides, impersonation, default-denial reasons and cache expiry before these services are wired into the request pipeline.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Added permission resolution, tenant ceilings, typed denial reasons, system contexts, and Redis or bounded local LRU caching. Expiry clamps the cache deadline for time-limited grants, apps, and active plans. Version inputs and deployment flags enter every cache key. Permissions remain outside JWT claims.
+- `corepack pnpm --filter @docconv/api test`: 114/114, including 55 new access cases. `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (221/221), and `docker compose config --quiet`: passed.
+- `corepack pnpm test:migrations` against the disposable PostgreSQL 16.16 fixture: passed persisted owner/admin/member/viewer and platform support checks, disabled app behavior, plan features, cached version invalidation, expired grants, suspension, and permission explanations.
+- `ACCESS_CACHE_TTL_SECONDS` defaults to 300, appears in the local example and Compose, and rejects incorrect values at bootstrap.

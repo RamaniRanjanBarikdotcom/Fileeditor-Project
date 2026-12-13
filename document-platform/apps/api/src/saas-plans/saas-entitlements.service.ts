@@ -20,6 +20,7 @@ export interface ActivePlan {
   limits: PlanLimits;
   features: string[];
   subscriptionId: string | null;
+  expiresAt?: Date;
 }
 
 export function paymentRequired(message: string) {
@@ -75,6 +76,7 @@ export class SaasEntitlementsService {
       limits: (plan.limitsJson ?? {}) as PlanLimits,
       features: Array.isArray(plan.featuresJson) ? (plan.featuresJson as string[]) : [],
       subscriptionId: subscription?.id ?? null,
+      ...(subscription?.currentPeriodEnd && { expiresAt: subscription.currentPeriodEnd }),
     };
   }
 
