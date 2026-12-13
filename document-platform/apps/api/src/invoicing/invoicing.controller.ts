@@ -1,3 +1,4 @@
+import { Public, RequirePermission } from '../access/decorators';
 import {
   BadRequestException,
   Body,
@@ -84,22 +85,26 @@ export class InvoicingController {
   ) {}
 
   // Recurring invoices
+  @RequirePermission('invoice.recurring.read')
   @Get('recurring')
   async listRecurring(@Request() req: any) {
     return ok(await this.recurring.list(req.user.orgId));
   }
 
+  @RequirePermission('invoice.recurring.manage')
   @Post('recurring')
   async createRecurring(@Request() req: any, @Body() dto: RecurringProfileDto) {
     return ok(await this.recurring.create(req.user.userId, req.user.orgId, dto));
   }
 
+  @RequirePermission('invoice.recurring.manage')
   @Patch('recurring/:id')
   async updateRecurring(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RecurringProfileDto) {
     return ok(await this.recurring.update(req.user.userId, req.user.orgId, id, dto));
   }
 
   /** Creates the next invoice of a recurring profile immediately. */
+  @RequirePermission('invoice.recurring.manage')
   @Post('recurring/:id/run')
   async runRecurring(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     await this.recurring.assertOwned(req.user.userId, req.user.orgId, id);
@@ -107,12 +112,14 @@ export class InvoicingController {
     return ok({ created, profile: (await this.recurring.list(req.user.orgId)).find((profile) => profile.id === id) });
   }
 
+  @RequirePermission('invoice.recurring.manage')
   @Delete('recurring/:id')
   async deleteRecurring(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.recurring.remove(req.user.userId, req.user.orgId, id));
   }
 
   // Reports
+  @RequirePermission('invoice.reports.read')
   @Get('reports/gstr1')
   async gstr1(
     @Request() req: any,
@@ -126,6 +133,7 @@ export class InvoicingController {
     return spreadsheet(res, file, `GSTR-1-${period.from}-to-${period.to}.xlsx`);
   }
 
+  @RequirePermission('invoice.reports.read')
   @Get('reports/vat')
   async vatReport(
     @Request() req: any,
@@ -139,12 +147,14 @@ export class InvoicingController {
     return spreadsheet(res, file, `VAT-${period.from}-to-${period.to}.xlsx`);
   }
 
+  @RequirePermission('invoice.reports.read')
   @Get('reports/receivables')
   async receivables(@Request() req: any) {
     return ok(await this.reports.receivables(req.user.orgId));
   }
 
   /** Reference data for the editor: document types, templates, languages, regions. */
+  @RequirePermission('invoice.businesses.read')
   @Get('meta')
   meta() {
     return ok({
@@ -161,37 +171,44 @@ export class InvoicingController {
     });
   }
 
+  @RequirePermission('invoice.usage.read')
   @Get('usage')
   async usage(@Request() req: any) {
     return ok(await this.entitlements.summary(req.user.orgId, INVOICE_STUDIO_SLUG));
   }
 
   // Businesses
+  @RequirePermission('invoice.businesses.read')
   @Get('businesses')
   async listBusinesses(@Request() req: any) {
     return ok(await this.businesses.list(req.user.orgId));
   }
 
+  @RequirePermission('invoice.businesses.manage')
   @Post('businesses')
   async createBusiness(@Request() req: any, @Body() dto: BusinessDto) {
     return ok(await this.businesses.create(req.user.userId, req.user.orgId, dto));
   }
 
+  @RequirePermission('invoice.businesses.read')
   @Get('businesses/:id')
   async getBusiness(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.businesses.get(req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.businesses.manage')
   @Patch('businesses/:id')
   async updateBusiness(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: BusinessDto) {
     return ok(await this.businesses.update(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.businesses.manage')
   @Delete('businesses/:id')
   async archiveBusiness(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.businesses.archive(req.user.userId, req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.businesses.manage')
   @Post('businesses/:id/logo')
   @UseInterceptors(FileInterceptor('file', IMAGE_LIMIT))
   async logo(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file?: Express.Multer.File) {
@@ -199,6 +216,7 @@ export class InvoicingController {
     return ok(await this.businesses.setImage(req.user.userId, req.user.orgId, id, 'logo', file.buffer));
   }
 
+  @RequirePermission('invoice.businesses.manage')
   @Post('businesses/:id/signature')
   @UseInterceptors(FileInterceptor('file', IMAGE_LIMIT))
   async signature(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file?: Express.Multer.File) {
@@ -207,16 +225,19 @@ export class InvoicingController {
   }
 
   // Contacts
+  @RequirePermission('invoice.contacts.read')
   @Get('contacts')
   async listContacts(@Request() req: any, @Query('q') q?: string, @Query('type') type?: string, @Query('page') page?: string) {
     return ok(await this.contacts.list(req.user.orgId, { q, type, page }));
   }
 
+  @RequirePermission('invoice.contacts.export')
   @Get('contacts/export')
   async exportContacts(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     return csvFile(res, await this.contacts.exportCsv(req.user.orgId), 'contacts.csv');
   }
 
+  @RequirePermission('invoice.contacts.import_export')
   @Post('contacts/import')
   @UseInterceptors(FileInterceptor('file', CSV_LIMIT))
   async importContacts(@Request() req: any, @UploadedFile() file?: Express.Multer.File) {
@@ -224,42 +245,50 @@ export class InvoicingController {
     return ok(await this.contacts.importCsv(req.user.userId, req.user.orgId, file.buffer));
   }
 
+  @RequirePermission('invoice.contacts.read')
   @Get('contacts/:id')
   async getContact(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.contacts.get(req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.contacts.manage')
   @Post('contacts')
   async createContact(@Request() req: any, @Body() dto: ContactDto) {
     return ok(await this.contacts.create(req.user.userId, req.user.orgId, dto));
   }
 
+  @RequirePermission('invoice.contacts.manage')
   @Patch('contacts/:id')
   async updateContact(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ContactDto) {
     return ok(await this.contacts.update(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.contacts.manage')
   @Delete('contacts/:id')
   async archiveContact(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.contacts.archive(req.user.userId, req.user.orgId, id));
   }
 
   // Items
+  @RequirePermission('invoice.items.read')
   @Get('items')
   async listItems(@Request() req: any, @Query('q') q?: string, @Query('kind') kind?: string, @Query('page') page?: string) {
     return ok(await this.items.list(req.user.orgId, { q, kind, page }));
   }
 
+  @RequirePermission('invoice.items.read')
   @Get('items/lookup')
   async lookupItem(@Request() req: any, @Query('code') code = '') {
     return ok(await this.items.lookup(req.user.orgId, code));
   }
 
+  @RequirePermission('invoice.items.export')
   @Get('items/export')
   async exportItems(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     return csvFile(res, await this.items.exportCsv(req.user.orgId), 'products.csv');
   }
 
+  @RequirePermission('invoice.items.import_export')
   @Post('items/import')
   @UseInterceptors(FileInterceptor('file', CSV_LIMIT))
   async importItems(@Request() req: any, @UploadedFile() file?: Express.Multer.File) {
@@ -267,21 +296,25 @@ export class InvoicingController {
     return ok(await this.items.importCsv(req.user.userId, req.user.orgId, file.buffer));
   }
 
+  @RequirePermission('invoice.items.read')
   @Get('items/:id')
   async getItem(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.items.get(req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.items.manage')
   @Post('items')
   async createItem(@Request() req: any, @Body() dto: ItemDto) {
     return ok(await this.items.create(req.user.userId, req.user.orgId, dto));
   }
 
+  @RequirePermission('invoice.items.manage')
   @Patch('items/:id')
   async updateItem(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ItemDto) {
     return ok(await this.items.update(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.items.manage')
   @Delete('items/:id')
   async archiveItem(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.items.archive(req.user.userId, req.user.orgId, id));
@@ -297,63 +330,75 @@ export class DocumentsController {
     private readonly email: TransactionalEmailService,
   ) {}
 
+  @RequirePermission('invoice.documents.read')
   @Get('summary')
   async summary(@Request() req: any) {
     return ok(await this.documents.summary(req.user.orgId));
   }
 
+  @RequirePermission('invoice.documents.read')
   @Get()
   async list(@Request() req: any, @Query() query: Record<string, string>) {
     return ok(await this.documents.list(req.user.orgId, query));
   }
 
+  @RequirePermission('invoice.documents.create')
   @Post()
   async create(@Request() req: any, @Body() dto: SaveDocumentDto) {
     return ok(await this.documents.createDraft(req.user.userId, req.user.orgId, dto));
   }
 
   /** Live preview of unsaved editor contents. */
+  @RequirePermission('invoice.documents.create')
   @Post('preview')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async preview(@Request() req: any, @Body() dto: SaveDocumentDto) {
     return ok(await this.documents.preview(req.user.orgId, dto));
   }
 
+  @RequirePermission('invoice.documents.read')
   @Get(':id')
   async get(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.documents.get(req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.documents.create')
   @Put(':id')
   async update(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SaveDocumentDto) {
     return ok(await this.documents.updateDraft(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.documents.create')
   @Delete(':id')
   async remove(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.documents.deleteDraft(req.user.userId, req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.documents.issue')
   @Post(':id/issue')
   async issue(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: IssueDocumentDto) {
     return ok(await this.documents.issue(req.user.userId, req.user.orgId, id, dto.idempotencyKey));
   }
 
+  @RequirePermission('invoice.documents.void')
   @Post(':id/void')
   async void(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidDocumentDto) {
     return ok(await this.documents.void(req.user.userId, req.user.orgId, id, dto.reason));
   }
 
+  @RequirePermission('invoice.documents.create')
   @Post(':id/convert')
   async convert(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertDocumentDto) {
     return ok(await this.documents.convert(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.payments.record')
   @Post(':id/payments')
   async addPayment(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto) {
     return ok(await this.documents.addPayment(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.payments.delete')
   @Delete(':id/payments/:paymentId')
   async deletePayment(
     @Request() req: any,
@@ -363,11 +408,13 @@ export class DocumentsController {
     return ok(await this.documents.deletePayment(req.user.userId, req.user.orgId, id, paymentId));
   }
 
+  @RequirePermission('invoice.documents.read')
   @Get(':id/html')
   async html(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok({ html: await this.documents.html(req.user.orgId, id) });
   }
 
+  @RequirePermission('invoice.documents.read')
   @Get(':id/pdf')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async pdf(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
@@ -377,21 +424,25 @@ export class DocumentsController {
   }
 
   /** Signed link to the archived legal copy (with its SHA-256). */
+  @RequirePermission('invoice.documents.read')
   @Get(':id/original')
   async original(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.documents.originalPdfUrl(req.user.userId, req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.documents.read')
   @Get(':id/share-links')
   async shareLinks(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.documents.listShareLinks(req.user.orgId, id));
   }
 
+  @RequirePermission('invoice.documents.share')
   @Post(':id/share-links')
   async share(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ShareLinkDto) {
     return ok(await this.documents.createShareLink(req.user.userId, req.user.orgId, id, dto));
   }
 
+  @RequirePermission('invoice.documents.share')
   @Delete(':id/share-links/:linkId')
   async revoke(
     @Request() req: any,
@@ -401,6 +452,7 @@ export class DocumentsController {
     return ok(await this.documents.revokeShareLink(req.user.userId, req.user.orgId, id, linkId));
   }
 
+  @RequirePermission('invoice.documents.email')
   @Post(':id/email')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async emailDocument(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: EmailDocumentDto) {
@@ -415,6 +467,7 @@ export class DocumentsController {
 export class PublicInvoicesController {
   constructor(private readonly documents: DocumentsService) {}
 
+  @Public()
   @Get(':token')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async view(@Param('token') token: string) {
@@ -428,6 +481,7 @@ export class PublicInvoicesController {
     });
   }
 
+  @Public()
   @Get(':token/pdf')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async pdf(@Param('token') token: string, @Res({ passthrough: true }) res: Response) {

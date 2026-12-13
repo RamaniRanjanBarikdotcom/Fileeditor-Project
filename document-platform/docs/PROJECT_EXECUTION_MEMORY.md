@@ -1914,3 +1914,17 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Existing invalid-credential rejection on optional JWT routes is preserved. Revocation and impersonation validation are covered independently. The new permission decorators will be attached to routes in ACC-202.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (122/122), and `corepack pnpm test` (229/229): passed. The eight guard cases exercise mode behavior, scope source, typed errors, and boot validation.
 - `ACCESS_ENFORCEMENT=shadow` on the loopback API with `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs`: 7/7.
+
+### ACC-202 — Declare access rules on existing routes
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§5.3, 9.1, and 18.
+
+The inventory includes server-sent event handlers and the two Phase 1 me endpoints. Preserve the refresh-cookie logout contract and anonymous tools while mapping authenticated actions to their permission keys.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Declared rules on all 214 handlers present after Phase 1. The original 209 count excluded three SSE handlers and preceded the two new me endpoints. Existing controller guards and service checks still run.
+- Tool execution resolves a catalog slug to its exact permission. Signed-in tool job aliases check conversion read/cancel permissions and anonymous requests still use the existing cookie and quota checks.
+- Added `assistant.memories.manage_others` to reflect the existing owner/admin check when editing someone else's memory. Refresh-cookie logout retains its current device-session behavior through a route-specific authentication option.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API and app-registry package tests (131/131), and `corepack pnpm test` (233/233): passed.
+- Loopback shadow API verified the me suite (7/7), cookie-only logout then rejected refresh replay, and rejection of invalid credentials on tool job routes.

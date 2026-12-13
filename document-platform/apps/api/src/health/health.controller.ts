@@ -1,3 +1,4 @@
+import { Public } from '../access/decorators';
 import { Controller, Get, Res, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
@@ -37,6 +38,7 @@ export class HealthController {
    * Fast liveness probe — confirms the process is alive and can respond.
    * Kubernetes: livenessProbe
    */
+  @Public()
   @Get('live')
   @ApiOperation({ summary: 'Fast liveness probe' })
   live() {
@@ -50,6 +52,7 @@ export class HealthController {
   /**
    * Backward-compatible alias for liveness
    */
+  @Public()
   @Get('liveness')
   @ApiOperation({ summary: 'Fast liveness probe (alias)' })
   liveness() {
@@ -61,6 +64,7 @@ export class HealthController {
    * Returns HTTP 503 if any required component is down.
    * Kubernetes: readinessProbe
    */
+  @Public()
   @Get('ready')
   @ApiOperation({ summary: 'Deep readiness probe' })
   async ready(@Res({ passthrough: false }) res: Response) {
@@ -70,6 +74,7 @@ export class HealthController {
   /**
    * Default health endpoint — same as readiness.
    */
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Deep readiness probe (default)' })
   async check(@Res({ passthrough: false }) res: Response) {

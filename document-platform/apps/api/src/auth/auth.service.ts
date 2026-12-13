@@ -19,6 +19,8 @@ import { PlatformRole, SubscriptionStatus, UserStatus } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
+export const REFRESH_COOKIE_NAME = 'toolsuite_refresh';
+
 const LOGIN_FAILURE_LIMIT = 10;
 const LOGIN_LOCKOUT_SECONDS = 15 * 60;
 // Compared against when the account does not exist so that response timing
@@ -303,6 +305,35 @@ export class AuthService {
       );
     }
     return outcome.tokens;
+  }
+
+  async validateRefreshSession(rawToken: string) {
+    const tokenHash = this.hashToken(rawToken);
+    const session = await this.prisma.refreshSession.findUnique({
+      where: { tokenHash },
+      select: {
+        createdAt: true, revokedAt: true, expiresAt: true,
+        user: { select: {
+          id: true, email: true, status: true, platformRole: true,
+          accessVersion: true, isSuperAdmin: true, tokensValidAfter: true,
+        } },
+      },
+    });
+    if (!session || session.revokedAt || session.expiresAt <= new Date() ||
+      session.user.status !== 'ACTIVE' ||
+      (session.user.tokensValidAfter && session.createdAt < session.user.tokensValidAfter)) {
+      return null;
+    }
+    return {
+      userId: session.user.id,
+      email: session.user.email,
+      orgId: undefined,
+      platformRole: session.user.platformRole,
+      accessVersion: session.user.accessVersion,
+      isSuperAdmin: session.user.isSuperAdmin,
+      tokensValidAfter: session.user.tokensValidAfter,
+      impersonation: undefined,
+    };
   }
 
   /**

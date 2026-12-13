@@ -1,3 +1,5 @@
+import { PermissionFrom, Public, RequirePermissionWhenAuthenticated } from '../access/decorators';
+import { ToolPermissionResolver } from './tool-permission.resolver';
 import {
   Controller,
   Get,
@@ -68,6 +70,7 @@ export class ToolsController {
     private readonly conversionsService: ConversionsService,
   ) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'List all published tools with optional category filter' })
   async getTools(@Query('category') category?: string, @Query('featured') featured?: string) {
@@ -76,6 +79,7 @@ export class ToolsController {
     return { success: true, data: tools };
   }
 
+  @PermissionFrom(ToolPermissionResolver, { optionalAuth: true })
   @Post(':slug/execute')
   @UseGuards(OptionalJwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: TRANSPORT_UPLOAD_LIMIT } }))
@@ -121,6 +125,7 @@ export class ToolsController {
     return { success: true, data: conversion };
   }
 
+  @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Get('jobs/:jobId')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get an anonymous tool conversion status' })
@@ -143,6 +148,7 @@ export class ToolsController {
     return { success: true, data: status };
   }
 
+  @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Sse('jobs/:jobId/events')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Stream anonymous or authenticated conversion progress' })
@@ -166,6 +172,7 @@ export class ToolsController {
     return jobStatusStream(status);
   }
 
+  @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Post('jobs/:jobId/download-url')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get an anonymous tool output download URL' })
@@ -188,6 +195,7 @@ export class ToolsController {
     return { success: true, data: { url } };
   }
 
+  @RequirePermissionWhenAuthenticated('tools.conversions.cancel')
   @Post('jobs/:jobId/cancel')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Cancel an anonymous tool conversion' })
@@ -210,6 +218,7 @@ export class ToolsController {
     return { success: true, data: result };
   }
 
+  @Public()
   @Get('categories')
   @ApiOperation({ summary: 'Get list of tool categories with counts' })
   async getCategories() {
@@ -217,6 +226,7 @@ export class ToolsController {
     return { success: true, data: categories };
   }
 
+  @Public({ optionalAuth: true })
   @Get('quota/anonymous')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Check remaining anonymous quota' })
@@ -238,6 +248,7 @@ export class ToolsController {
     return { success: true, data: quota };
   }
 
+  @Public()
   @Get(':slug')
   @ApiOperation({ summary: 'Get tool configuration and SEO metadata by slug' })
   async getToolBySlug(@Param('slug') slug: string) {

@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import { Controller, Get, Post, Param, UseGuards, Req, Ip, Headers } from '@nestjs/common';
 import { DownloadsService } from './downloads.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -12,6 +13,7 @@ export class DownloadsController {
   /**
    * Get user's purchased digital library.
    */
+  @RequirePermission('store.downloads.use')
   @Get('library')
   async getMyLibrary(@Req() req: any) {
     const data = await this.downloadsService.getUserLibrary(req.user.userId);
@@ -21,6 +23,7 @@ export class DownloadsController {
   /**
    * Request short-lived signed download URL for a purchased product.
    */
+  @RequirePermission('store.downloads.use')
   @Post(':productId/sign')
   async getSignedDownloadUrl(
     @Req() req: any,

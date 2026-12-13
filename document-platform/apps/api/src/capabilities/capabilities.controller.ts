@@ -1,3 +1,4 @@
+import { Public } from '../access/decorators';
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CapabilityRegistry, createProcessingContext } from '@docconv/processing-core';
@@ -10,6 +11,7 @@ export class CapabilitiesController {
 
   constructor(private readonly featureFlags: FeatureFlagsService) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Describe processing capabilities enabled in this deployment' })
   async getCapabilities() {

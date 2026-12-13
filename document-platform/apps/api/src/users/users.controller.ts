@@ -1,3 +1,4 @@
+import { AuthenticatedOnly } from '../access/decorators';
 import { Controller, Get, Patch, Body, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
@@ -32,6 +33,7 @@ export class UpdatePreferencesDto {
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  @AuthenticatedOnly()
   @Get('profile')
   @ApiOperation({ summary: 'Get current user profile' })
   async getProfile(@Request() req: any) {
@@ -39,6 +41,7 @@ export class UsersController {
     return { success: true, data: user };
   }
 
+  @AuthenticatedOnly({ allowDuringImpersonation: false })
   @Patch('profile')
   @ApiOperation({ summary: 'Update user profile' })
   async updateProfile(@Request() req: any, @Body() body: UpdateProfileDto) {
@@ -46,6 +49,7 @@ export class UsersController {
     return { success: true, data: user };
   }
 
+  @AuthenticatedOnly()
   @Patch('preferences')
   @ApiOperation({ summary: 'Save the current user’s interface preferences' })
   async updatePreferences(@Request() req: any, @Body() body: UpdatePreferencesDto) {

@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Body,
   Controller,
@@ -27,6 +28,7 @@ import { MemoryService } from './memory.service';
 export class MemoriesController {
   constructor(private readonly memories: MemoryService) {}
 
+  @RequirePermission('assistant.memories.read')
   @Get()
   @ApiOperation({ summary: 'Search and filter authorized project memory' })
   async list(@Request() req: any, @Query() query: MemoryQueryDto) {
@@ -38,6 +40,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.manage')
   @Post()
   @ApiOperation({ summary: 'Create an explicit persistent memory' })
   async create(@Request() req: any, @Body() dto: CreateMemoryDto) {
@@ -47,6 +50,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.read')
   @Post('search')
   @ApiOperation({ summary: 'Retrieve and rank active memory for an authorized project' })
   async search(@Request() req: any, @Body() dto: SearchMemoryDto) {
@@ -62,6 +66,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.read')
   @Get(':memoryId')
   @ApiOperation({ summary: 'Get memory and provenance' })
   async get(@Request() req: any, @Param('memoryId') memoryId: string) {
@@ -71,6 +76,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.manage')
   @Patch(':memoryId')
   @ApiOperation({ summary: 'Edit memory, status, importance, visibility, or pinning' })
   async update(
@@ -86,6 +92,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.manage')
   @Post(':memoryId/archive')
   async archive(@Request() req: any, @Param('memoryId') memoryId: string) {
     return {
@@ -96,6 +103,7 @@ export class MemoriesController {
     };
   }
 
+  @RequirePermission('assistant.memories.manage')
   @Delete(':memoryId')
   @ApiOperation({ summary: 'Soft-delete a memory while retaining its audit history' })
   async remove(@Request() req: any, @Param('memoryId') memoryId: string) {

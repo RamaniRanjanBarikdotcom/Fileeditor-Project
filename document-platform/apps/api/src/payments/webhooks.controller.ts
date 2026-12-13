@@ -1,3 +1,4 @@
+import { Public } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -33,6 +34,7 @@ export class WebhooksController {
   /**
    * Stripe Webhook Endpoint (Raw Body Signature Verified).
    */
+  @Public()
   @Post('stripe')
   @HttpCode(HttpStatus.OK)
   @RequireFeatures('stripeEnabled')
@@ -127,6 +129,7 @@ export class WebhooksController {
   /**
    * Razorpay Webhook Endpoint (HMAC Signature Verified).
    */
+  @Public()
   @Post('razorpay')
   @HttpCode(HttpStatus.OK)
   @RequireFeatures('razorpayEnabled')

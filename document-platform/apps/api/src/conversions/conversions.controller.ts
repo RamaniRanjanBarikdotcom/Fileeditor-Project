@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -37,6 +38,7 @@ class CreateConversionDto implements CreateConversionRequest {
 export class ConversionsController {
   constructor(private readonly conversionsService: ConversionsService) {}
 
+  @RequirePermission('tools.conversions.create')
   @Post()
   @ApiOperation({ summary: 'Create a new conversion job' })
   async create(@Request() req: any, @Body() body: CreateConversionDto) {
@@ -48,6 +50,7 @@ export class ConversionsController {
     return { success: true, data: result };
   }
 
+  @RequirePermission('tools.conversions.read')
   @Get()
   @ApiOperation({ summary: 'List conversion jobs' })
   async list(
@@ -64,6 +67,7 @@ export class ConversionsController {
     return { success: true, ...result };
   }
 
+  @RequirePermission('tools.conversions.read')
   @Get(':id')
   @ApiOperation({ summary: 'Get status of a conversion job' })
   async getStatus(@Request() req: any, @Param('id') id: string) {
@@ -71,12 +75,14 @@ export class ConversionsController {
     return { success: true, data: job };
   }
 
+  @RequirePermission('tools.conversions.read')
   @Sse(':id/events')
   @ApiOperation({ summary: 'Stream conversion progress' })
   events(@Request() req: any, @Param('id') id: string): Observable<MessageEvent> {
     return jobStatusStream(() => this.conversionsService.getJobStatus(id, req.user.orgId, req.user.userId));
   }
 
+  @RequirePermission('tools.conversions.read')
   @Post(':id/download-url')
   @ApiOperation({ summary: 'Get a signed download URL for the converted output' })
   async getDownloadUrl(@Request() req: any, @Param('id') id: string) {
@@ -84,6 +90,7 @@ export class ConversionsController {
     return { success: true, data: { url } };
   }
 
+  @RequirePermission('tools.conversions.cancel')
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Cancel a queued or processing conversion job' })
   async cancel(@Request() req: any, @Param('id') id: string) {

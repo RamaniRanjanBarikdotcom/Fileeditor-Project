@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Body,
   Controller,
@@ -20,12 +21,14 @@ import { CreateAiProjectDto, UpdateAiProjectDto } from './memory.dto';
 export class AiProjectsController {
   constructor(private readonly projects: AiProjectsService) {}
 
+  @RequirePermission('assistant.projects.read')
   @Get()
   @ApiOperation({ summary: 'List authorized AI projects' })
   async list(@Request() req: any) {
     return { success: true, data: await this.projects.list(req.user.userId, req.user.orgId) };
   }
 
+  @RequirePermission('assistant.projects.manage')
   @Post()
   @ApiOperation({ summary: 'Create an organization-scoped AI project' })
   async create(@Request() req: any, @Body() dto: CreateAiProjectDto) {
@@ -35,6 +38,7 @@ export class AiProjectsController {
     };
   }
 
+  @RequirePermission('assistant.projects.read')
   @Get(':projectId')
   @ApiOperation({ summary: 'Get project context and memory status' })
   async get(@Request() req: any, @Param('projectId') projectId: string) {
@@ -44,6 +48,7 @@ export class AiProjectsController {
     };
   }
 
+  @RequirePermission('assistant.projects.manage')
   @Patch(':projectId')
   @ApiOperation({ summary: 'Update memory and extraction settings for a project' })
   async update(
@@ -57,6 +62,7 @@ export class AiProjectsController {
     };
   }
 
+  @RequirePermission('assistant.projects.manage')
   @Post(':projectId/summary/rebuild')
   @ApiOperation({ summary: 'Queue a canonical project-summary rebuild' })
   async rebuild(@Request() req: any, @Param('projectId') projectId: string) {
@@ -66,6 +72,7 @@ export class AiProjectsController {
     };
   }
 
+  @RequirePermission('assistant.projects.read')
   @Get(':projectId/session-summaries')
   @ApiOperation({ summary: 'List recent session summaries for a project' })
   async summaries(@Request() req: any, @Param('projectId') projectId: string) {

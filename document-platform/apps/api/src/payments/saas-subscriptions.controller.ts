@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import { Body, Controller, Get, Post, Request, UseGuards } from '@nestjs/common';
 import { IsEnum, IsString, MaxLength } from 'class-validator';
 import { CurrencyCode } from '@prisma/client';
@@ -29,6 +30,7 @@ class BillingPortalDto {
 export class SaasSubscriptionsController {
   constructor(private readonly subscriptions: SaasSubscriptionsService) {}
 
+  @RequirePermission('blog.billing.checkout')
   @Post('checkout')
   @RequireFeatures('blogStudio', 'blogStudioCheckout')
   async checkout(@Request() req: any, @Body() dto: BlogStudioCheckoutDto) {
@@ -38,6 +40,7 @@ export class SaasSubscriptionsController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('cancel')
   @RequireFeatures('blogStudio', 'blogStudioCheckout')
   async cancel(@Request() req: any) {
@@ -47,6 +50,7 @@ export class SaasSubscriptionsController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('resume')
   @RequireFeatures('blogStudio', 'blogStudioCheckout')
   async resume(@Request() req: any) {
@@ -56,6 +60,7 @@ export class SaasSubscriptionsController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('portal')
   @RequireFeatures('blogStudio', 'blogStudioCheckout')
   async portal(@Request() req: any, @Body() dto: BillingPortalDto) {
@@ -65,6 +70,7 @@ export class SaasSubscriptionsController {
     };
   }
 
+  @RequirePermission('tenant.billing.read')
   @Get()
   @RequireFeatures('blogStudio')
   async current(@Request() req: any) {

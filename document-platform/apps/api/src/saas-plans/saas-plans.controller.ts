@@ -1,3 +1,4 @@
+import { Public, RequirePermission } from '../access/decorators';
 import {
   Body,
   Controller,
@@ -65,6 +66,7 @@ export class SaasPlansController {
   }
 
   /** Public: plans with prices, for pricing pages. */
+  @Public()
   @Get('plans')
   async plans(@Param('productSlug') productSlug: string) {
     const slug = this.product(productSlug);
@@ -91,6 +93,7 @@ export class SaasPlansController {
     };
   }
 
+  @RequirePermission('tenant.billing.read')
   @Get('subscription')
   @UseGuards(JwtAuthGuard)
   async subscription(@Request() req: any, @Param('productSlug') productSlug: string) {
@@ -102,6 +105,7 @@ export class SaasPlansController {
     return { success: true, data: { subscription, entitlements } };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('checkout')
   @UseGuards(JwtAuthGuard)
   async checkout(@Request() req: any, @Param('productSlug') productSlug: string, @Body() dto: PlanCheckoutDto) {
@@ -115,6 +119,7 @@ export class SaasPlansController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('cancel')
   @UseGuards(JwtAuthGuard)
   async cancel(@Request() req: any, @Param('productSlug') productSlug: string) {
@@ -125,6 +130,7 @@ export class SaasPlansController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('resume')
   @UseGuards(JwtAuthGuard)
   async resume(@Request() req: any, @Param('productSlug') productSlug: string) {
@@ -135,6 +141,7 @@ export class SaasPlansController {
     };
   }
 
+  @RequirePermission('tenant.billing.manage')
   @Post('portal')
   @UseGuards(JwtAuthGuard)
   async portal(@Request() req: any, @Param('productSlug') productSlug: string, @Body() dto: PlanPortalDto) {

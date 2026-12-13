@@ -465,6 +465,7 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 | `assistant.chat.use` | M V | `conversations.controller.ts` (create, send message) |
 | `assistant.memories.read` | M V | `memories.controller.ts` GETs |
 | `assistant.memories.manage` | M | create/edit/pin/delete memories |
+| `assistant.memories.manage_others` | | Resource check for memories authored by another user. Preserves the owner/admin gate. |
 
 Keep `MemoryAccessService` checks that a conversation belongs to the requesting user (resource ownership); remove only its role logic.
 
@@ -485,8 +486,8 @@ Keep `MemoryAccessService` checks that a conversation belongs to the requesting 
 | Decorator | Routes |
 |---|---|
 | `@Public()` | `health/*`, `capabilities`, `feature-flags`, `webhooks/*`, `auth/register`, `auth/login`, `auth/refresh`, password reset, email verification, public plan listing in `saas-plans.controller.ts`, `public/invoices/:token*`, `licenses/activate`, `licenses/validate` |
-| `@Public({ optionalAuth: true })` | `tools.controller.ts` (anonymous allowed; signed-in requests also need `tools.run.<slug>`) |
-| `@AuthenticatedOnly()` | `auth/logout`, `users/profile` GET/PATCH, `/me/*`, `auth/switch-tenant`, `POST /invites/:token/accept` |
+| `@Public({ optionalAuth: true })` | `tools.controller.ts` (anonymous allowed; signed-in tool executions also need `tools.run.<slug>`. Job reads and cancellation use the corresponding conversion permission) |
+| `@AuthenticatedOnly()` | `auth/logout` (also accepts a valid refresh cookie), `users/profile` GET/PATCH, `/me/*`, `auth/switch-tenant`, `POST /invites/:token/accept` |
 
 ### 5.4 Catalog sync (`catalog-sync.service.ts`)
 

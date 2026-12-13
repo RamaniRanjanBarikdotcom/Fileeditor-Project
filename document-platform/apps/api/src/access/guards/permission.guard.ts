@@ -33,14 +33,24 @@ export class PermissionGuard implements CanActivate {
     const context = RequestContext.access();
     if (request[ACCESS_DENIAL]) return deny(request[ACCESS_DENIAL]);
     if (rule.kind === 'public') return true;
-    if (rule.kind === 'dynamic' && rule.optionalAuth && !request[AUTHENTICATED_PRINCIPAL]) return true;
+    if ('optionalAuth' in rule && rule.optionalAuth && !request[AUTHENTICATED_PRINCIPAL]) return true;
     if (!context) return deny('AUTH_REQUIRED');
     if (rule.kind === 'authenticated') {
       return context.impersonation && !rule.allowDuringImpersonation ? deny('IMPERSONATION_BLOCKED') : true;
     }
 
-    const key = rule.kind === 'dynamic' ? await this.moduleRef.get(rule.resolver, { strict: false }).resolve(request) : null;
-    const keys = rule.kind === 'dynamic' ? key ? [key] : [] : rule.keys;
+    let keys: readonly PermissionKey[];
+    if (rule.kind === 'dynamic') {
+      try {
+        const key = await this.moduleRef.get(rule.resolver, { strict: false }).resolve(request);
+        keys = key ? [key] : [];
+      } catch (error) {
+        if (enforcement === 'enforce') throw error;
+        return deny('PERMISSION_DENIED');
+      }
+    } else {
+      keys = rule.keys;
+    }
     if (keys.length === 0) return deny('ROUTE_HAS_NO_ACCESS_RULE');
     const results = keys.map((permission) => ({ permission, allowed: this.access.can(permission, context) }));
     const failed = results.filter((result) => !result.allowed).map((result) => result.permission);

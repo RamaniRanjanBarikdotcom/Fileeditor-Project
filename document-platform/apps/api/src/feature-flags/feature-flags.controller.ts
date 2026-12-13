@@ -1,3 +1,4 @@
+import { Public } from '../access/decorators';
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { FeatureFlagsService } from './feature-flags.service';
@@ -7,6 +8,7 @@ import { FeatureFlagsService } from './feature-flags.service';
 export class FeatureFlagsController {
   constructor(private readonly featureFlagsService: FeatureFlagsService) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Get active platform feature flags' })
   getFeatureFlags() {

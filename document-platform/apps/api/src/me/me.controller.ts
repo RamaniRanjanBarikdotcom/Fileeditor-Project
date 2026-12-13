@@ -1,3 +1,4 @@
+import { AuthenticatedOnly } from '../access/decorators';
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -8,6 +9,7 @@ import { MeService, type MePrincipal } from './me.service';
 export class MeController {
   constructor(private readonly me: MeService) {}
 
+  @AuthenticatedOnly()
   @Get('access')
   async getAccess(
     @Req() req: Request & { user: MePrincipal },
@@ -18,6 +20,7 @@ export class MeController {
     return { success: true, data };
   }
 
+  @AuthenticatedOnly()
   @Get('tenants')
   async listTenants(@Req() req: Request & { user: MePrincipal }) {
     return { success: true, data: await this.me.listTenants(req.user.userId) };

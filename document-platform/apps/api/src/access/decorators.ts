@@ -7,8 +7,8 @@ export const ACCESS_AUDIT = 'access:audit';
 
 export type AccessRule =
   | { kind: 'public'; optionalAuth?: boolean }
-  | { kind: 'authenticated'; allowDuringImpersonation: boolean }
-  | { kind: 'permission'; mode: 'all' | 'any'; keys: readonly PermissionKey[] }
+  | { kind: 'authenticated'; allowDuringImpersonation: boolean; acceptRefreshSession?: boolean }
+  | { kind: 'permission'; mode: 'all' | 'any'; keys: readonly PermissionKey[]; optionalAuth?: boolean }
   | { kind: 'dynamic'; resolver: Type<PermissionResolver>; optionalAuth?: boolean };
 
 export interface PermissionResolver {
@@ -18,13 +18,18 @@ export interface PermissionResolver {
 export const Public = (options: { optionalAuth?: boolean } = {}) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'public', ...options });
 
-export const AuthenticatedOnly = (options: { allowDuringImpersonation?: boolean } = {}) =>
+export const AuthenticatedOnly = (options: { allowDuringImpersonation?: boolean; acceptRefreshSession?: boolean } = {}) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, {
-    kind: 'authenticated', allowDuringImpersonation: options.allowDuringImpersonation ?? true,
+    kind: 'authenticated',
+    allowDuringImpersonation: options.allowDuringImpersonation ?? true,
+    acceptRefreshSession: options.acceptRefreshSession,
   });
 
 export const RequirePermission = (...keys: PermissionKey[]) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'permission', mode: 'all', keys });
+
+export const RequirePermissionWhenAuthenticated = (...keys: PermissionKey[]) =>
+  SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'permission', mode: 'all', keys, optionalAuth: true });
 
 export const RequireAnyPermission = (...keys: PermissionKey[]) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'permission', mode: 'any', keys });

@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Body,
   Controller,
@@ -20,6 +21,7 @@ import { CreateConversationDto, SendMessageDto, UpdateConversationDto } from './
 export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}
 
+  @RequirePermission('assistant.chat.use')
   @Get('projects/:projectId/conversations')
   async list(@Request() req: any, @Param('projectId') projectId: string) {
     return {
@@ -28,6 +30,7 @@ export class ConversationsController {
     };
   }
 
+  @RequirePermission('assistant.chat.use')
   @Post('projects/:projectId/conversations')
   async create(
     @Request() req: any,
@@ -40,6 +43,7 @@ export class ConversationsController {
     };
   }
 
+  @RequirePermission('assistant.chat.use')
   @Get('conversations/:conversationId')
   async get(@Request() req: any, @Param('conversationId') conversationId: string) {
     return {
@@ -48,6 +52,7 @@ export class ConversationsController {
     };
   }
 
+  @RequirePermission('assistant.chat.use')
   @Patch('conversations/:conversationId')
   async update(
     @Request() req: any,
@@ -65,6 +70,7 @@ export class ConversationsController {
     };
   }
 
+  @RequirePermission('assistant.chat.use')
   @Post('conversations/:conversationId/messages')
   @ApiOperation({ summary: 'Persist a user message and generate a memory-aware AI response' })
   async respond(

@@ -1,3 +1,4 @@
+import { Public, RequirePermission } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -47,6 +48,7 @@ export class LicensesController {
   /**
    * Activate machine with license key (Public API called by CLI/Desktop app).
    */
+  @Public()
   @Post('activate')
   async activateLicense(@Body() dto: ActivateLicenseDto, @Ip() ip: string) {
     const data = await this.licensesService.activateLicense({
@@ -59,6 +61,7 @@ export class LicensesController {
   }
 
   /** Periodic online check from installed apps (no account login required). */
+  @Public()
   @Post('validate')
   @HttpCode(HttpStatus.OK)
   async validate(@Body() dto: ValidateActivationDto) {
@@ -68,6 +71,7 @@ export class LicensesController {
   /**
    * Get user's purchased licenses and activation seats.
    */
+  @RequirePermission('store.licenses.read')
   @Get('my-licenses')
   @UseGuards(JwtAuthGuard)
   async getMyLicenses(@Req() req: any) {
@@ -75,6 +79,7 @@ export class LicensesController {
     return { success: true, data };
   }
 
+  @Public()
   @Get('certificate-public-key')
   @RequireFeatures('blogDesktopSales')
   getCertificatePublicKey() {
@@ -84,6 +89,7 @@ export class LicensesController {
     };
   }
 
+  @RequirePermission('store.licenses.manage_devices')
   @Delete('activations/:activationId')
   @UseGuards(JwtAuthGuard)
   async deactivate(@Req() req: any, @Param('activationId') activationId: string) {

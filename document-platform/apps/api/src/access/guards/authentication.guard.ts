@@ -2,13 +2,18 @@ import { Injectable, type ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
+import { AuthService, REFRESH_COOKIE_NAME } from '../../auth/auth.service';
 import { ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError } from '../errors';
 import { ACCESS_DENIAL, AUTHENTICATED_PRINCIPAL, getEnforcement, type AccessRequest } from './access-request';
 
 @Injectable()
 export class AuthenticationGuard extends AuthGuard('jwt') {
-  constructor(private readonly reflector: Reflector, private readonly config: ConfigService) {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly config: ConfigService,
+    private readonly auth: AuthService,
+  ) {
     super();
   }
 
@@ -19,7 +24,16 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
     const rule = this.reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, [host.getHandler(), host.getClass()]);
     const request = host.switchToHttp().getRequest<AccessRequest>();
     if (rule?.kind === 'public' && !rule.optionalAuth) return true;
-    const optional = (rule?.kind === 'public' || rule?.kind === 'dynamic') && rule.optionalAuth;
+    const optional = rule && 'optionalAuth' in rule && rule.optionalAuth;
+    if (!request.headers.authorization && rule?.kind === 'authenticated' && rule.acceptRefreshSession) {
+      const cookie: unknown = request.cookies?.[REFRESH_COOKIE_NAME];
+      const principal = typeof cookie === 'string' ? await this.auth.validateRefreshSession(cookie) : null;
+      if (principal) {
+        request[AUTHENTICATED_PRINCIPAL] = principal;
+        if (enforcement === 'enforce') request.user = principal;
+        return true;
+      }
+    }
     if (!request.headers.authorization && (optional || enforcement === 'shadow')) return true;
 
     const previousUser = request.user;

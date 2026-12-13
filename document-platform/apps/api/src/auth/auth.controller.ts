@@ -1,3 +1,4 @@
+import { AuthenticatedOnly, Public } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -13,6 +14,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import {
   AuthService,
+  REFRESH_COOKIE_NAME,
   RegisterDto,
   LoginDto,
   ForgotPasswordDto,
@@ -22,8 +24,6 @@ import {
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Throttle } from '@nestjs/throttler';
-
-const REFRESH_COOKIE_NAME = 'toolsuite_refresh';
 
 // Per-IP limits for credential and token endpoints, on top of the global
 // throttler. Login additionally has a per-account lockout in AuthService.
@@ -43,6 +43,7 @@ const TOKEN_THROTTLE = {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Public()
   @Post('register')
   @Throttle(CREDENTIAL_THROTTLE)
   @ApiOperation({ summary: 'Register a new account' })
@@ -68,6 +69,7 @@ export class AuthController {
     };
   }
 
+  @Public()
   @Post('login')
   @Throttle(CREDENTIAL_THROTTLE)
   @HttpCode(HttpStatus.OK)
@@ -94,6 +96,7 @@ export class AuthController {
     };
   }
 
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using the rotating HttpOnly cookie' })
@@ -119,6 +122,7 @@ export class AuthController {
     };
   }
 
+  @AuthenticatedOnly({ allowDuringImpersonation: false, acceptRefreshSession: true })
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Logout and revoke refresh session' })
@@ -133,6 +137,7 @@ export class AuthController {
     return { success: true, message: 'Logged out successfully.' };
   }
 
+  @Public()
   @Post('forgot-password')
   @Throttle(CREDENTIAL_THROTTLE)
   @HttpCode(HttpStatus.OK)
@@ -141,6 +146,7 @@ export class AuthController {
     return this.authService.forgotPassword(dto);
   }
 
+  @Public()
   @Post('reset-password')
   @Throttle(TOKEN_THROTTLE)
   @HttpCode(HttpStatus.OK)
@@ -149,6 +155,7 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
 
+  @AuthenticatedOnly({ allowDuringImpersonation: false })
   @Post('verify-email/request')
   @Throttle(CREDENTIAL_THROTTLE)
   @UseGuards(JwtAuthGuard)
@@ -159,6 +166,7 @@ export class AuthController {
     return this.authService.requestEmailVerification(req.user.userId);
   }
 
+  @Public()
   @Post('verify-email/confirm')
   @Throttle(TOKEN_THROTTLE)
   @HttpCode(HttpStatus.OK)
@@ -167,6 +175,7 @@ export class AuthController {
     return this.authService.confirmEmailVerification(dto);
   }
 
+  @AuthenticatedOnly()
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

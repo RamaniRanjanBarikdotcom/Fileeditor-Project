@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Body,
   Controller,
@@ -74,6 +75,7 @@ export class BlogStudioController {
     private readonly notificationsService: BlogNotificationsService,
   ) {}
 
+  @RequirePermission('blog.generate')
   @Post('generations')
   @Throttle({ short: { limit: 3, ttl: 60_000 }, medium: { limit: 10, ttl: 60 * 60_000 } })
   @ApiOperation({ summary: 'Reserve usage and queue a Blog Studio generation' })
@@ -84,6 +86,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('generations/:id')
   async generation(@Request() req: any, @Param('id') id: string) {
     return {
@@ -92,6 +95,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Sse('generations/:id/events')
   events(@Request() req: any, @Param('id') id: string): Observable<MessageEvent> {
     const terminal = new Set<BlogGenerationStatus>(['COMPLETED', 'FAILED', 'CANCELLED']);
@@ -116,6 +120,7 @@ export class BlogStudioController {
     );
   }
 
+  @RequirePermission('blog.generate')
   @Post('generations/:id/cancel')
   async cancel(@Request() req: any, @Param('id') id: string) {
     return {
@@ -124,6 +129,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('blogs')
   async list(
     @Request() req: any,
@@ -136,11 +142,13 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('blogs/:id')
   async get(@Request() req: any, @Param('id') id: string) {
     return { success: true, data: await this.studio.getBlog(req.user.userId, req.user.orgId, id) };
   }
 
+  @RequirePermission('blog.posts.edit')
   @Patch('blogs/:id')
   async update(@Request() req: any, @Param('id') id: string, @Body() dto: UpdateBlogDto) {
     return {
@@ -149,6 +157,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.delete')
   @Delete('blogs/:id')
   async remove(@Request() req: any, @Param('id') id: string) {
     return {
@@ -157,6 +166,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.generate')
   @Post('blogs/:id/regenerate')
   @Throttle({ short: { limit: 3, ttl: 60_000 }, medium: { limit: 10, ttl: 60 * 60_000 } })
   async regenerate(@Request() req: any, @Param('id') id: string) {
@@ -166,6 +176,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.images.generate')
   @Post('blogs/:id/images')
   @Throttle({ short: { limit: 3, ttl: 60_000 }, medium: { limit: 10, ttl: 60 * 60_000 } })
   @RequireFeatures('blogStudioImages')
@@ -176,6 +187,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.export')
   @Post('blogs/:id/exports')
   async export(@Request() req: any, @Param('id') id: string, @Body() dto: BlogExportDto) {
     return {
@@ -184,6 +196,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('exports/:id')
   async exportStatus(@Request() req: any, @Param('id') id: string) {
     return {
@@ -192,6 +205,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.usage.read')
   @Get('usage')
   async usage(@Request() req: any) {
     return { success: true, data: await this.studio.getUsage(req.user.userId, req.user.orgId) };
@@ -199,6 +213,7 @@ export class BlogStudioController {
 
   // ─── Phase 4 Additions ──────────────────────────────────────
 
+  @RequirePermission('blog.settings.read')
   @Get('settings')
   @RequireFeatures('blogStudioFullSuite')
   @UseGuards(BlogStudioPermissionGuard)
@@ -206,6 +221,7 @@ export class BlogStudioController {
     return { success: true, data: await this.settingsService.getSettings(req.user.orgId) };
   }
 
+  @RequirePermission('blog.settings.manage')
   @Patch('settings')
   @RequireFeatures('blogStudioFullSuite')
   @UseGuards(BlogStudioPermissionGuard)
@@ -213,6 +229,7 @@ export class BlogStudioController {
     return { success: true, data: await this.settingsService.updateSettings(req.user.orgId, dto) };
   }
 
+  @RequirePermission('blog.providers.read')
   @Get('providers')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
@@ -220,6 +237,7 @@ export class BlogStudioController {
     return { success: true, data: await this.providersService.listProviders(req.user.orgId) };
   }
 
+  @RequirePermission('blog.providers.manage')
   @Post('providers')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
@@ -227,6 +245,7 @@ export class BlogStudioController {
     return { success: true, data: await this.providersService.createProvider(req.user.orgId, dto) };
   }
 
+  @RequirePermission('blog.providers.manage')
   @Patch('providers/:id')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
@@ -241,6 +260,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.providers.manage')
   @Post('providers/:id/test')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
@@ -248,6 +268,7 @@ export class BlogStudioController {
     return { success: true, data: await this.providersService.testProvider(req.user.orgId, id) };
   }
 
+  @RequirePermission('blog.providers.manage')
   @Delete('providers/:id')
   @RequireFeatures('blogStudioByok')
   @UseGuards(BlogStudioPermissionGuard)
@@ -255,6 +276,7 @@ export class BlogStudioController {
     return { success: true, data: await this.providersService.deleteProvider(req.user.orgId, id) };
   }
 
+  @RequirePermission('blog.prompts.read')
   @Get('prompts')
   @RequireFeatures('blogStudioFullSuite')
   @UseGuards(BlogStudioPermissionGuard)
@@ -265,6 +287,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.prompts.manage')
   @Post('prompts')
   @RequireFeatures('blogStudioFullSuite')
   @UseGuards(BlogStudioPermissionGuard)
@@ -275,6 +298,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.read')
   @Get('destinations')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -282,6 +306,7 @@ export class BlogStudioController {
     return { success: true, data: await this.publishingService.listDestinations(req.user.orgId) };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Post('destinations')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -289,6 +314,7 @@ export class BlogStudioController {
     return { success: true, data: await this.publishingService.createDestination(req.user.orgId, dto) };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Patch('destinations/:id')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -303,6 +329,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/test')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -313,6 +340,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Delete('destinations/:id')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -323,6 +351,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.read')
   @Get('destinations/:id/categories')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -333,6 +362,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/categories')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -347,6 +377,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/category-mappings')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -361,6 +392,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Delete('destinations/:id/category-mappings/:mappingId')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -375,6 +407,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.publish')
   @Post('blogs/:id/publish')
   @RequireFeatures('blogStudioPublishing')
   @UseGuards(BlogStudioPermissionGuard)
@@ -382,6 +415,7 @@ export class BlogStudioController {
     return { success: true, data: await this.publishingService.publish(req.user.orgId, req.user.userId, id, dto.destinationId, dto.publishedAs) };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('publishing')
   @RequireFeatures('blogStudioPublishing')
   async listPublishing(@Request() req: any, @Query('destinationId') destinationId?: string) {
@@ -391,6 +425,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.remote_posts.read')
   @Get('remote-posts')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
   async listRemotePosts(@Request() req: any, @Query('destinationId') destinationId?: string) {
@@ -400,6 +435,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.remote_posts.read')
   @Get('remote-posts/:id')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
   async getRemotePost(@Request() req: any, @Param('id') id: string) {
@@ -409,6 +445,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.remote_posts.manage')
   @Patch('remote-posts/:id')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
   @UseGuards(BlogStudioPermissionGuard)
@@ -423,6 +460,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.remote_posts.manage')
   @Delete('remote-posts/:id')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
   @UseGuards(BlogStudioPermissionGuard)
@@ -433,6 +471,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/sync')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
   @UseGuards(BlogStudioPermissionGuard)
@@ -443,12 +482,14 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.schedules.read')
   @Get('schedules')
   @RequireFeatures('blogStudioScheduler')
   async listSchedules(@Request() req: any) {
     return { success: true, data: await this.schedulerService.listSchedules(req.user.orgId) };
   }
 
+  @RequirePermission('blog.schedules.manage')
   @Post('schedules')
   @RequireFeatures('blogStudioScheduler')
   async createSchedule(@Request() req: any, @Body() dto: CreateBlogScheduleDto) {
@@ -458,6 +499,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.schedules.manage')
   @Post('schedules/import')
   @RequireFeatures('blogStudioScheduler')
   async importSchedules(@Request() req: any, @Body() dto: ImportBlogSchedulesDto) {
@@ -472,6 +514,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.schedules.manage')
   @Post('schedules/:id/cancel')
   @RequireFeatures('blogStudioScheduler')
   async cancelSchedule(@Request() req: any, @Param('id') id: string) {
@@ -481,6 +524,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.schedules.manage')
   @Patch('schedules/:id')
   @RequireFeatures('blogStudioScheduler')
   async updateSchedule(
@@ -494,6 +538,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.schedules.manage')
   @Delete('schedules/:id')
   @RequireFeatures('blogStudioScheduler')
   async deleteSchedule(@Request() req: any, @Param('id') id: string) {
@@ -503,12 +548,14 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.read')
   @Get('product-collections')
   @RequireFeatures('blogStudioFullSuite')
   async listCollections(@Request() req: any) {
     return { success: true, data: await this.productsService.listCollections(req.user.orgId) };
   }
 
+  @RequirePermission('blog.products.manage')
   @Post('product-collections')
   @RequireFeatures('blogStudioFullSuite')
   async createCollection(@Request() req: any, @Body() dto: CreateBlogProductCollectionDto) {
@@ -518,6 +565,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.manage')
   @Delete('product-collections/:id')
   @RequireFeatures('blogStudioFullSuite')
   async deleteCollection(@Request() req: any, @Param('id') id: string) {
@@ -527,6 +575,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.read')
   @Get('product-collections/:id/products')
   @RequireFeatures('blogStudioFullSuite')
   async listProducts(@Request() req: any, @Param('id') id: string) {
@@ -536,6 +585,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.manage')
   @Post('product-collections/:id/products')
   @RequireFeatures('blogStudioFullSuite')
   async addProduct(
@@ -549,6 +599,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.manage')
   @Post('product-collections/:id/scrape')
   @RequireFeatures('blogStudioScraping')
   async scrapeProducts(
@@ -562,6 +613,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.products.manage')
   @Delete('product-collections/:collectionId/products/:productId')
   @RequireFeatures('blogStudioFullSuite')
   async deleteProduct(
@@ -575,6 +627,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.posts.read')
   @Get('images')
   @RequireFeatures('blogStudioImages')
   async listImages(@Request() req: any, @Query('blogId') blogId?: string) {
@@ -584,6 +637,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.images.manage')
   @Post('blogs/:blogId/images/:imageId/featured')
   @RequireFeatures('blogStudioImages')
   async setFeaturedImage(
@@ -597,6 +651,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.images.manage')
   @Delete('blogs/:blogId/images/:imageId')
   @RequireFeatures('blogStudioImages')
   async deleteImage(
@@ -610,6 +665,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.logs.read')
   @Get('logs')
   @RequireFeatures('blogStudioFullSuite')
   async logs(
@@ -623,6 +679,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.notifications.read')
   @Get('notifications')
   async notifications(@Request() req: any, @Query('unread') unread?: string) {
     return {
@@ -631,6 +688,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.notifications.read')
   @Post('notifications/:id/read')
   async markNotificationRead(@Request() req: any, @Param('id') id: string) {
     return {
@@ -639,6 +697,7 @@ export class BlogStudioController {
     };
   }
 
+  @RequirePermission('blog.analytics.read')
   @Get('analytics')
   @RequireFeatures('blogStudioAnalytics')
   @UseGuards(BlogStudioPermissionGuard)
@@ -646,6 +705,7 @@ export class BlogStudioController {
     return { success: true, data: await this.analyticsService.getDashboardMetrics(req.user.orgId) };
   }
 
+  @RequirePermission('platform.blog.overview')
   @Get('admin/overview')
   @UseGuards(PlatformRolesGuard)
   @PlatformRoles(PlatformRole.ADMIN)

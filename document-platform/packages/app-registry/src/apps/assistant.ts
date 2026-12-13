@@ -24,6 +24,7 @@ export const assistantApp = {
       description: 'Create, update, pin, and remove project memories',
       defaultFor: ['member'],
     },
+    { key: 'assistant.memories.manage_others', description: 'Edit or remove memories authored by another member' },
   ],
   nav: [
     { label: 'Assistant', href: '/app/assistant', icon: 'MessageSquare', permission: 'assistant.projects.read', area: 'app' },

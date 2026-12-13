@@ -1,3 +1,4 @@
+import { RequirePermission } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -46,6 +47,7 @@ class PasteContentDto {
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
+  @RequirePermission('tools.files.upload')
   @Post('upload')
   @ApiOperation({ summary: 'Upload a file' })
   @ApiConsumes('multipart/form-data')
@@ -56,6 +58,7 @@ export class FilesController {
     return { success: true, data: result };
   }
 
+  @RequirePermission('tools.files.upload')
   @Post('paste')
   @ApiOperation({ summary: 'Upload pasted content (HTML, Markdown, or text)' })
   async paste(@Request() req: any, @Body() body: PasteContentDto) {
@@ -68,6 +71,7 @@ export class FilesController {
     return { success: true, data: result };
   }
 
+  @RequirePermission('tools.files.read')
   @Get()
   @ApiOperation({ summary: 'List uploaded files' })
   async list(
@@ -84,6 +88,7 @@ export class FilesController {
     return { success: true, ...result };
   }
 
+  @RequirePermission('tools.files.read')
   @Get(':id')
   @ApiOperation({ summary: 'Get file details' })
   async getFile(@Request() req: any, @Param('id') id: string) {
@@ -91,6 +96,7 @@ export class FilesController {
     return { success: true, data: file };
   }
 
+  @RequirePermission('tools.files.read')
   @Get(':id/download')
   @ApiOperation({ summary: 'Get signed download URL' })
   async download(@Request() req: any, @Param('id') id: string) {
@@ -98,6 +104,7 @@ export class FilesController {
     return { success: true, data: result };
   }
 
+  @RequirePermission('tools.files.delete')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a file' })
   async delete(@Request() req: any, @Param('id') id: string) {
