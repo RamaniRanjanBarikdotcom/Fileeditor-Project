@@ -13,7 +13,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-103 | `CatalogSyncService` (section 5.4) and the startup `tenant_apps` backfill. | 18 | ACC-103 | API access module and `scripts/test-migrations.mjs` | Local `corepack pnpm test:migrations` concurrent sync, idempotence, backfill and authorization data checks, full suite 162/162 | VERIFIED |
 | ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | API `access/request-context.ts`, `main.ts` | `corepack pnpm --filter @docconv/api test` 59/59, request context 4/4, full suite 166/166 | VERIFIED |
 | ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | API access, ceiling, and cache services | `corepack pnpm --filter @docconv/api test` 114/114, full suite 221/221, PostgreSQL evaluation via `test:migrations` | VERIFIED |
-| ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | — | — | PLANNED |
+| ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | API `me/` and registration flow | `me-access.e2e.test.cjs` 6/6 on loopback stack, full suite 221/221 | VERIFIED |
 | ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | — | — | PLANNED |
 | ACC-201 | `AuthenticationGuard`, `TenantContextGuard`, `PermissionGuard` with `ACCESS_ENFORCEMENT` modes; env validation. Until migration M2, store DENIED events in the existing `audit_logs` columns (`action = 'access.denied'`, details in `metadata_json`). | 18 | ACC-201 | — | — | PLANNED |
 | ACC-202 | Add an access decorator to all 209 routes (section 5.3); `ToolPermissionResolver`. | 18 | ACC-202 | — | — | PLANNED |
@@ -213,8 +213,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | `invoice.contacts.export` | Catalog entry — `GET contacts/export` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
 | `invoice.items.export` | Catalog entry — `GET items/export` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
 | `inventory.receipts.cancel` | Catalog entry — `POST receipts/:id/cancel` (HIGH, owner/admin only) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
-| API-1-01 | `GET /api/v1/me/access` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
-| API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
+| API-1-01 | `GET /api/v1/me/access` — Authenticated | 14.1 | ACC-106 | API `me/` | `me-access.e2e.test.cjs` 6/6 on loopback stack | VERIFIED |
+| API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | API `me/` | `me-access.e2e.test.cjs` 6/6 on loopback stack | VERIFIED |
 | API-1-03 | `GET /api/v1/me/activity` — Authenticated | 14.1 | ACC-301 | — | — | PLANNED |
 | API-1-04 | `POST /api/v1/auth/switch-tenant` — Authenticated (blocked during impersonation) | 14.1 | ACC-305 | — | — | PLANNED |
 | API-1-05 | `POST /api/v1/invites/:token/accept` — Authenticated | 14.1 | ACC-304 | — | — | PLANNED |

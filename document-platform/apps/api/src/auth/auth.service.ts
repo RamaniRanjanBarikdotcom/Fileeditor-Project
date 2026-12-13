@@ -13,6 +13,7 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
+import { TenantAppsService } from '../access/tenant-apps.service';
 import { PlatformRole, SubscriptionStatus, UserStatus } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
@@ -110,6 +111,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly email: TransactionalEmailService,
     private readonly redis: RedisService,
+    private readonly tenantApps: TenantAppsService,
   ) {}
 
   /**
@@ -150,13 +152,19 @@ export class AuthService {
         },
       });
 
+      const ownerRole = await tx.role.findFirstOrThrow({
+        where: { organizationId: null, scope: 'TENANT', key: 'owner', isSystem: true, deletedAt: null },
+        select: { id: true },
+      });
       await tx.organizationMember.create({
         data: {
           organizationId: org.id,
           userId: newUser.id,
           role: 'OWNER',
+          memberRoles: { create: { roleId: ownerRole.id } },
         },
       });
+      await this.tenantApps.provisionDefaults(tx, org.id);
 
       return { ...newUser, orgId: org.id };
     });

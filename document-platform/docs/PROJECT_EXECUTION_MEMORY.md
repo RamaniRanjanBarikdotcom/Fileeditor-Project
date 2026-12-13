@@ -1870,3 +1870,15 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - `corepack pnpm --filter @docconv/api test`: 114/114, including 55 new access cases. `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (221/221), and `docker compose config --quiet`: passed.
 - `corepack pnpm test:migrations` against the disposable PostgreSQL 16.16 fixture: passed persisted owner/admin/member/viewer and platform support checks, disabled app behavior, plan features, cached version invalidation, expired grants, suspension, and permission explanations.
 - `ACCESS_CACHE_TTL_SECONDS` defaults to 300, appears in the local example and Compose, and rejects incorrect values at bootstrap.
+
+### ACC-106 — Expose active access and tenant memberships
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§7.4, 10.4, and 14.1.
+
+Use the authenticated request's active tenant. The live fixture exercises four roles, existing access expectations, request/version headers, and filtered tenant listings.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Added authenticated `GET /me/access` and `GET /me/tenants`. New registrations create the existing owner membership and its access assignment and app defaults in one transaction so discovery works immediately. Active tenant selection still comes from the JWT.
+- `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs`: 6/6 on the real loopback API, PostgreSQL, and RustFS. Before implementation all six cases failed with 404. The final suite verifies the four roles, JWT claim shape, wrong tenant header isolation, correlation/version headers, unauthorized requests, and tenant listing.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (114/114), `corepack pnpm test` (221/221), and `git diff --cached --check`: passed.

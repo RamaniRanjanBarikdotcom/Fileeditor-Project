@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import { APP_MANIFESTS, PERMISSION_KEYS, getPermission } from '@docconv/app-registry';
+import { AccessService } from '../access/access.service';
+import { AccessError } from '../access/errors';
+import { PrismaService } from '../common/prisma.service';
+
+export interface MePrincipal {
+  userId: string;
+  orgId?: string;
+  isSuperAdmin: boolean;
+  accessVersion: number;
+}
+
+@Injectable()
+export class MeService {
+  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
+
+  async getAccess(principal: MePrincipal) {
+    const organizationId = principal.orgId ?? null;
+    const [context, user, tenant] = await Promise.all([
+      this.access.resolve(principal.userId, organizationId, {
+        allowInactiveTenant: true,
+        principal: {
+          id: principal.userId,
+          status: 'ACTIVE',
+          accessVersion: principal.accessVersion,
+          isSuperAdmin: principal.isSuperAdmin,
+        },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: principal.userId },
+        select: { id: true, email: true, firstName: true, lastName: true, emailVerifiedAt: true },
+      }),
+      organizationId ? this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true, name: true, status: true },
+      }) : null,
+    ]);
+    if (!user) throw new AccessError('AUTH_REQUIRED');
+    const { emailVerifiedAt, ...profile } = user;
+    const permissions = PERMISSION_KEYS.filter((key) =>
+      getPermission(key).scope === 'TENANT' && this.access.can(key, context),
+    );
+    return {
+      user: { ...profile, emailVerified: emailVerifiedAt !== null },
+      isSuperAdmin: context.isSuperAdmin,
+      impersonation: context.impersonation ?? null,
+      tenant,
+      roles: context.roleKeys,
+      apps: APP_MANIFESTS.filter((app) =>
+        context.apps.has(app.key) && (app.key !== 'platform' || context.platformPermissions.size > 0),
+      ).map(({ key, name }) => ({ key, name })),
+      permissions: permissions.sort(),
+      platformPermissions: [...context.platformPermissions].sort(),
+      versions: context.versions,
+    };
+  }
+
+  async listTenants(userId: string) {
+    const memberships = await this.prisma.organizationMember.findMany({
+      where: { userId, status: 'ACTIVE', organization: { slug: { not: 'internal-anonymous-tools' } } },
+      select: { organization: { select: { id: true, name: true, status: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return memberships.map(({ organization }) => organization);
+  }
+}
