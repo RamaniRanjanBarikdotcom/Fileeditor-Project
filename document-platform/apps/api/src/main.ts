@@ -10,6 +10,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { RequestContext } from './access/request-context';
 import { validateEnvironment } from './common/env.validator';
 
 async function bootstrap() {
@@ -22,6 +23,8 @@ async function bootstrap() {
 
   // Respect reverse proxy topology so client IP addresses and quotas are accurate
   app.getHttpAdapter().getInstance().set('trust proxy', envConfig.trustProxy);
+  app.use(RequestContext.middleware);
+  app.enableShutdownHooks();
 
   // ─── Security ──────────────────────────────────────────────
   app.use(helmet());
@@ -44,11 +47,13 @@ async function bootstrap() {
       }
     },
     credentials: true,
+    exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',
       'Authorization',
       'X-Requested-With',
+      'X-Request-Id',
       'X-Toolsuite-Client',
       'Stripe-Signature',
       'X-Razorpay-Signature',

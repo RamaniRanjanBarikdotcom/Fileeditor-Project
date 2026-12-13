@@ -11,7 +11,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-101 | Create `packages/app-registry` (section 5) with all manifests from section 5.3 and generated `tools.run.*` keys. Tests: unique keys, key format, every key in section 5.3 present, `PermissionKey` type compiles. | 18 | ACC-101 | `packages/app-registry/`, plan §5.3 | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check, full suite 162/162 | VERIFIED |
 | ACC-102 | Prisma schema changes and migration M1 (section 6) including backfill SQL. Extend `scripts/test-migrations.mjs`. | 18 | ACC-102 | Prisma schema, `20261213021845_access_control_core/migration.sql`, `scripts/test-migrations.mjs` | Local `corepack pnpm test:migrations` 3 paths, full suite 162/162 | VERIFIED |
 | ACC-103 | `CatalogSyncService` (section 5.4) and the startup `tenant_apps` backfill. | 18 | ACC-103 | API access module and `scripts/test-migrations.mjs` | Local `corepack pnpm test:migrations` concurrent sync, idempotence, backfill and authorization data checks, full suite 162/162 | VERIFIED |
-| ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | — | — | PLANNED |
+| ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | API `access/request-context.ts`, `main.ts` | `corepack pnpm --filter @docconv/api test` 59/59, request context 4/4, full suite 166/166 | VERIFIED |
 | ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | — | — | PLANNED |
 | ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | — | — | PLANNED |
 | ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | — | — | PLANNED |

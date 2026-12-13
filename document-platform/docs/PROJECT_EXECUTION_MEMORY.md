@@ -1845,3 +1845,15 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - API startup sync runs in one transaction under a PostgreSQL transaction-scoped advisory lock. It upserts the catalog, retains deprecated keys and custom assignments, updates system templates, advances tenant versions, and writes one audit event per manifest update. Startup backfill preserves existing tenant app records, including manual disables.
 - `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed concurrent startup, hash idempotence, audit counts, new permission counts, legacy app backfill, manual-disable preservation, deprecation, and template checks. Before implementation, the fixture failed on the absent catalog module.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (55/55), `corepack pnpm test` (162/162): passed.
+
+### ACC-104 — Request context and correlation IDs
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§7.1 and 9.3.
+
+The middleware tests exercise request ID validation, response headers, concurrent context isolation, and nested system-work context.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Registered AsyncLocalStorage middleware before CORS, with validated inbound request IDs, an `X-Request-Id` response header, the configured Express client IP, and isolated system-work contexts.
+- `corepack pnpm --filter @docconv/api test`: 59/59. The four added cases cover valid inbound metadata, invalid/missing IDs, concurrent asynchronous request isolation, and restoring the caller after system work.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (166/166), and `git diff --cached --check`: pass.
