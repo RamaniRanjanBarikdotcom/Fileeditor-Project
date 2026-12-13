@@ -1833,3 +1833,15 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Added M1 and its Prisma models. SQL runs in one transaction, creates five system templates, maps all four legacy tenant roles, backfills super admins and support staff, and enforces uniqueness of global role keys. Existing fields and migration files were preserved.
 - `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed fresh, adopted, and representative pre-M1-to-current backfill paths. The initial test failed with “M1 migration is missing” as expected. Two later attempts exposed a reserved alias and Prisma's omission of the constraint name in raw error details. The final test obtains PostgreSQL's exact constraint diagnostics directly and verifies the named partial index.
 - `corepack pnpm db:generate`, `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (55/55), and `corepack pnpm test` (162/162): passed. `git diff --cached --check`: pass.
+
+### ACC-103 — Sync the app catalog and backfill tenant apps
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§5.4 and 6.5.
+
+The PostgreSQL fixture will verify catalog sync concurrency, hash idempotence, the default app backfill, deprecated permissions, manual app settings, and preservation of grants in custom roles.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- API startup sync runs in one transaction under a PostgreSQL transaction-scoped advisory lock. It upserts the catalog, retains deprecated keys and custom assignments, updates system templates, advances tenant versions, and writes one audit event per manifest update. Startup backfill preserves existing tenant app records, including manual disables.
+- `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed concurrent startup, hash idempotence, audit counts, new permission counts, legacy app backfill, manual-disable preservation, deprecation, and template checks. Before implementation, the fixture failed on the absent catalog module.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (55/55), `corepack pnpm test` (162/162): passed.

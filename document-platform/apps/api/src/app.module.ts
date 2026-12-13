@@ -5,6 +5,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { APP_GUARD } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
+import { AccessModule } from './access/access.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { OrganizationsModule } from './organizations/organizations.module';
@@ -73,6 +74,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
 
     // ─── Database ───────────────────────────────────────────
     PrismaModule,
+    AccessModule,
 
     // ─── Core Platform Modules ──────────────────────────────
     FeatureFlagsModule,

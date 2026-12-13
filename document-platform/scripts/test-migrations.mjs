@@ -81,6 +81,73 @@ async function assertReady(url) {
   }
 }
 
+async function checkAccessCatalog(client) {
+  const { CatalogSyncService } = requireFromApi('./dist/access/catalog-sync.service.js');
+  const { TenantAppsService } = requireFromApi('./dist/access/tenant-apps.service.js');
+  const { APP_MANIFESTS, MANIFEST_HASH, PERMISSION_KEYS } = requireFromApi('@docconv/app-registry');
+  const service = new CatalogSyncService(client, new TenantAppsService());
+  const tenant = () => client.organization.findUniqueOrThrow({ where: { id: 'fixture' } });
+  const catalogEvents = () => client.auditLog.count({ where: { action: 'ACCESS_CATALOG_SYNCED' } });
+  const before = await tenant();
+
+  await Promise.all([service.sync(), service.sync()]);
+  assert.equal(await catalogEvents(), 1, 'concurrent boots must write one catalog audit event');
+  assert.equal((await tenant()).accessVersion, before.accessVersion + 1);
+  assert.equal(await client.accessApp.count({ where: { manifestHash: MANIFEST_HASH } }), APP_MANIFESTS.length);
+  assert.equal(await client.permission.count(), PERMISSION_KEYS.length);
+  const apps = await client.tenantApp.findMany({
+    where: { organizationId: 'fixture' },
+    select: { appKey: true, status: true, source: true },
+    orderBy: { appKey: 'asc' },
+  });
+  assert.deepEqual(apps, APP_MANIFESTS.filter((app) => !app.isCore)
+    .map((app) => ({ appKey: app.key, status: 'ENABLED', source: 'DEFAULT' }))
+    .sort((left, right) => left.appKey.localeCompare(right.appKey)));
+
+  const permissionKey = 'invoice.documents.retired_fixture';
+  await client.permission.create({
+    data: { key: permissionKey, appKey: 'invoice', scope: 'TENANT', description: 'Retired fixture permission' },
+  });
+  const customRole = await client.role.create({
+    data: {
+      organizationId: 'fixture',
+      scope: 'TENANT',
+      key: 'fixture',
+      name: 'Custom fixture role',
+      permissions: { create: { permissionKey } },
+    },
+  });
+  await client.tenantApp.update({
+    where: { organizationId_appKey: { organizationId: 'fixture', appKey: 'invoice' } },
+    data: { status: 'DISABLED', source: 'MANUAL' },
+  });
+  await client.accessApp.update({ where: { key: 'invoice' }, data: { manifestHash: 'outdated' } });
+
+  await service.sync();
+  await service.sync();
+  assert.equal(await catalogEvents(), 2);
+  assert.equal((await tenant()).accessVersion, before.accessVersion + 2);
+  assert.ok((await client.permission.findUniqueOrThrow({ where: { key: permissionKey } })).deprecatedAt);
+  assert.equal(await client.rolePermission.count({ where: { roleId: customRole.id, permissionKey } }), 1);
+  const invoiceApp = await client.tenantApp.findUniqueOrThrow({
+    where: { organizationId_appKey: { organizationId: 'fixture', appKey: 'invoice' } },
+  });
+  assert.equal(invoiceApp.status, 'DISABLED');
+  assert.equal(invoiceApp.source, 'MANUAL');
+  const viewer = await client.role.findFirstOrThrow({
+    where: { organizationId: null, isSystem: true, scope: 'TENANT', key: 'viewer' },
+    include: { permissions: true },
+  });
+  assert.ok(viewer.permissions.some(({ permissionKey }) => permissionKey === 'invoice.documents.read'));
+  assert.ok(viewer.permissions.every(({ permissionKey }) => permissionKey !== 'invoice.documents.void'));
+  const support = await client.role.findFirstOrThrow({
+    where: { organizationId: null, isSystem: true, scope: 'PLATFORM', key: 'support' },
+    include: { permissions: true },
+  });
+  assert.equal(support.permissions.length, 7);
+  assert.ok(support.permissions.every(({ permissionKey }) => permissionKey.endsWith('.read')));
+}
+
 async function checkAccessBackfill(url) {
   const schemaSnapshot = await mkdtemp(join(tmpdir(), 'access-migration-'));
   const client = new PrismaClient({ datasourceUrl: url });
@@ -161,6 +228,7 @@ async function checkAccessBackfill(url) {
       END
       $test$
     `;
+    await checkAccessCatalog(client);
   } finally {
     await client.$disconnect();
     await rm(schemaSnapshot, { recursive: true, force: true });
@@ -195,7 +263,7 @@ try {
   await assertReady(adoptedUrl);
   await createDatabase(backfillName);
   await checkAccessBackfill(databaseUrl(backfillName));
-  console.log('Fresh and adopted database migrations and access backfill passed.');
+  console.log('Fresh and adopted database migrations, access backfill and catalog sync passed.');
 } finally {
   await dropDatabase(freshName).catch(() => undefined);
   await dropDatabase(adoptedName).catch(() => undefined);

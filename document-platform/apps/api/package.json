@@ -18,6 +18,7 @@
     "release:publish": "ts-node --transpile-only prisma/publish-release.ts"
   },
   "dependencies": {
+    "@docconv/app-registry": "workspace:*",
     "@docconv/blog-engine": "workspace:*",
     "@docconv/conversion-router": "workspace:*",
     "@docconv/file-validation": "workspace:*",

@@ -47,6 +47,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@docconv/app-registry':
+        specifier: workspace:*
+        version: link:../../packages/app-registry
       '@docconv/blog-engine':
         specifier: workspace:*
         version: link:../../packages/blog-engine
