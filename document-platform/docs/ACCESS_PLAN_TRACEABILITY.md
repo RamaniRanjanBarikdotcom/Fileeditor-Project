@@ -1,0 +1,291 @@
+# Multi-tenant access plan traceability
+
+Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [execution ledger](PROJECT_EXECUTION_MEMORY.md) records gate results and decisions. A row becomes `VERIFIED` once its proving command passes.
+
+| ID | Requirement | Plan section | Task | Files | Proving test or command | Status |
+|---|---|---|---|---|---|---|
+| ACC-001 | Move the CI workflow from `document-platform/.github/workflows/ci.yml` to the **repository root** `.github/workflows/ci.yml` (GitHub ignores the current location) with `defaults: run: working-directory: document-platform`. Remove the calls to the non-existent `test:blog-studio:e2e` and `test:desktop` scripts and the `\|\| echo` that hides failures. Move `check-blog-studio-upstream.yml` the same way. | 18 | ACC-001 | — | — | IN_PROGRESS |
+| ACC-002 | `tests/fixtures/pdf/encrypted-aes256.pdf` was never committed because `.gitignore` contains `*.pdf`. Add `!tests/fixtures/**/*.pdf`, regenerate the fixture (AES-256 encrypted PDF; use `tests/scripts/generate-fixtures.js` if it covers it, otherwise add it there), commit it. Web tests must pass 34/34 on a fresh clone. | 18 | ACC-002 | — | — | PLANNED |
+| ACC-003 | `pnpm audit --prod` reports critical advisories in `next`, `mongodb` and `proxy-addr`. Upgrade `next` and the Express chain; remove `mongodb` from the root `dependencies` (only `scripts/migrate-mongo-to-postgres.mjs` uses it: move it to `devDependencies` or delete the script with owner approval). Target: no critical, high findings reviewed. | 18 | ACC-003 | — | — | PLANNED |
+| ACC-004 | Remove committed generated files: root `.DS_Store`, root `.pnpm-store/`, `apps/worker/scripts/__pycache__/`. Add a root `.gitignore`. | 18 | ACC-004 | — | — | PLANNED |
+| ACC-101 | Create `packages/app-registry` (section 5) with all manifests from section 5.3 and generated `tools.run.*` keys. Tests: unique keys, key format, every key in section 5.3 present, `PermissionKey` type compiles. | 18 | ACC-101 | — | — | PLANNED |
+| ACC-102 | Prisma schema changes and migration M1 (section 6) including backfill SQL. Extend `scripts/test-migrations.mjs`. | 18 | ACC-102 | — | — | PLANNED |
+| ACC-103 | `CatalogSyncService` (section 5.4) and the startup `tenant_apps` backfill. | 18 | ACC-103 | — | — | PLANNED |
+| ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | — | — | PLANNED |
+| ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | — | — | PLANNED |
+| ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | — | — | PLANNED |
+| ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | — | — | PLANNED |
+| ACC-201 | `AuthenticationGuard`, `TenantContextGuard`, `PermissionGuard` with `ACCESS_ENFORCEMENT` modes; env validation. Until migration M2, store DENIED events in the existing `audit_logs` columns (`action = 'access.denied'`, details in `metadata_json`). | 18 | ACC-201 | — | — | PLANNED |
+| ACC-202 | Add an access decorator to all 209 routes (section 5.3); `ToolPermissionResolver`. | 18 | ACC-202 | — | — | PLANNED |
+| ACC-203 | Route coverage test and generated `docs/ACCESS_ROUTE_MAP.md` (section 9.6). | 18 | ACC-203 | — | — | PLANNED |
+| ACC-204 | Run every unit and live suite with `ACCESS_ENFORCEMENT=shadow`. Every shadow denial must be explained: either a wrong decorator/default (fix it) or a real gap in the old checks (record it in the ledger, then fix). Target: zero unexplained denials. | 18 | ACC-204 | — | — | PLANNED |
+| ACC-205 | Replace the `platformRole === ADMIN` checks with `platform.limits.bypass`; decorate the two `@PlatformRoles` routes with platform permissions. | 18 | ACC-205 | — | — | PLANNED |
+| ACC-206 | Default `ACCESS_ENFORCEMENT=enforce`. Remove the legacy role checks: `BlogStudioPermissionGuard` usage, `assertCanWrite`/`assertCanManage` calls in invoicing, role logic in `MemoryAccessService`. | 18 | ACC-206 | — | — | PLANNED |
+| ACC-301 | Migration M2 (audit v2 + append-only trigger); `AuditService`, `AuditInterceptor`, buffered writer, redaction; move existing auth audit calls. | 18 | ACC-301 | — | — | PLANNED |
+| ACC-302 | `GrantService` with rules T1–T9 (section 8.2) and cascade (section 8.4). | 18 | ACC-302 | — | — | PLANNED |
+| ACC-303 | Tenant admin API (section 14.2) except invites. | 18 | ACC-303 | — | — | PLANNED |
+| ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | — | — | PLANNED |
+| ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | — | — | PLANNED |
+| ACC-306 | Background work rules (section 9.7); worker skips non-ACTIVE tenants; logging mixin. | 18 | ACC-306 | — | — | PLANNED |
+| ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | — | — | PLANNED |
+| ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | — | — | PLANNED |
+| ACC-402 | Plan → `tenant_apps` sync (section 10.7). | 18 | ACC-402 | — | — | PLANNED |
+| ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | — | — | PLANNED |
+| ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | — | — | PLANNED |
+| ACC-405 | Impersonation (section 11.3). | 18 | ACC-405 | — | — | PLANNED |
+| ACC-501 | `AccessProvider`, `useCan`, `<Can>`, `X-Access-Version` handling, error-code messages. | 18 | ACC-501 | — | — | PLANNED |
+| ACC-502 | Menus from manifests; tenant switcher. | 18 | ACC-502 | — | — | PLANNED |
+| ACC-503 | Tenant admin screens (section 15.3) and the invite accept page. | 18 | ACC-503 | — | — | PLANNED |
+| ACC-504 | Platform console (section 15.4) and banners. | 18 | ACC-504 | — | — | PLANNED |
+| ACC-601 | Audit retention job. | 18 | ACC-601 | — | — | PLANNED |
+| ACC-602 | RLS spike (section 13.3) and written decision. | 18 | ACC-602 | — | — | PLANNED |
+| ACC-603 | RLS rollout per the decision; database roles; Compose, env and README updates. | 18 | ACC-603 | — | — | PLANNED |
+| ACC-604 | Performance benchmark (section 7.5). | 18 | ACC-604 | — | — | PLANNED |
+| ACC-701 | Remove the legacy items listed at the end of section 16, each with its own migration. | 18 | ACC-701 | — | — | PLANNED |
+| ACC-702 | README, `.env.example`, ledger and route map updated. | 18 | ACC-702 | — | — | PLANNED |
+| ACC-801 | Write `docs/ADDING_AN_APP.md` from section 17. | 18 | ACC-801 | — | — | PLANNED |
+| ACC-802 | Build one small sub-application using only the checklist (the product owner picks it; if none is chosen, a minimal internal demo app behind a development-only flag). | 18 | ACC-802 | — | — | PLANNED |
+| `platform.tenants.read` | Catalog entry — List and view all tenants | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenants.create` | Catalog entry — Create a tenant and invite its owner | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenants.update` | Catalog entry — Rename and edit tenant settings | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenants.suspend` | Catalog entry — Suspend or reactivate a tenant (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenants.delete` | Catalog entry — Schedule tenant deletion (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenant_apps.read` | Catalog entry — View a tenant's apps and ceiling | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenant_apps.manage` | Catalog entry — Enable/disable apps and tenant permission overrides (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenant_members.read` | Catalog entry — View any tenant's members and their access | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenant_members.manage` | Catalog entry — Assign roles inside any tenant (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.users.read` | Catalog entry — Search and view all users | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.users.manage` | Catalog entry — Suspend/reactivate users, force sign-out (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.staff.read` | Catalog entry — View platform roles and staff | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.staff.manage` | Catalog entry — Create platform roles and assign them to staff (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.role_templates.manage` | Catalog entry — Edit the system `member`/`viewer` templates | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.catalog.read` | Catalog entry — View apps and the permission catalog | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.audit.read` | Catalog entry — Read all audit logs across tenants | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.audit.export` | Catalog entry — Export audit logs (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.system_logs.read` | Catalog entry — Conversion events, webhook events, outbox, queues, Blog Studio logs | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.impersonate` | Catalog entry — Act as a user (section 11.3) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.limits.bypass` | Catalog entry — Skip plan limits and quotas. Replaces `platformRole === ADMIN` in `conversions.service.ts`, `tools.service.ts`, `blog-usage.service.ts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.store.manage` | Catalog entry — Products, prices, releases. Replaces `@PlatformRoles(ADMIN)` in `catalog/products.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.billing.read` | Catalog entry — View all subscriptions and orders | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.billing.manage` | Catalog entry — Refunds, manual plan changes (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.feature_flags.read` | Catalog entry — View deployment flags | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.blog.overview` | Catalog entry — Replaces `@PlatformRoles(ADMIN)` on `GET blog-studio/admin/overview` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.settings.read` | Catalog entry — View tenant name and settings | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.settings.update` | Catalog entry — Edit tenant name and settings | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.apps.read` | Catalog entry — See which apps the tenant has | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.members.read` | Catalog entry — See the member list | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.members.invite` | Catalog entry — Invite people | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.members.assign_roles` | Catalog entry — Change members' roles and overrides (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.members.suspend` | Catalog entry — Suspend or reactivate members | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.members.remove` | Catalog entry — Remove members (HIGH, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.roles.read` | Catalog entry — View roles and the permission matrix | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.roles.manage` | Catalog entry — Create, edit and delete custom roles (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.audit.read` | Catalog entry — Read this tenant's audit log | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.audit.export` | Catalog entry — Export this tenant's audit log | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.billing.read` | Catalog entry — View plan, invoices and usage | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.billing.manage` | Catalog entry — Change plan, cancel, update payment (HIGH, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.api_keys.manage` | Catalog entry — Create and revoke API keys (HIGH, blocked during impersonation; behind `FEATURE_API_KEYS`) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.ownership.transfer` | Catalog entry — Transfer ownership (owner only, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tenant.delete` | Catalog entry — Request tenant deletion (owner only, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.files.upload` | Catalog entry — `files.controller.ts` upload, paste | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.files.read` | Catalog entry — file list, get, download URL | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.files.delete` | Catalog entry — delete file | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.conversions.create` | Catalog entry — `conversions.controller.ts` create | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.conversions.read` | Catalog entry — status, list, download, events stream | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.conversions.cancel` | Catalog entry — cancel | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.<slug>` | Catalog entry — `POST /tools/:slug/execute` resolves the key from the slug | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.generate` | Catalog entry — `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.posts.read` | Catalog entry — `GET generations/:id`, `GET blogs`, `GET blogs/:id`, `GET exports/:id`, `GET publishing`, `GET images` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.posts.edit` | Catalog entry — `PATCH blogs/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.posts.delete` | Catalog entry — `DELETE blogs/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.posts.export` | Catalog entry — `POST blogs/:id/exports` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.images.generate` | Catalog entry — `POST blogs/:id/images` (also behind deployment flag `blogStudioImages`) | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.images.manage` | Catalog entry — `POST blogs/:blogId/images/:imageId/featured`, `DELETE blogs/:blogId/images/:imageId` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.publish` | Catalog entry — `POST blogs/:id/publish` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.remote_posts.read` | Catalog entry — `GET remote-posts`, `GET remote-posts/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.remote_posts.manage` | Catalog entry — `PATCH/DELETE remote-posts/:id`, `POST destinations/:id/sync` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.schedules.read` | Catalog entry — `GET schedules` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.schedules.manage` | Catalog entry — `POST schedules`, `POST schedules/import`, `POST schedules/:id/cancel`, `PATCH/DELETE schedules/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.destinations.read` | Catalog entry — `GET destinations`, `GET destinations/:id/categories` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.destinations.manage` | Catalog entry — \| `POST/PATCH/DELETE destinations…`, `POST destinations/:id/test`, `POST destinations/:id/categories`, category mappings (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.providers.read` | Catalog entry — `GET providers` (masked) | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.providers.manage` | Catalog entry — \| `POST/PATCH/DELETE providers…`, `POST providers/:id/test` (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.prompts.read` | Catalog entry — `GET prompts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.prompts.manage` | Catalog entry — \| `POST prompts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.products.read` | Catalog entry — `GET product-collections`, `GET product-collections/:id/products` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.products.manage` | Catalog entry — create/delete collections and products, `POST product-collections/:id/scrape` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.settings.read` | Catalog entry — `GET settings` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.settings.manage` | Catalog entry — \| `PATCH settings` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.analytics.read` | Catalog entry — `GET analytics` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.logs.read` | Catalog entry — \| `GET logs` | 5.3 | ACC-101 | — | — | PLANNED |
+| `blog.notifications.read` | Catalog entry — `GET notifications`, `POST notifications/:id/read` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.businesses.read` | Catalog entry — `GET businesses`, `GET businesses/:id`, `GET meta` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.businesses.manage` | Catalog entry — \| `POST/PATCH/DELETE businesses…`, logo, signature | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.contacts.read` | Catalog entry — `GET contacts`, `GET contacts/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.contacts.manage` | Catalog entry — `POST/PATCH/DELETE contacts…` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.contacts.import_export` | Catalog entry — `GET contacts/export`, `POST contacts/import` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.items.read` | Catalog entry — `GET items`, `GET items/lookup`, `GET items/:id` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.items.manage` | Catalog entry — `POST/PATCH/DELETE items…` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.items.import_export` | Catalog entry — `GET items/export`, `POST items/import` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.read` | Catalog entry — `GET documents`, `summary`, `:id`, `:id/html`, `:id/pdf`, `:id/original`, `:id/share-links` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.create` | Catalog entry — `POST documents`, `POST preview`, `PUT :id`, `DELETE :id` (drafts), `POST :id/convert` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.issue` | Catalog entry — `POST :id/issue` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.void` | Catalog entry — \| `POST :id/void` (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.purchases.manage` | Catalog entry — resource-level check in `DocumentsService` for purchase document types; `planFeature: 'purchasing'` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.payments.record` | Catalog entry — `POST :id/payments` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.payments.delete` | Catalog entry — \| `DELETE :id/payments/:paymentId` (check today's rule) | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.share` | Catalog entry — `POST/DELETE :id/share-links…` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.documents.email` | Catalog entry — `POST :id/email` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.recurring.read` | Catalog entry — `GET recurring` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.recurring.manage` | Catalog entry — `POST/PATCH/DELETE recurring…`, `POST recurring/:id/run`; `planFeature: 'recurring'` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.reports.read` | Catalog entry — `GET reports/gstr1`, `reports/vat`, `reports/receivables` | 5.3 | ACC-101 | — | — | PLANNED |
+| `invoice.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.warehouses.read` | Catalog entry — `GET warehouses` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.warehouses.manage` | Catalog entry — \| `POST/PATCH/DELETE warehouses…` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.stock.read` | Catalog entry — `GET levels`, `GET movements` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.stock.adjust` | Catalog entry — `POST adjustments` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.stock.transfer` | Catalog entry — `POST transfers` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.stock.reconcile` | Catalog entry — \| `GET reconcile` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.receipts.read` | Catalog entry — `GET receipts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `inventory.receipts.manage` | Catalog entry — `POST receipts`, `POST receipts/:id/cancel`; `planFeature: 'purchasing'` if purchasing gates receipts today | 5.3 | ACC-101 | — | — | PLANNED |
+| `assistant.projects.read` | Catalog entry — `ai-projects.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
+| `assistant.projects.manage` | Catalog entry — create/update/archive projects | 5.3 | ACC-101 | — | — | PLANNED |
+| `assistant.chat.use` | Catalog entry — `conversations.controller.ts` (create, send message) | 5.3 | ACC-101 | — | — | PLANNED |
+| `assistant.memories.read` | Catalog entry — `memories.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
+| `assistant.memories.manage` | Catalog entry — create/edit/pin/delete memories | 5.3 | ACC-101 | — | — | PLANNED |
+| `store.cart.use` | Catalog entry — `cart.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `store.orders.read` | Catalog entry — `orders.controller.ts` GETs; checkout POSTs also require `store.cart.use` | 5.3 | ACC-101 | — | — | PLANNED |
+| `store.licenses.read` | Catalog entry — `licenses.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
+| `store.licenses.manage_devices` | Catalog entry — deactivate devices | 5.3 | ACC-101 | — | — | PLANNED |
+| `store.downloads.use` | Catalog entry — `downloads.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
+| API-1-01 | `GET /api/v1/me/access` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
+| API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
+| API-1-03 | `GET /api/v1/me/activity` — Authenticated | 14.1 | ACC-301 | — | — | PLANNED |
+| API-1-04 | `POST /api/v1/auth/switch-tenant` — Authenticated (blocked during impersonation) | 14.1 | ACC-305 | — | — | PLANNED |
+| API-1-05 | `POST /api/v1/invites/:token/accept` — Authenticated | 14.1 | ACC-304 | — | — | PLANNED |
+| API-1-06 | `GET /api/v1/invites/:token` — Public | 14.1 | ACC-304 | — | — | PLANNED |
+| API-2-01 | `GET /api/v1/tenant` — `tenant.settings.read` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-02 | `PATCH /api/v1/tenant` — `tenant.settings.update` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-03 | `GET /api/v1/tenant/apps` — `tenant.apps.read` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-04 | `GET /api/v1/tenant/members` — `tenant.members.read` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-05 | `GET /api/v1/tenant/members/:membershipId` — `tenant.members.read` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-06 | `GET /api/v1/tenant/members/:membershipId/effective-permissions` — `tenant.members.read` (explanations need `tenant.roles.read`) | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-07 | `GET /api/v1/tenant/members/:membershipId/grants` — `tenant.members.assign_roles` (grants this member made) | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-08 | `PUT /api/v1/tenant/members/:membershipId/roles` — `tenant.members.assign_roles` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-09 | `PUT /api/v1/tenant/members/:membershipId/overrides` — `tenant.members.assign_roles` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-10 | `POST /api/v1/tenant/members/:membershipId/suspend` — `tenant.members.suspend` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-11 | `POST /api/v1/tenant/members/:membershipId/reactivate` — `tenant.members.suspend` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-12 | `DELETE /api/v1/tenant/members/:membershipId` — `tenant.members.remove` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-13 | `POST /api/v1/tenant/leave` — Authenticated | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-14 | `GET /api/v1/tenant/invites` — `tenant.members.read` | 14.2 | ACC-304 | — | — | PLANNED |
+| API-2-15 | `POST /api/v1/tenant/invites` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
+| API-2-16 | `DELETE /api/v1/tenant/invites/:id` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
+| API-2-17 | `POST /api/v1/tenant/invites/:id/resend` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
+| API-2-18 | `GET /api/v1/tenant/roles` — `tenant.roles.read` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-19 | `POST /api/v1/tenant/roles` — `tenant.roles.manage` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-20 | `PATCH /api/v1/tenant/roles/:id` — `tenant.roles.manage` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-21 | `DELETE /api/v1/tenant/roles/:id` — `tenant.roles.manage` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-22 | `GET /api/v1/tenant/permissions` — `tenant.roles.read` — catalog filtered to the ceiling, grouped by app, each with `canGrant` for the caller | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-23 | `GET /api/v1/tenant/audit-logs` — `tenant.audit.read` | 14.2 | ACC-404 | — | — | PLANNED |
+| API-2-24 | `GET /api/v1/tenant/audit-logs/export` — `tenant.audit.export` | 14.2 | ACC-404 | — | — | PLANNED |
+| API-2-25 | `POST /api/v1/tenant/ownership-transfer` — `tenant.ownership.transfer` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-2-26 | `POST /api/v1/tenant/delete-request` — `tenant.delete` | 14.2 | ACC-303 | — | — | PLANNED |
+| API-3-01 | `GET /api/v1/platform/tenants` — `platform.tenants.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-02 | `POST /api/v1/platform/tenants` — `platform.tenants.create` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-03 | `GET /api/v1/platform/tenants/:id` — `platform.tenants.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-04 | `PATCH /api/v1/platform/tenants/:id` — `platform.tenants.update` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-05 | `POST /api/v1/platform/tenants/:id/suspend` — `platform.tenants.suspend` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-06 | `POST /api/v1/platform/tenants/:id/reactivate` — `platform.tenants.suspend` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-07 | `POST /api/v1/platform/tenants/:id/delete-request` — `platform.tenants.delete` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-08 | `GET /api/v1/platform/tenants/:id/apps` — `platform.tenant_apps.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-09 | `GET /api/v1/platform/tenants/:id/ceiling` — `platform.tenant_apps.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-10 | `PUT /api/v1/platform/tenants/:id/apps/:appKey` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-11 | `PUT /api/v1/platform/tenants/:id/permission-overrides` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-12 | `GET /api/v1/platform/tenants/:id/members` — `platform.tenant_members.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-13 | `PUT /api/v1/platform/tenants/:id/members/:membershipId/roles` — `platform.tenant_members.manage` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-14 | `GET /api/v1/platform/users` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-15 | `GET /api/v1/platform/users/:id` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-16 | `POST /api/v1/platform/users/:id/suspend` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-17 | `POST /api/v1/platform/users/:id/reactivate` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-18 | `POST /api/v1/platform/users/:id/sign-out` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-19 | `GET /api/v1/platform/roles` — `platform.staff.read` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-20 | `POST /api/v1/platform/roles` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-21 | `PATCH /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-22 | `DELETE /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-23 | `PUT /api/v1/platform/staff/:userId/roles` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-24 | `PATCH /api/v1/platform/role-templates/:key` — `platform.role_templates.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-25 | `GET /api/v1/platform/apps` — `platform.catalog.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-26 | `GET /api/v1/platform/permissions` — `platform.catalog.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-27 | `GET /api/v1/platform/audit-logs` — `platform.audit.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-28 | `GET /api/v1/platform/audit-logs/export` — `platform.audit.export` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-29 | `GET /api/v1/platform/system/conversion-events` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-30 | `GET /api/v1/platform/system/webhook-events` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-31 | `GET /api/v1/platform/system/outbox` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-32 | `GET /api/v1/platform/system/queues` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-33 | `GET /api/v1/platform/system/blog-logs` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-34 | `GET /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
+| API-3-35 | `POST /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
+| API-3-36 | `POST /api/v1/platform/impersonations/:id/end` — `platform.impersonate` (or the session's own token) | 14.3 | ACC-405 | — | — | PLANNED |
+| API-3-37 | `GET /api/v1/platform/feature-flags` — `platform.feature_flags.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| T1 | Create/edit a custom role with set P — `tenant.roles.manage` — All of P have scope TENANT, are grantable, are inside the ceiling, and `holds(actor, P)` — `PERMISSION_DELEGATION_EXCEEDED` (lists missing keys), `NOT_IN_TENANT_PLAN` | 8.2 | ACC-302 | — | — | PLANNED |
+| T2 | Edit or delete a system template — — — Never through tenant APIs — `SYSTEM_ROLE_READ_ONLY` | 8.2 | ACC-302 | — | — | PLANNED |
+| T3 | Assign role R to member M — `tenant.members.assign_roles` — `holds(actor, perms(R))`. `owner` can be assigned only by an owner or the super admin. `admin` only by an owner, the super admin, or an actor whose permissions include every grantable permission in the ceiling — `PERMISSION_DELEGATION_EXCEEDED` | 8.2 | ACC-302 | — | — | PLANNED |
+| T4 | Any change to your own roles/overrides — — — Forbidden (except super admin) — `SELF_ASSIGNMENT_FORBIDDEN` | 8.2 | ACC-302 | — | — | PLANNED |
+| T5 | Change roles, overrides or status of member M — as above — `M.tenantPermissions ⊆ actor.tenantPermissions`: you can only manage people whose access is within yours — `TARGET_OUTRANKS_ACTOR` | 8.2 | ACC-302 | — | — | PLANNED |
+| T6 | Add a member ALLOW override for key k — `tenant.members.assign_roles` — k grantable, in ceiling, `holds(actor, {k})` — `PERMISSION_DELEGATION_EXCEEDED` | 8.2 | ACC-302 | — | — | PLANNED |
+| T7 | Add a member DENY override — `tenant.members.assign_roles` — T5 applies — — | 8.2 | ACC-302 | — | — | PLANNED |
+| T8 | Remove or demote the last active owner — — — Never — `LAST_OWNER` (409) | 8.2 | ACC-302 | — | — | PLANNED |
+| T9 | Invite with roles — `tenant.members.invite` + T3 for each role — Checked when the invite is created **and again when it is accepted** (the inviter may have lost access) — same as T3 | 8.2 | ACC-302 | — | — | PLANNED |
+| P1 | Create/edit a platform role — `platform.staff.manage` — P all scope PLATFORM, grantable, `holds(actor, P)` | 8.3 | ACC-403 | — | — | PLANNED |
+| P2 | Assign a platform role to a user — `platform.staff.manage` — `holds(actor, perms(R))`; not to yourself | 8.3 | ACC-403 | — | — | PLANNED |
+| P3 | Set `is_super_admin` — — — Only `scripts/grant-super-admin.mjs` (requires DB access), writes a SECURITY audit event. No API. | 8.3 | ACC-107 | — | — | PLANNED |
+| P4 | Enable/disable an app or override for a tenant — `platform.tenant_apps.manage` — Bumps the tenant version; ACCESS audit event with before/after | 8.3 | ACC-401 | — | — | PLANNED |
+| P5 | Assign roles inside any tenant — `platform.tenant_members.manage` — For T3–T7 the staff member is treated as holding every permission in that tenant's ceiling. T8 (last owner) still applies. Every change is an ACCESS audit event. | 8.3 | ACC-401 | — | — | PLANNED |
+| E2E-01 | An admin without `invoice.documents.void` creates a role containing it → 403 `PERMISSION_DELEGATION_EXCEEDED` with `missing`. | 19.2 | ACC-302 | — | — | PLANNED |
+| E2E-02 | A member assigns themselves `admin` → 403 `SELF_ASSIGNMENT_FORBIDDEN`. | 19.2 | ACC-302 | — | — | PLANNED |
+| E2E-03 | An admin changes the owner's roles → 403 `TARGET_OUTRANKS_ACTOR`. | 19.2 | ACC-302 | — | — | PLANNED |
+| E2E-04 | Removing the last owner → 409 `LAST_OWNER`. | 19.2 | ACC-302 | — | — | PLANNED |
+| E2E-05 | A tenant A user reads a tenant B invoice, file, blog post and AI memory by id → 404 for each. | 19.2 | ACC-206 | — | — | PLANNED |
+| E2E-06 | Switching to a tenant without membership → 403; the super admin switching → 200 plus an ACCESS audit row. | 19.2 | ACC-305 | — | — | PLANNED |
+| E2E-07 | The super admin disables `invoice` for tenant A → the next request from a tenant A member gets `APP_DISABLED`; re-enabling restores the previous access with no role changes. | 19.2 | ACC-401 | — | — | PLANNED |
+| E2E-08 | Removing `invoice.documents.issue` from an admin's custom role → users that admin granted it to lose it; cascade audit rows exist. | 19.2 | ACC-302 | — | — | PLANNED |
+| E2E-09 | An invite created by an admin who loses a permission before the invite is accepted → the accepted membership does not get that permission. | 19.2 | ACC-304 | — | — | PLANNED |
+| E2E-10 | Impersonation: the target's permissions apply; `tenant.billing.manage` and password change are blocked; every audit row has `impersonator_user_id`; the token stops working after expiry; there is no refresh. | 19.2 | ACC-405 | — | — | PLANNED |
+| E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | — | — | PLANNED |
+| E2E-12 | A user loses `invoice.documents.issue` → their auto-issuing recurring profile is paused with `CREATOR_LOST_ACCESS`. | 19.2 | ACC-306 | — | — | PLANNED |
+| E2E-13 | Force sign-out → the old access token gets 401 `SESSION_REVOKED`. | 19.2 | ACC-403 | — | — | PLANNED |
+| E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | — | — | PLANNED |
+| E2E-15 | A `tools.run.<slug>` permission removed from a member → that server tool returns 403; anonymous use of an anonymous-enabled tool still works. | 19.2 | ACC-206 | — | — | PLANNED |
+| E2E-16 | Phase 6: with RLS on, a raw query without tenant context returns 0 rows from `inv_documents`. | 19.2 | ACC-603 | — | — | PLANNED |
+| SEC-01 | Deny by default; the route coverage test runs in CI. | 20 | ACC-203 | — | — | PLANNED |
+| SEC-02 | The tenant comes only from the JWT; no header or body can change it. | 20 | ACC-201 | — | — | PLANNED |
+| SEC-03 | Cross-tenant ids return 404. | 20 | ACC-206 | — | — | PLANNED |
+| SEC-04 | Permissions are not in the JWT; versions are checked on every request. | 20 | ACC-105 | — | — | PLANNED |
+| SEC-05 | `is_super_admin` cannot be set through any API. | 20 | ACC-107 | — | — | PLANNED |
+| SEC-06 | Every HIGH-risk permission route has an e2e test for allow and deny. | 20 | ACC-206 | — | — | PLANNED |
+| SEC-07 | Delegation rules T1–T9 and P1–P5 have tests for both outcomes. | 20 | ACC-302 / ACC-403 | — | — | PLANNED |
+| SEC-08 | Impersonation is time-limited, needs a reason, has no refresh token, blocks sensitive actions and is visible in the tenant's audit log. | 20 | ACC-405 | — | — | PLANNED |
+| SEC-09 | Audit logs are append-only and contain no secrets (redaction tests). | 20 | ACC-301 | — | — | PLANNED |
+| SEC-10 | Invite tokens are stored hashed, expire, are single-use and rate-limited. | 20 | ACC-304 | — | — | PLANNED |
+| SEC-11 | Admin and invite endpoints are rate-limited (existing `ThrottlerModule`; add a stricter named throttler for `/tenant/invites` and `/platform/*` writes). | 20 | ACC-304 / ACC-401 | — | — | PLANNED |
+| SEC-12 | Ownership transfer requires the current password. | 20 | ACC-303 | — | — | PLANNED |
+| SEC-13 | **Release gate:** multi-factor authentication (TOTP) for super admin and platform staff accounts before the platform console is enabled in production. There is no MFA in the code today; track it as its own task (section 21, Q6). | 20 | release gate (Q6) | — | — | PLANNED |
+| SEC-14 | `ACCESS_ENFORCEMENT=off` and `RLS_ENABLED=false` are rejected or flagged in production by `env.validator.ts` once those phases are complete. | 20 | ACC-201 / ACC-603 | — | — | PLANNED |
+| SEC-15 | Database roles follow least privilege (Phase 6). | 20 | ACC-603 | — | — | PLANNED |
+| `ACCESS_ENFORCEMENT` | Permission guard mode (section 9.2). Default `shadow` in development during Phase 2, then `enforce`; must be `enforce` in production. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-201 | — | — | PLANNED |
+| `ACCESS_CACHE_TTL_SECONDS` | Access context cache lifetime. Default `300`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-105 | — | — | PLANNED |
+| `ACCESS_GRANT_CASCADE` | Cascade revocation (section 8.4). Default `true`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-302 | — | — | PLANNED |
+| `AUDIT_RETENTION_DAYS` | ACTIVITY/DENIED/SYSTEM retention. Default `365`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-601 | — | — | PLANNED |
+| `AUDIT_SECURITY_RETENTION_DAYS` | SECURITY/ACCESS retention. Default `730`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-601 | — | — | PLANNED |
+| `IMPERSONATION_MAX_MINUTES` | Maximum impersonation session. Default `60`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-405 | — | — | PLANNED |
+| `INVITE_EXPIRY_DAYS` | Invite lifetime. Default `7`. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-304 | — | — | PLANNED |
+| `RLS_ENABLED` | Row-level security context setting. Default `false` until Phase 6. Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-603 | — | — | PLANNED |
+| `DATABASE_MIGRATION_URL` | Owner connection for migrations once RLS roles exist. Default unset (falls back to `DATABASE_URL`). Document in `.env.example`; configure Compose API; validate at boot. | 22 | ACC-603 | — | — | PLANNED |
+| DOD-01 | Every API route has an access rule, and the route map is committed and current. | 23 | Final verification | — | — | PLANNED |
+| DOD-02 | Super admin, tenant admin and user flows work end to end in the browser, including invites, custom roles, tenant switching, app enable/disable, suspension, impersonation and audit viewing. | 23 | Final verification | — | — | PLANNED |
+| DOD-03 | Delegation and cascade rules are proven by tests. | 23 | Final verification | — | — | PLANNED |
+| DOD-04 | No legacy role checks remain. | 23 | Final verification | — | — | PLANNED |
+| DOD-05 | All existing and new test suites pass in CI from the root workflow. | 23 | Final verification | — | — | PLANNED |
+| DOD-06 | `docs/PROJECT_EXECUTION_MEMORY.md` lists every ACC task as `VERIFIED` with evidence; README and `.env.example` are updated. | 23 | Final verification | — | — | PLANNED |
+| DOD-07 | A new sub-application can be added by following `docs/ADDING_AN_APP.md` without changing the access core. | 23 | Final verification | — | — | PLANNED |

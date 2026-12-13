@@ -1691,3 +1691,37 @@ commerce is our own. Full findings and the upgrade plan: `docs/BLOG_STUDIO_SAAS_
   `apps/api/.env` sets a stale `API_URL=http://localhost:3000` that Prisma loads, so live tests use
   `E2E_API_URL`; the web Dockerfile built a fixed package list → now builds all web dependencies.
 - Verified: 157 unit tests, 45 live integration tests, 20 browser checks, lint and typechecks clean.
+
+## 2026-12-13 — Multi-tenant access control
+
+- Plan: [MULTI_TENANT_ACCESS_PLAN.md](MULTI_TENANT_ACCESS_PLAN.md)
+- Evidence matrix: [ACCESS_PLAN_TRACEABILITY.md](ACCESS_PLAN_TRACEABILITY.md)
+- Branch: `feature/multi-tenant-access`, created from `origin/main` at `b915b54` in a separate worktree.
+
+### Baseline on the default branch
+
+| Command | Result | Evidence |
+|---|---|---|
+| `corepack pnpm install --frozen-lockfile --store-dir "$HOME/Library/pnpm/store"` | Pass | pnpm 11.24.0, Node 24.24.0, 17 workspace projects. Puppeteer and Electron downloads disabled for the local build. |
+| `corepack pnpm lint` | Pass | Exit 0. |
+| `corepack pnpm typecheck` | Fail | Exit 2. A pristine tree has no generated declarations for `@docconv/shared-types`; conversion-router and file-validation report TS2307. |
+| `corepack pnpm build` | Pass | Exit 0. Prisma generation and production builds succeeded, including 57/57 Next.js static pages. |
+| `corepack pnpm test` | Fail | Before pnpm stopped at the worker, reported packages had 65 passes, 1 failure, and 2 skips. The Python interpreter used by the worker lacked PyMuPDF. |
+| `corepack pnpm --filter web test` | Fail | 33/34 passed. The encrypted PDF fixture was absent. |
+| `corepack pnpm audit --prod --json` | Fail | 5 critical, 42 high, 26 moderate, 6 low advisories. |
+| `docker info --format '{{.ServerVersion}}'` | Fail | Docker Desktop socket absent. The phase's live tests require a running isolated stack. |
+
+### ACC-001 — Register root workflows
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 0, plan §18.
+
+The checkout contains two workflows below the package root, outside GitHub Actions' discovery path.
+
+Status: `IMPLEMENTED`. Both workflows now use the package working directory from the repository root. Adjusted the pnpm package metadata path, cache lockfile path, and scheduled issue output path for actions running from the checkout root. The build precedes typecheck to materialize workspace declarations on a fresh checkout. The CI workflow runs the existing real suites and preserves their failures.
+
+- `actionlint ../.github/workflows/*.yml`: pass, exit 0.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: pass, exit 0 each.
+- `corepack pnpm test`: sandboxed attempt hit a loopback bind restriction. Network-enabled attempt reached the worker and failed because the temporary Python 3.9 environment lacked python-docx. The pinned pdf2docx engine requires Python ≥ 3.10.
+- `corepack pnpm test:visual`: failed because this host lacks `pdftoppm`.
+- `docker compose config --quiet`: pass, exit 0. Hosted pull-request, live and migration gates remain pending.
+

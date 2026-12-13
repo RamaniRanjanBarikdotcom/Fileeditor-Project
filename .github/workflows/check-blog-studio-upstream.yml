@@ -5,6 +5,14 @@ on:
     - cron: '0 8 * * 1' # Runs every Monday at 08:00 UTC
   workflow_dispatch: # Allows manual trigger
 
+permissions:
+  contents: read
+  issues: write
+
+defaults:
+  run:
+    working-directory: document-platform
+
 jobs:
   check-upstream:
     runs-on: ubuntu-latest
@@ -30,24 +38,24 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const fs = require('fs');
-            const output = fs.readFileSync('check_output.txt', 'utf8');
-            
+            const output = fs.readFileSync('document-platform/check_output.txt', 'utf8');
+
             // Only create an issue if changes are detected
             if (output.includes('Upstream is fully synchronized')) {
               console.log('No new changes, skipping issue creation.');
               return;
             }
-            
+
             const title = 'Blog Studio: Upstream Changes Detected';
             const body = `### 🚨 Blog Studio Upstream Parity Alert
-            
+
             The upstream repository \`tanmay-sahoo/Blog-generator\` has new changes.
-            
+
             #### Check Results:
             \`\`\`text
             ${output}
             \`\`\`
-            
+
             **Required Action:**
             1. Review ownership and licensing.
             2. Review security and data-model impact.
@@ -55,7 +63,7 @@ jobs:
             4. Update \`docs/BLOG_STUDIO_UPSTREAM_PARITY.md\` and \`blog-studio-upstream.lock.json\`.
             5. Do NOT automatically merge untrusted code.
             `;
-            
+
             // Search for an existing open issue
             const issues = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
@@ -63,9 +71,9 @@ jobs:
               state: 'open',
               creator: 'app/github-actions'
             });
-            
+
             const existingIssue = issues.data.find(i => i.title === title);
-            
+
             if (existingIssue) {
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
