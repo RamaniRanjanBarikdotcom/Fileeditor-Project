@@ -1,3 +1,4 @@
+import { AccessService } from '../access/access.service';
 import {
   BadRequestException,
   ConflictException,
@@ -33,7 +34,6 @@ import {
 } from './invoicing.dto';
 import {
   INVOICE_STUDIO_SLUG,
-  InvoicingAccessService,
   addDays,
   dateOnly,
 } from './invoicing.common';
@@ -62,7 +62,7 @@ export class DocumentsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
     private readonly entitlements: SaasEntitlementsService,
     private readonly stock: StockService,
     private readonly render: DocumentRenderService,
@@ -180,8 +180,9 @@ export class DocumentsService {
   // ── Drafts ──────────────────────────────────────────────────
 
   async createDraft(userId: string, organizationId: string, dto: SaveDocumentDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.create', userId, organizationId);
     const prepared = await this.prepare(organizationId, dto);
+    await this.assertPurchaseDraft(userId, organizationId, prepared.fields.documentType);
     return this.prisma.invDocument.create({
       data: {
         organizationId,
@@ -194,7 +195,7 @@ export class DocumentsService {
   }
 
   async updateDraft(userId: string, organizationId: string, id: string, dto: SaveDocumentDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.create', userId, organizationId);
     const prepared = await this.prepare(organizationId, dto);
     return this.prisma.$transaction(async (tx) => {
       const current = await this.lockDocument(tx, organizationId, id);
@@ -203,6 +204,7 @@ export class DocumentsService {
         throw new ConflictException('This document was changed elsewhere. Reload it before saving.');
       }
       if (current.documentType !== prepared.fields.documentType) throw new BadRequestException('The document type cannot be changed.');
+      await this.assertPurchaseDraft(userId, organizationId, current.documentType);
       await tx.invDocumentLine.deleteMany({ where: { documentId: id } });
       return tx.invDocument.update({
         where: { id },
@@ -213,8 +215,9 @@ export class DocumentsService {
   }
 
   async deleteDraft(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.create', userId, organizationId);
     const document = await this.get(organizationId, id);
+    await this.assertPurchaseDraft(userId, organizationId, document.documentType);
     if (document.status !== 'DRAFT') throw new ConflictException('Only drafts can be deleted. Void issued documents instead.');
     if (document.referencedBy.length) throw new ConflictException('Other documents refer to this draft.');
     await this.prisma.invDocument.delete({ where: { id } });
@@ -222,8 +225,9 @@ export class DocumentsService {
   }
 
   /** Calculation and HTML for unsaved editor contents (live preview). */
-  async preview(organizationId: string, dto: SaveDocumentDto) {
+  async preview(userId: string, organizationId: string, dto: SaveDocumentDto) {
     const prepared = await this.prepare(organizationId, dto);
+    await this.assertPurchaseDraft(userId, organizationId, prepared.fields.documentType);
     const document = {
       id: 'preview',
       organizationId,
@@ -241,6 +245,12 @@ export class DocumentsService {
    * Validates editor input against the workspace (business, contact, items,
    * warehouses, referenced document), snapshots the parties and calculates.
    */
+  private async assertPurchaseDraft(userId: string, organizationId: string, type: string) {
+    if (documentType(type).side === 'purchase') {
+      await this.access.assertForUser('invoice.purchases.prepare', userId, organizationId);
+    }
+  }
+
   private async prepare(organizationId: string, dto: SaveDocumentDto) {
     const type = DOCUMENT_TYPES[dto.documentType];
     if (!type) throw new BadRequestException('Unknown document type.');
@@ -380,10 +390,15 @@ export class DocumentsService {
    * re-rendered on the first download).
    */
   async issue(userId: string, organizationId: string, id: string, idempotencyKey?: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.issue', userId, organizationId);
     if (idempotencyKey) {
       const already = await this.prisma.invDocument.findFirst({ where: { organizationId, issueIdempotencyKey: idempotencyKey } });
-      if (already) return { document: already, warnings: [] as string[] };
+      if (already) {
+        if (documentType(already.documentType).side === 'purchase') {
+          await this.access.assertForUser('invoice.purchases.manage', userId, organizationId);
+        }
+        return { document: already, warnings: [] as string[] };
+      }
     }
     const result = await this.withSerializableRetry(() =>
       this.prisma.$transaction(async (tx) => {
@@ -393,6 +408,7 @@ export class DocumentsService {
         const business = await tx.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
         if (type.side === 'purchase') {
           await this.entitlements.assertFeature(organizationId, INVOICE_STUDIO_SLUG, 'purchasing', 'Purchasing', tx);
+          await this.access.assertForUser('invoice.purchases.manage', userId, organizationId);
         }
         if (type.meteredAsInvoice) {
           await this.entitlements.consume(tx, organizationId, INVOICE_STUDIO_SLUG, 'invoicesPerMonth', 'Invoices');
@@ -515,7 +531,7 @@ export class DocumentsService {
   }
 
   async void(userId: string, organizationId: string, id: string, reason: string) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.void', userId, organizationId);
     return this.prisma.$transaction(async (tx) => {
       const document = await this.lockDocument(tx, organizationId, id);
       if (document.status === 'DRAFT') throw new ConflictException('Delete drafts instead of voiding them.');
@@ -626,7 +642,7 @@ export class DocumentsService {
   // ── Payments ────────────────────────────────────────────────
 
   async addPayment(userId: string, organizationId: string, id: string, dto: PaymentDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.payments.record', userId, organizationId);
     return this.prisma.$transaction(async (tx) => {
       const document = await this.lockDocument(tx, organizationId, id);
       if (!documentType(document.documentType).payable) throw new BadRequestException('Payments cannot be recorded on this document.');
@@ -657,7 +673,7 @@ export class DocumentsService {
   }
 
   async deletePayment(userId: string, organizationId: string, id: string, paymentId: string) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.payments.delete', userId, organizationId);
     return this.prisma.$transaction(async (tx) => {
       const document = await this.lockDocument(tx, organizationId, id);
       const payment = await tx.invPayment.findFirst({ where: { id: paymentId, documentId: id } });
@@ -735,7 +751,11 @@ export class DocumentsService {
   }
 
   async createShareLink(userId: string, organizationId: string, id: string, dto: ShareLinkDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.share', userId, organizationId);
+    return this.shareDocument(organizationId, id, dto.expiresInDays ?? 30);
+  }
+
+  private async shareDocument(organizationId: string, id: string, expiresInDays: number) {
     const document = await this.get(organizationId, id);
     if (document.status === 'DRAFT') throw new ConflictException('Issue the document before sharing it.');
     const token = randomBytes(24).toString('base64url');
@@ -744,7 +764,7 @@ export class DocumentsService {
         organizationId,
         documentId: id,
         tokenHash: hashToken(token),
-        expiresAt: addDays(new Date(), dto.expiresInDays ?? 30),
+        expiresAt: addDays(new Date(), expiresInDays),
       },
     });
     // The token is returned once; only its hash is stored.
@@ -760,7 +780,7 @@ export class DocumentsService {
   }
 
   async revokeShareLink(userId: string, organizationId: string, id: string, linkId: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.share', userId, organizationId);
     const updated = await this.prisma.invShareLink.updateMany({
       where: { id: linkId, documentId: id, organizationId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -774,6 +794,8 @@ export class DocumentsService {
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new NotFoundException('This link is not valid.');
     const link = await this.prisma.invShareLink.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!link || link.revokedAt || link.expiresAt < new Date()) throw new NotFoundException('This link has expired or was revoked.');
+    const tenant = await this.access.forSystem(link.organizationId);
+    if (!tenant.apps.has('invoice')) throw new NotFoundException('This link is unavailable.');
     await this.prisma.invShareLink.update({
       where: { id: link.id },
       data: { viewCount: { increment: 1 }, lastViewedAt: new Date() },
@@ -782,11 +804,11 @@ export class DocumentsService {
   }
 
   async emailDocument(userId: string, organizationId: string, id: string, dto: EmailDocumentDto, publicWebUrl: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.documents.email', userId, organizationId);
     const document = await this.get(organizationId, id);
     if (document.status === 'DRAFT') throw new ConflictException('Issue the document before emailing it.');
     const business = await this.prisma.invBusiness.findUniqueOrThrow({ where: { id: document.businessId } });
-    const link = await this.createShareLink(userId, organizationId, id, { expiresInDays: 60 });
+    const link = await this.shareDocument(organizationId, id, 60);
     const { pdf, filename } = await this.pdf(organizationId, id);
     const calculation = document.calculationJson as unknown as CalculationResult;
     const label = documentType(document.documentType).labelKey.replace('doc.', '');

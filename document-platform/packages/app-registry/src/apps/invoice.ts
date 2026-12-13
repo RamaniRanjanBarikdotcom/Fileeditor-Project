@@ -57,9 +57,14 @@ export const invoiceApp = {
     { key: 'invoice.documents.void', description: 'Void an issued invoice', risk: 'HIGH' },
     {
       key: 'invoice.purchases.manage',
-      description: 'Create or manage purchase documents',
+      description: 'Issue purchase documents',
       defaultFor: ['member'],
       planFeature: 'purchasing',
+    },
+    {
+      key: 'invoice.purchases.prepare',
+      description: 'Prepare and edit draft purchase documents',
+      defaultFor: ['member'],
     },
     { key: 'invoice.payments.record', description: 'Record invoice payments', defaultFor: ['member'] },
     { key: 'invoice.payments.delete', description: 'Delete a payment from an invoice', risk: 'HIGH' },
@@ -78,7 +83,6 @@ export const invoiceApp = {
       key: 'invoice.recurring.manage',
       description: 'Manage and run recurring invoices',
       defaultFor: ['member'],
-      planFeature: 'recurring',
     },
     {
       key: 'invoice.reports.read',

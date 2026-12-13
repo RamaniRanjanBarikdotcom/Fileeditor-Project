@@ -1,3 +1,4 @@
+import { AccessService } from '../access/access.service';
 import {
   BadRequestException,
   ConflictException,
@@ -13,7 +14,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { SaasEntitlementsService } from '../saas-plans/saas-entitlements.service';
 import { DocumentsService } from './documents.service';
 import { RecurringProfileDto } from './invoicing.dto';
-import { INVOICE_STUDIO_SLUG, InvoicingAccessService, dateOnly, isoDate } from './invoicing.common';
+import { INVOICE_STUDIO_SLUG, dateOnly, isoDate } from './invoicing.common';
 import type { PartySnapshot } from './document-render.service';
 
 const RECURRING_TYPES = new Set(['TAX_INVOICE', 'BILL_OF_SUPPLY', 'EXPORT_INVOICE']);
@@ -36,7 +37,7 @@ export function scheduledRun(start: Date, frequency: string, index: number) {
 export class RecurringService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
     private readonly entitlements: SaasEntitlementsService,
   ) {}
 
@@ -45,7 +46,7 @@ export class RecurringService {
   }
 
   async create(userId: string, organizationId: string, dto: RecurringProfileDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.recurring.manage', userId, organizationId);
     await this.entitlements.assertFeature(organizationId, INVOICE_STUDIO_SLUG, 'recurring', 'Recurring invoices');
     if (!dto.sourceDocumentId || !dto.frequency || !dto.startOn) {
       throw new BadRequestException('Choose the invoice to repeat, how often, and the first date.');
@@ -75,7 +76,7 @@ export class RecurringService {
   }
 
   async update(userId: string, organizationId: string, id: string, dto: RecurringProfileDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.recurring.manage', userId, organizationId);
     const profile = await this.prisma.invRecurringProfile.findFirst({ where: { id, organizationId } });
     if (!profile) throw new NotFoundException('Recurring invoice not found.');
     return this.prisma.invRecurringProfile.update({
@@ -91,13 +92,13 @@ export class RecurringService {
   }
 
   async assertOwned(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.recurring.manage', userId, organizationId);
     const found = await this.prisma.invRecurringProfile.count({ where: { id, organizationId } });
     if (!found) throw new NotFoundException('Recurring invoice not found.');
   }
 
   async remove(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.recurring.manage', userId, organizationId);
     const deleted = await this.prisma.invRecurringProfile.deleteMany({ where: { id, organizationId } });
     if (!deleted.count) throw new NotFoundException('Recurring invoice not found.');
     return { deleted: true };

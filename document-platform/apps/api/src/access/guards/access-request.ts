@@ -14,6 +14,6 @@ export type AccessRequest = Request & {
 };
 
 export function getEnforcement(config: ConfigService): 'off' | 'shadow' | 'enforce' {
-  const value = config.get<string>('ACCESS_ENFORCEMENT', 'shadow');
+  const value = config.get<string>('ACCESS_ENFORCEMENT', 'enforce');
   return value === 'off' || value === 'shadow' ? value : 'enforce';
 }

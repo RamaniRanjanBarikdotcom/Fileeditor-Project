@@ -14,7 +14,6 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
-import { InvoicingAccessService } from '../invoicing/invoicing.common';
 import { GoodsReceiptDto, StockAdjustmentDto, StockTransferDto, WarehouseDto } from '../invoicing/invoicing.dto';
 import { InventoryService } from './inventory.service';
 
@@ -24,10 +23,7 @@ const ok = <T>(data: T) => ({ success: true, data });
 @UseGuards(JwtAuthGuard)
 @RequireFeatures('invoicing', 'inventory')
 export class InventoryController {
-  constructor(
-    private readonly inventory: InventoryService,
-    private readonly access: InvoicingAccessService,
-  ) {}
+  constructor(private readonly inventory: InventoryService) {}
 
   @RequirePermission('inventory.warehouses.read')
   @Get('warehouses')
@@ -99,7 +95,6 @@ export class InventoryController {
   @RequirePermission('inventory.stock.reconcile')
   @Get('reconcile')
   async reconcile(@Request() req: any) {
-    await this.access.assertCanManage(req.user.userId, req.user.orgId);
     return ok(await this.inventory.reconcile(req.user.orgId));
   }
 }

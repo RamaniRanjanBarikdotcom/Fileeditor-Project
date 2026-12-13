@@ -1,9 +1,10 @@
+import { AccessService } from '../access/access.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InvDocument, InvDocumentLine, Prisma } from '@prisma/client';
 import { Dec } from '@docconv/invoice-engine';
 import { PrismaService } from '../common/prisma.service';
 import { SaasEntitlementsService } from '../saas-plans/saas-entitlements.service';
-import { INVOICE_STUDIO_SLUG, InvoicingAccessService, dateOnly } from '../invoicing/invoicing.common';
+import { INVOICE_STUDIO_SLUG, dateOnly } from '../invoicing/invoicing.common';
 import { GoodsReceiptDto, StockAdjustmentDto, StockTransferDto, WarehouseDto } from '../invoicing/invoicing.dto';
 import { StockService, type NegativeStockPolicy } from './stock.service';
 
@@ -13,7 +14,7 @@ const PAGE_SIZE = 50;
 export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
     private readonly entitlements: SaasEntitlementsService,
     private readonly stock: StockService,
   ) {}
@@ -28,7 +29,7 @@ export class InventoryService {
   }
 
   async createWarehouse(userId: string, organizationId: string, dto: WarehouseDto) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('inventory.warehouses.manage', userId, organizationId);
     if (!dto.name?.trim()) throw new BadRequestException('Warehouse name is required.');
     const count = await this.prisma.invWarehouse.count({ where: { organizationId, archivedAt: null } });
     await this.entitlements.assertCountBelowLimit(organizationId, INVOICE_STUDIO_SLUG, 'warehouses', count, 'Warehouses');
@@ -49,7 +50,7 @@ export class InventoryService {
   }
 
   async updateWarehouse(userId: string, organizationId: string, id: string, dto: WarehouseDto) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('inventory.warehouses.manage', userId, organizationId);
     const current = await this.warehouse(organizationId, id);
     await this.assertBusiness(organizationId, dto.businessId);
     return this.prisma.$transaction(async (tx) => {
@@ -68,7 +69,7 @@ export class InventoryService {
   }
 
   async archiveWarehouse(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('inventory.warehouses.manage', userId, organizationId);
     await this.warehouse(organizationId, id);
     const stocked = await this.prisma.invStockLevel.count({ where: { warehouseId: id, onHand: { not: 0 } } });
     if (stocked) throw new ConflictException('Move or adjust the stock in this warehouse to zero first.');
@@ -100,7 +101,7 @@ export class InventoryService {
   // ── Stock changes ──────────────────────────────────────────
 
   async adjust(userId: string, organizationId: string, dto: StockAdjustmentDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('inventory.stock.adjust', userId, organizationId);
     const quantity = Dec.of(dto.quantity);
     if (quantity.isZero()) throw new BadRequestException('Enter a quantity other than zero.');
     const policy = await this.policy(organizationId);
@@ -123,7 +124,7 @@ export class InventoryService {
   }
 
   async transfer(userId: string, organizationId: string, dto: StockTransferDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('inventory.stock.transfer', userId, organizationId);
     if (dto.fromWarehouseId === dto.toWarehouseId) throw new BadRequestException('Choose two different warehouses.');
     const quantity = Dec.of(dto.quantity);
     if (quantity.isZero()) throw new BadRequestException('Enter a quantity.');
@@ -147,7 +148,7 @@ export class InventoryService {
   // ── Goods receipts (purchasing) ────────────────────────────
 
   async receive(userId: string, organizationId: string, dto: GoodsReceiptDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('inventory.receipts.manage', userId, organizationId);
     await this.entitlements.assertFeature(organizationId, INVOICE_STUDIO_SLUG, 'purchasing', 'Purchasing');
     return this.prisma.$transaction(async (tx) => {
       let order: (InvDocument & { lines: InvDocumentLine[] }) | null = null;
@@ -213,7 +214,7 @@ export class InventoryService {
   }
 
   async cancelReceipt(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('inventory.receipts.cancel', userId, organizationId);
     const policy = await this.policy(organizationId);
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM inv_goods_receipts WHERE id = ${id} AND organization_id = ${organizationId} FOR UPDATE`;

@@ -1,3 +1,4 @@
+import { AccessService } from '../access/access.service';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -14,13 +15,13 @@ import { PrismaService } from '../common/prisma.service';
 import { FilesService } from '../files/files.service';
 import { SaasEntitlementsService } from '../saas-plans/saas-entitlements.service';
 import { BusinessDto } from './invoicing.dto';
-import { INVOICE_STUDIO_SLUG, InvoicingAccessService, defaultsForCountry } from './invoicing.common';
+import { INVOICE_STUDIO_SLUG, defaultsForCountry } from './invoicing.common';
 
 @Injectable()
 export class BusinessesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
     private readonly entitlements: SaasEntitlementsService,
     private readonly files: FilesService,
   ) {}
@@ -39,7 +40,7 @@ export class BusinessesService {
   }
 
   async create(userId: string, organizationId: string, dto: BusinessDto) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.businesses.manage', userId, organizationId);
     if (!dto.name?.trim() || !dto.country) throw new BadRequestException('Business name and country are required.');
     const count = await this.prisma.invBusiness.count({ where: { organizationId, archivedAt: null } });
     await this.entitlements.assertCountBelowLimit(organizationId, INVOICE_STUDIO_SLUG, 'businesses', count, 'Businesses');
@@ -63,7 +64,7 @@ export class BusinessesService {
   }
 
   async update(userId: string, organizationId: string, id: string, dto: BusinessDto) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.businesses.manage', userId, organizationId);
     const current = await this.get(organizationId, id);
     const merged = {
       ...current,
@@ -79,13 +80,13 @@ export class BusinessesService {
   }
 
   async archive(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.businesses.manage', userId, organizationId);
     await this.get(organizationId, id);
     return this.prisma.invBusiness.update({ where: { id }, data: { archivedAt: new Date() } });
   }
 
   async setImage(userId: string, organizationId: string, id: string, kind: 'logo' | 'signature', buffer: Buffer) {
-    await this.access.assertCanManage(userId, organizationId);
+    await this.access.assertForUser('invoice.businesses.manage', userId, organizationId);
     const business = await this.get(organizationId, id);
     const stored = await this.files.storeBrandingImage(organizationId, userId, buffer);
     const field = kind === 'logo' ? 'logoStorageKey' : 'signatureStorageKey';

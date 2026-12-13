@@ -428,13 +428,14 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 | `invoice.documents.create` | M | `POST documents`, `POST preview`, `PUT :id`, `DELETE :id` (drafts), `POST :id/convert` |
 | `invoice.documents.issue` | M | `POST :id/issue` |
 | `invoice.documents.void` | | `POST :id/void` (HIGH) |
-| `invoice.purchases.manage` | M | resource-level check in `DocumentsService` for purchase document types; `planFeature: 'purchasing'` |
+| `invoice.purchases.manage` | M | Issue a purchase document after the existing purchasing entitlement check. `planFeature: 'purchasing'`. |
+| `invoice.purchases.prepare` | M | Create, preview, edit or delete purchase drafts. The existing free plan can prepare a draft. |
 | `invoice.payments.record` | M | `POST :id/payments` |
 | `invoice.payments.delete` | | `DELETE :id/payments/:paymentId` (HIGH, owner/admin only) |
 | `invoice.documents.share` | M | `POST/DELETE :id/share-links…` |
 | `invoice.documents.email` | M | `POST :id/email` |
 | `invoice.recurring.read` | M V | `GET recurring` |
-| `invoice.recurring.manage` | M | `POST/PATCH/DELETE recurring…`, `POST recurring/:id/run`; `planFeature: 'recurring'` |
+| `invoice.recurring.manage` | M | `POST/PATCH/DELETE recurring…`, `POST recurring/:id/run`. Creating a profile retains the existing recurring plan check and HTTP 402. Existing profiles can be managed after a downgrade. |
 | `invoice.reports.read` | M V | `GET reports/gstr1`, `reports/vat`, `reports/receivables` |
 | `invoice.usage.read` | M V | `GET usage` |
 
@@ -453,7 +454,7 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 | `inventory.stock.transfer` | M | `POST transfers` |
 | `inventory.stock.reconcile` | | `GET reconcile` |
 | `inventory.receipts.read` | M V | `GET receipts` |
-| `inventory.receipts.manage` | M | `POST receipts`; `planFeature: 'purchasing'` |
+| `inventory.receipts.manage` | M | `POST receipts`. The existing purchasing entitlement check returns HTTP 402. |
 | `inventory.receipts.cancel` | | `POST receipts/:id/cancel` (HIGH, owner/admin only) |
 
 #### App `assistant` — `defaultEnabled: true`, `deploymentFlag`: none (uses `MEMORY_ENABLED`)
@@ -1128,7 +1129,7 @@ canActivate(context) {
 |---|---|
 | `enforce` | Throw `ForbiddenException({ code, permission })`. Default in production after Phase 2. |
 | `shadow` | Do not throw. The audit event gets `metadataJson.shadow = true`. Legacy checks still protect the route. Used during rollout. |
-| `off` | Skip the guard entirely. **Rejected by `env.validator.ts` when `NODE_ENV=production`.** |
+| `off` | Skip the guard entirely in development. Production requires `enforce`. |
 
 ### 9.3 Request context (`request-context.ts`)
 
@@ -1148,7 +1149,7 @@ The guard answers "may this user do this kind of action in this tenant?". Servic
 
 1. **Always** scope queries by tenant: `where: { id, organizationId: ctx.organizationId }`. If no row is found, return **404**, even if the row exists in another tenant.
 2. Check permissions that depend on the data, with `this.access.assert(key)`. Examples:
-   - `DocumentsService.create/update`: if the document type is a purchase type, `assert('invoice.purchases.manage')`.
+   - `DocumentsService`: require `invoice.purchases.prepare` for a purchase draft and `invoice.purchases.manage` to issue it. Issue retains the existing HTTP 402 purchasing entitlement check.
    - `BlogStudioService`: image generation also checks the deployment flag `blogStudioImages`.
 3. Optional "own vs any" pattern for future apps: define `x.posts.edit_own` and `x.posts.edit_any`; the service allows the action if `can('…_any') || (row.userId === ctx.userId && can('…_own'))`. Put `@RequireAnyPermission('…_own', '…_any')` on the route.
 
@@ -1648,7 +1649,7 @@ Each task gets an entry in `docs/PROJECT_EXECUTION_MEMORY.md` with the ID below.
 | ACC-205 | Replace the `platformRole === ADMIN` checks with `platform.limits.bypass`; decorate the two `@PlatformRoles` routes with platform permissions. |
 | ACC-206 | Default `ACCESS_ENFORCEMENT=enforce`. Remove the legacy role checks: `BlogStudioPermissionGuard` usage, `assertCanWrite`/`assertCanManage` calls in invoicing, role logic in `MemoryAccessService`. |
 
-**Acceptance:** all suites pass in `enforce` mode. New `apps/api/test/access-enforcement.e2e.test.cjs` proves, for invoice, inventory, blog and tools, that a viewer cannot write, a member cannot void or manage settings, and an admin can. No route lacks a rule.
+**Acceptance:** all suites pass in `enforce` mode. The new `apps/api/test/access-enforcement.e2e.test.cjs` covers viewer invoice and inventory write denials, member void and settings denials, admin operations, and scoped tool denials. Viewer Blog Studio editing and ordinary tool use retain the current defaults (section 5.3). No route lacks a rule.
 
 ### Phase 3 — Tenant administration, delegation and audit
 

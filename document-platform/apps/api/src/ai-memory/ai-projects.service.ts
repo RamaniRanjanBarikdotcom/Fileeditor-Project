@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AiProjectStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { MemoryAccessService } from './memory-access.service';
+import { AccessService } from '../access/access.service';
 import { CreateAiProjectDto, UpdateAiProjectDto } from './memory.dto';
 import { MemoryJobsService } from './memory-jobs.service';
 
@@ -10,6 +11,7 @@ export class AiProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: MemoryAccessService,
+    private readonly permissions: AccessService,
     private readonly jobs: MemoryJobsService,
   ) {}
 
@@ -25,7 +27,7 @@ export class AiProjectsService {
   }
 
   async create(userId: string, organizationId: string | undefined, dto: CreateAiProjectDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.permissions.assertForUser('assistant.projects.manage', userId, organizationId ?? null);
     return this.prisma.aiProject.create({
       data: {
         organizationId: organizationId!,
@@ -58,7 +60,7 @@ export class AiProjectsService {
     projectId: string,
     dto: UpdateAiProjectDto,
   ) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.permissions.assertForUser('assistant.projects.manage', userId, organizationId ?? null);
     await this.access.project(userId, organizationId, projectId);
     return this.prisma.aiProject.update({
       where: { id: projectId },
@@ -75,7 +77,7 @@ export class AiProjectsService {
   }
 
   async refreshSummary(userId: string, organizationId: string | undefined, projectId: string) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.permissions.assertForUser('assistant.projects.manage', userId, organizationId ?? null);
     await this.access.project(userId, organizationId, projectId);
     await this.jobs.refreshProject(projectId);
     return { queued: true };

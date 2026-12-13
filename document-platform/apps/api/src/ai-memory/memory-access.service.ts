@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrgRole } from '@prisma/client';
+import { RequestContext } from '../access/request-context';
 import { PrismaService } from '../common/prisma.service';
 
 @Injectable()
@@ -8,20 +8,14 @@ export class MemoryAccessService {
 
   async assertMembership(userId: string, organizationId?: string) {
     if (!organizationId) throw new ForbiddenException('An active organization is required.');
+    const request = RequestContext.access();
+    if (request?.userId === userId && request.organizationId === organizationId &&
+      (request.isSuperAdmin || request.memberStatus === 'ACTIVE')) return;
     const membership = await this.prisma.organizationMember.findUnique({
       where: { organizationId_userId: { organizationId, userId } },
-      select: { role: true },
+      select: { status: true },
     });
-    if (!membership) throw new ForbiddenException('You do not have access to this organization.');
-    return membership;
-  }
-
-  async assertCanWrite(userId: string, organizationId?: string) {
-    const membership = await this.assertMembership(userId, organizationId);
-    if (membership.role === OrgRole.VIEWER) {
-      throw new ForbiddenException('Viewer members cannot modify project memory.');
-    }
-    return membership;
+    if (membership?.status !== 'ACTIVE') throw new ForbiddenException('You do not have access to this organization.');
   }
 
   async project(userId: string, organizationId: string | undefined, projectId: string) {

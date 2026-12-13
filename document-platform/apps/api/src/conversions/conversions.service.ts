@@ -23,6 +23,7 @@ import {
   normalizeConversionOptions,
 } from '@docconv/shared-types';
 import { listToolDefinitions } from '@docconv/tool-registry';
+import { ALL_PERMISSIONS } from '@docconv/app-registry';
 import { randomUUID } from 'crypto';
 
 /** Out-of-band secrets (never persisted in the database or outbox). */
@@ -153,6 +154,11 @@ export class ConversionsService implements OnModuleInit {
       (settings.pdfOperation
         ? listToolDefinitions().find((tool) => tool.operation === settings.pdfOperation)?.slug
         : undefined);
+
+    if (!toolSlug && accountingSlug) {
+      const permission = `tools.run.${accountingSlug}` as const;
+      if (ALL_PERMISSIONS.has(permission)) await this.access.assertForUser(permission, userId, orgId);
+    }
 
     const jobId = randomUUID();
     const storesSecret = Boolean(operationSpec && 'secret' in operationSpec);

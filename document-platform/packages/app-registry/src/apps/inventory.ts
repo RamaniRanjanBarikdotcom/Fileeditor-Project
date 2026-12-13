@@ -24,7 +24,6 @@ export const inventoryApp = {
       key: 'inventory.receipts.manage',
       description: 'Post goods receipts for purchased items',
       defaultFor: ['member'],
-      planFeature: 'purchasing',
     },
     { key: 'inventory.receipts.cancel', description: 'Cancel a posted goods receipt', risk: 'HIGH' },
   ],

@@ -11,7 +11,6 @@ import { DocumentRenderService } from './document-render.service';
 import { DocumentsService } from './documents.service';
 import { ReportsService } from './reports.service';
 import { InvoicingAutomationService, RecurringService } from './automation.service';
-import { InvoicingAccessService } from './invoicing.common';
 import { DocumentsController, InvoicingController, PublicInvoicesController } from './invoicing.controller';
 
 /** Invoice Studio (sales and purchase documents) and Inventory (stock, warehouses, receipts). */
@@ -19,7 +18,6 @@ import { DocumentsController, InvoicingController, PublicInvoicesController } fr
   imports: [FilesModule, SaasPlansModule],
   controllers: [InvoicingController, DocumentsController, PublicInvoicesController, InventoryController],
   providers: [
-    InvoicingAccessService,
     BusinessesService,
     ContactsService,
     ItemsService,

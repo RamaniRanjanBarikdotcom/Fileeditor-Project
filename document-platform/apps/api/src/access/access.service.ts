@@ -211,6 +211,14 @@ export class AccessService {
     if (!this.can(key, context)) throw new AccessError(this.reasonFor(context, [key]), key);
   }
 
+  async assertForUser(key: PermissionKey, userId: string, organizationId: string | null): Promise<void> {
+    const request = RequestContext.access();
+    const actor = request?.userId === userId && request.organizationId === organizationId
+      ? request
+      : await this.resolve(userId, organizationId);
+    this.assert(key, actor);
+  }
+
   reasonFor(context: AccessContext | undefined, keys: readonly PermissionKey[]): AccessErrorCode {
     if (!context) return 'AUTH_REQUIRED';
     const permissions = keys.map(getPermission);

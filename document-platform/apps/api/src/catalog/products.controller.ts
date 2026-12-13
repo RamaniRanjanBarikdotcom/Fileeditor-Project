@@ -3,9 +3,6 @@ import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/co
 import { ProductsService, CreateProductDto } from './products.service';
 import { ProductType } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PlatformRolesGuard } from '../common/guards/platform-roles.guard';
-import { PlatformRoles } from '../common/decorators/platform-roles.decorator';
-import { PlatformRole } from '@prisma/client';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 
 @Controller('products')
@@ -28,8 +25,7 @@ export class ProductsController {
 
   @RequirePermission('platform.store.manage')
   @Post()
-  @UseGuards(JwtAuthGuard, PlatformRolesGuard)
-  @PlatformRoles(PlatformRole.ADMIN)
+  @UseGuards(JwtAuthGuard)
   @RequireFeatures('adminPortalEnabled')
   async createProduct(@Body() dto: CreateProductDto) {
     const data = await this.productsService.createProduct(dto);

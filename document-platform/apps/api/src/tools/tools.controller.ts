@@ -105,7 +105,6 @@ export class ToolsController {
           slug,
           userId: authenticated.userId,
           organizationId: authenticated.orgId,
-          platformRole: authenticated.platformRole,
           url: body.url,
           targetFormat: body.targetFormat,
           settings,

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,10 +10,10 @@ import {
   MemoryTrustLevel,
   MemoryType,
   MemoryVisibility,
-  OrgRole,
   Prisma,
 } from '@prisma/client';
 import { apiLogger } from '@docconv/logging';
+import { AccessService } from '../access/access.service';
 import { PrismaService } from '../common/prisma.service';
 import { AiProvider } from './ai-provider.service';
 import { MemoryAccessService } from './memory-access.service';
@@ -42,6 +41,7 @@ export class MemoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: MemoryAccessService,
+    private readonly permissions: AccessService,
     private readonly config: MemoryConfigService,
     private readonly provider: AiProvider,
   ) {}
@@ -113,7 +113,7 @@ export class MemoryService {
   }
 
   async create(userId: string, organizationId: string | undefined, dto: CreateMemoryDto) {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.permissions.assertForUser('assistant.memories.manage', userId, organizationId ?? null);
     await this.access.project(userId, organizationId, dto.projectId);
     const title = this.ensureSafe(dto.title);
     const content = this.ensureSafe(dto.content);
@@ -149,12 +149,10 @@ export class MemoryService {
     memoryId: string,
     dto: UpdateMemoryDto,
   ) {
-    const membership = await this.access.assertCanWrite(userId, organizationId);
+    await this.permissions.assertForUser('assistant.memories.manage', userId, organizationId ?? null);
     const existing = await this.get(userId, organizationId, memoryId);
-    const isAdministrator =
-      membership.role === OrgRole.OWNER || membership.role === OrgRole.ADMIN;
-    if (existing.createdByUserId !== userId && !isAdministrator) {
-      throw new ForbiddenException('Only the memory author or an organization administrator can edit it.');
+    if (existing.createdByUserId !== userId) {
+      await this.permissions.assertForUser('assistant.memories.manage_others', userId, organizationId ?? null);
     }
     const title = dto.title ? this.ensureSafe(dto.title) : existing.title;
     const content = dto.content ? this.ensureSafe(dto.content) : existing.content;

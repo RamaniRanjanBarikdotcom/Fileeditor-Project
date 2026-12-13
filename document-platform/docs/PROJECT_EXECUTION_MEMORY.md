@@ -1963,3 +1963,17 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - The two existing platform endpoints already have their explicit rules from ACC-202. Their legacy guards remain active in the shadow configuration until the enforce switch.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (129/129), and `corepack pnpm test` (236/236) passed. The added tool test covers plan allowance, legacy-role independence, anonymous rejection, and the technical size limit.
 - Shadow loopback `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs` passed 8/8. On one session the new case proves an old admin flag cannot bypass limits, then grants and revokes the platform key with immediate effect on both quota endpoints.
+
+### ACC-206 — Enforce permissions and retire legacy route checks
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§5.3, 9, 14.4, 18, 19.2, and 20.
+
+The existing free tier can prepare purchase drafts and gets HTTP 402 on issue. Recurring creation and inventory receipts also use the existing HTTP 402 entitlement contract. Enforcing permissions must preserve those paths and the existing ordinary Blog Studio and tool access for viewers.
+
+Status: `IMPLEMENTED` (2026-12-13 Asia/Kolkata). Awaiting the complete enforce-mode gate on the Phase 2 draft PR.
+
+- Defaulted API, Compose, and CI to enforce. Production rejects both shadow and off. Removed the existing Blog Studio and platform guards from their routes, removed Invoice Studio and Inventory legacy role checks, and replaced memory role logic with author scope and explicit permissions.
+- Split purchase draft preparation from plan-gated purchase issuance. Recurring setup and receipt posting use the original SaaS entitlement checks so legitimate over-plan requests still get HTTP 402. Public share links only resolve for active tenants with Invoice Studio enabled.
+- Static checks, production build, affected API and registry tests (134/134), and `corepack pnpm test` (236/236) passed. The generated route map still covers 214 handlers. `actionlint` passed.
+- Existing enforce-mode API, access, Blog Studio and memory HTTP assertions passed 42/42 locally. The new enforcement suite passed 6 local HTTP cases. The tool case requires the worker and runs with the complete stack.
+- Reviewed security checklist §20 for the available routes. Verified deny-by-default, signed tenant claims, 404 isolation, no permission claims, and API rejection of super-admin flags. Additional HIGH-risk endpoint coverage, delegated grants, audit M2, invitations, MFA and database roles remain with later tasks.

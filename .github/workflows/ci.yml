@@ -20,7 +20,7 @@ jobs:
       CI: 'true'
       COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
       AUTH_THROTTLE_PER_MINUTE: '60'
-      ACCESS_ENFORCEMENT: shadow
+      ACCESS_ENFORCEMENT: enforce
       API_URL: http://127.0.0.1:4201/api/v1
       ORIGIN: http://localhost:5173
       DATABASE_URL: postgresql://docconv:docconv_secret@127.0.0.1:5432/docconv?schema=public

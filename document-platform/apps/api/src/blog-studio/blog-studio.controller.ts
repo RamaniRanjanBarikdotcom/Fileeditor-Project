@@ -16,7 +16,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Observable, from, interval } from 'rxjs';
 import { distinctUntilChanged, map, startWith, switchMap, takeWhile } from 'rxjs/operators';
-import { BlogGenerationStatus, PlatformRole } from '@prisma/client';
+import { BlogGenerationStatus } from '@prisma/client';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
@@ -25,14 +25,11 @@ import { BlogSettingsService } from './blog-settings.service';
 import { BlogProvidersService } from './blog-providers.service';
 import { BlogPublishingService } from './blog-publishing.service';
 import { BlogAnalyticsService } from './blog-analytics.service';
-import { BlogStudioPermissionGuard } from './blog-permissions.service';
 import { BlogSchedulerService } from './blog-scheduler.service';
 import { BlogProductsService } from './blog-products.service';
 import { BlogImagesService } from './blog-images.service';
 import { BlogLogsService } from './blog-logs.service';
 import { BlogNotificationsService } from './blog-notifications.service';
-import { PlatformRoles } from '../common/decorators/platform-roles.decorator';
-import { PlatformRolesGuard } from '../common/guards/platform-roles.guard';
 import {
   BlogExportDto,
   BlogImageDto,
@@ -216,7 +213,6 @@ export class BlogStudioController {
   @RequirePermission('blog.settings.read')
   @Get('settings')
   @RequireFeatures('blogStudioFullSuite')
-  @UseGuards(BlogStudioPermissionGuard)
   async getSettings(@Request() req: any) {
     return { success: true, data: await this.settingsService.getSettings(req.user.orgId) };
   }
@@ -224,7 +220,6 @@ export class BlogStudioController {
   @RequirePermission('blog.settings.manage')
   @Patch('settings')
   @RequireFeatures('blogStudioFullSuite')
-  @UseGuards(BlogStudioPermissionGuard)
   async updateSettings(@Request() req: any, @Body() dto: UpdateBlogStudioSettingsDto) {
     return { success: true, data: await this.settingsService.updateSettings(req.user.orgId, dto) };
   }
@@ -232,7 +227,6 @@ export class BlogStudioController {
   @RequirePermission('blog.providers.read')
   @Get('providers')
   @RequireFeatures('blogStudioByok')
-  @UseGuards(BlogStudioPermissionGuard)
   async listProviders(@Request() req: any) {
     return { success: true, data: await this.providersService.listProviders(req.user.orgId) };
   }
@@ -240,7 +234,6 @@ export class BlogStudioController {
   @RequirePermission('blog.providers.manage')
   @Post('providers')
   @RequireFeatures('blogStudioByok')
-  @UseGuards(BlogStudioPermissionGuard)
   async createProvider(@Request() req: any, @Body() dto: CreateBlogProviderDto) {
     return { success: true, data: await this.providersService.createProvider(req.user.orgId, dto) };
   }
@@ -248,7 +241,6 @@ export class BlogStudioController {
   @RequirePermission('blog.providers.manage')
   @Patch('providers/:id')
   @RequireFeatures('blogStudioByok')
-  @UseGuards(BlogStudioPermissionGuard)
   async updateProvider(
     @Request() req: any,
     @Param('id') id: string,
@@ -263,7 +255,6 @@ export class BlogStudioController {
   @RequirePermission('blog.providers.manage')
   @Post('providers/:id/test')
   @RequireFeatures('blogStudioByok')
-  @UseGuards(BlogStudioPermissionGuard)
   async testProvider(@Request() req: any, @Param('id') id: string) {
     return { success: true, data: await this.providersService.testProvider(req.user.orgId, id) };
   }
@@ -271,7 +262,6 @@ export class BlogStudioController {
   @RequirePermission('blog.providers.manage')
   @Delete('providers/:id')
   @RequireFeatures('blogStudioByok')
-  @UseGuards(BlogStudioPermissionGuard)
   async deleteProvider(@Request() req: any, @Param('id') id: string) {
     return { success: true, data: await this.providersService.deleteProvider(req.user.orgId, id) };
   }
@@ -279,7 +269,6 @@ export class BlogStudioController {
   @RequirePermission('blog.prompts.read')
   @Get('prompts')
   @RequireFeatures('blogStudioFullSuite')
-  @UseGuards(BlogStudioPermissionGuard)
   async listPrompts(@Request() req: any, @Query('stage') stage?: string) {
     return {
       success: true,
@@ -290,7 +279,6 @@ export class BlogStudioController {
   @RequirePermission('blog.prompts.manage')
   @Post('prompts')
   @RequireFeatures('blogStudioFullSuite')
-  @UseGuards(BlogStudioPermissionGuard)
   async createPrompt(@Request() req: any, @Body() dto: CreatePromptTemplateDto) {
     return {
       success: true,
@@ -301,7 +289,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.read')
   @Get('destinations')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async listDestinations(@Request() req: any) {
     return { success: true, data: await this.publishingService.listDestinations(req.user.orgId) };
   }
@@ -309,7 +296,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Post('destinations')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async createDestination(@Request() req: any, @Body() dto: CreateBlogDestinationDto) {
     return { success: true, data: await this.publishingService.createDestination(req.user.orgId, dto) };
   }
@@ -317,7 +303,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Patch('destinations/:id')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async updateDestination(
     @Request() req: any,
     @Param('id') id: string,
@@ -332,7 +317,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/test')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async testDestination(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
@@ -343,7 +327,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Delete('destinations/:id')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async deleteDestination(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
@@ -354,7 +337,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.read')
   @Get('destinations/:id/categories')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async listCategories(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
@@ -365,7 +347,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/categories')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async createCategory(
     @Request() req: any,
     @Param('id') id: string,
@@ -380,7 +361,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/category-mappings')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async upsertCategoryMapping(
     @Request() req: any,
     @Param('id') id: string,
@@ -395,7 +375,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Delete('destinations/:id/category-mappings/:mappingId')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async deleteCategoryMapping(
     @Request() req: any,
     @Param('id') id: string,
@@ -410,7 +389,6 @@ export class BlogStudioController {
   @RequirePermission('blog.publish')
   @Post('blogs/:id/publish')
   @RequireFeatures('blogStudioPublishing')
-  @UseGuards(BlogStudioPermissionGuard)
   async publishBlog(@Request() req: any, @Param('id') id: string, @Body() dto: PublishBlogDto) {
     return { success: true, data: await this.publishingService.publish(req.user.orgId, req.user.userId, id, dto.destinationId, dto.publishedAs) };
   }
@@ -448,7 +426,6 @@ export class BlogStudioController {
   @RequirePermission('blog.remote_posts.manage')
   @Patch('remote-posts/:id')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
-  @UseGuards(BlogStudioPermissionGuard)
   async updateRemotePost(
     @Request() req: any,
     @Param('id') id: string,
@@ -463,7 +440,6 @@ export class BlogStudioController {
   @RequirePermission('blog.remote_posts.manage')
   @Delete('remote-posts/:id')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
-  @UseGuards(BlogStudioPermissionGuard)
   async deleteRemotePost(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
@@ -474,7 +450,6 @@ export class BlogStudioController {
   @RequirePermission('blog.destinations.manage')
   @Post('destinations/:id/sync')
   @RequireFeatures('blogStudioPublishing', 'blogStudioSync')
-  @UseGuards(BlogStudioPermissionGuard)
   async syncDestination(@Request() req: any, @Param('id') id: string) {
     return {
       success: true,
@@ -700,15 +675,12 @@ export class BlogStudioController {
   @RequirePermission('blog.analytics.read')
   @Get('analytics')
   @RequireFeatures('blogStudioAnalytics')
-  @UseGuards(BlogStudioPermissionGuard)
   async getAnalytics(@Request() req: any) {
     return { success: true, data: await this.analyticsService.getDashboardMetrics(req.user.orgId) };
   }
 
   @RequirePermission('platform.blog.overview')
   @Get('admin/overview')
-  @UseGuards(PlatformRolesGuard)
-  @PlatformRoles(PlatformRole.ADMIN)
   async adminOverview() {
     return { success: true, data: await this.analyticsService.getAdminMetrics() };
   }

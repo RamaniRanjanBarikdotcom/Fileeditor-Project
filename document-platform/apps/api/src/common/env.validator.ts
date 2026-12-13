@@ -94,11 +94,11 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     }
   }
 
-  const enforcement = env.ACCESS_ENFORCEMENT ?? 'shadow';
+  const enforcement = env.ACCESS_ENFORCEMENT ?? 'enforce';
   if (!['off', 'shadow', 'enforce'].includes(enforcement)) {
     errors.push('ACCESS_ENFORCEMENT must be off, shadow, or enforce.');
-  } else if (isProduction && enforcement === 'off') {
-    errors.push('ACCESS_ENFORCEMENT cannot be off in production.');
+  } else if (isProduction && enforcement !== 'enforce') {
+    errors.push('ACCESS_ENFORCEMENT must be enforce in production.');
   }
 
   const accessCacheTtl = env.ACCESS_CACHE_TTL_SECONDS;

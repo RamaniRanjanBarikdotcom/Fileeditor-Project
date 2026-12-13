@@ -1,3 +1,4 @@
+import { AccessService } from '../access/access.service';
 import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -14,7 +15,7 @@ import { canonicalLanguage } from '@docconv/invoice-templates';
 import { PrismaService } from '../common/prisma.service';
 import { SaasEntitlementsService } from '../saas-plans/saas-entitlements.service';
 import { ContactDto, ItemDto } from './invoicing.dto';
-import { INVOICE_STUDIO_SLUG, InvoicingAccessService } from './invoicing.common';
+import { INVOICE_STUDIO_SLUG } from './invoicing.common';
 import { MAX_IMPORT_ROWS, csvRecords, toCsv } from './csv';
 
 type ImportResult = { created: number; updated: number; errors: Array<{ row: number; message: string }> };
@@ -61,7 +62,7 @@ function search(term: string | undefined, fields: string[]) {
 export class ContactsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
   ) {}
 
   async list(organizationId: string, query: { q?: string; type?: string; page?: string }) {
@@ -86,13 +87,11 @@ export class ContactsService {
   }
 
   async create(userId: string, organizationId: string, dto: ContactDto) {
-    await this.access.assertCanWrite(userId, organizationId);
     if (!dto.name?.trim() || !dto.country) throw new BadRequestException('Name and country are required.');
     return this.prisma.invContact.create({ data: { organizationId, ...this.normalize(dto) } });
   }
 
   async update(userId: string, organizationId: string, id: string, dto: ContactDto) {
-    await this.access.assertCanWrite(userId, organizationId);
     const current = await this.get(organizationId, id);
     const merged: ContactDto = {
       isCustomer: current.isCustomer,
@@ -118,7 +117,6 @@ export class ContactsService {
   }
 
   async archive(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanWrite(userId, organizationId);
     await this.get(organizationId, id);
     return this.prisma.invContact.update({ where: { id }, data: { archivedAt: new Date() } });
   }
@@ -141,7 +139,7 @@ export class ContactsService {
 
   /** Adds contacts from CSV; existing contacts with the same tax ID are updated. */
   async importCsv(userId: string, organizationId: string, buffer: Buffer): Promise<ImportResult> {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.contacts.import_export', userId, organizationId);
     const result: ImportResult = { created: 0, updated: 0, errors: [] };
     for (const [index, row] of importText(buffer).entries()) {
       try {
@@ -226,7 +224,7 @@ export class ContactsService {
 export class ItemsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly access: InvoicingAccessService,
+    private readonly access: AccessService,
     private readonly entitlements: SaasEntitlementsService,
   ) {}
 
@@ -277,7 +275,6 @@ export class ItemsService {
   }
 
   async create(userId: string, organizationId: string, dto: ItemDto) {
-    await this.access.assertCanWrite(userId, organizationId);
     if (!dto.name?.trim()) throw new BadRequestException('Item name is required.');
     const count = await this.prisma.invItem.count({ where: { organizationId, archivedAt: null } });
     await this.entitlements.assertCountBelowLimit(organizationId, INVOICE_STUDIO_SLUG, 'items', count, 'Items');
@@ -287,7 +284,6 @@ export class ItemsService {
   }
 
   async update(userId: string, organizationId: string, id: string, dto: ItemDto) {
-    await this.access.assertCanWrite(userId, organizationId);
     const current = await this.get(organizationId, id);
     const merged: ItemDto = {
       kind: current.kind as ItemDto['kind'],
@@ -314,7 +310,6 @@ export class ItemsService {
   }
 
   async archive(userId: string, organizationId: string, id: string) {
-    await this.access.assertCanWrite(userId, organizationId);
     await this.get(organizationId, id);
     return this.prisma.invItem.update({ where: { id }, data: { archivedAt: new Date() } });
   }
@@ -334,7 +329,7 @@ export class ItemsService {
 
   /** Adds items from CSV; rows whose SKU already exists update that item. */
   async importCsv(userId: string, organizationId: string, buffer: Buffer): Promise<ImportResult> {
-    await this.access.assertCanWrite(userId, organizationId);
+    await this.access.assertForUser('invoice.items.import_export', userId, organizationId);
     const result: ImportResult = { created: 0, updated: 0, errors: [] };
     const decimal = (value: string | undefined) => (value ? value.replace(',', '.') : undefined);
     for (const [index, row] of importText(buffer).entries()) {

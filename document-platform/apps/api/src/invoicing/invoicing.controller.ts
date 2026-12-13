@@ -353,7 +353,7 @@ export class DocumentsController {
   @Post('preview')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async preview(@Request() req: any, @Body() dto: SaveDocumentDto) {
-    return ok(await this.documents.preview(req.user.orgId, dto));
+    return ok(await this.documents.preview(req.user.userId, req.user.orgId, dto));
   }
 
   @RequirePermission('invoice.documents.read')

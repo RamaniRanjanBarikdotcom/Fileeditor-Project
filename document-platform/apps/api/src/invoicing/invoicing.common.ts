@@ -1,7 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrgRole } from '@prisma/client';
+import { BadRequestException } from '@nestjs/common';
 import { isEuCountry } from '@docconv/invoice-engine';
-import { PrismaService } from '../common/prisma.service';
 
 export { INVOICE_STUDIO_SLUG } from '../saas-plans/saas-products';
 
@@ -64,37 +62,4 @@ export function isoDate(value: Date | null | undefined): string | undefined {
 
 export function addDays(value: Date, days: number) {
   return new Date(value.getTime() + days * 86_400_000);
-}
-
-/**
- * Release-1 roles from organization membership:
- * OWNER / ADMIN manage settings and void documents; MEMBER creates, issues
- * and manages stock; VIEWER reads only.
- */
-@Injectable()
-export class InvoicingAccessService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  async role(userId: string, organizationId: string): Promise<OrgRole> {
-    const membership = await this.prisma.organizationMember.findUnique({
-      where: { organizationId_userId: { organizationId, userId } },
-      select: { role: true },
-    });
-    if (!membership) throw new NotFoundException('The requested workspace was not found.');
-    return membership.role;
-  }
-
-  async assertCanWrite(userId: string, organizationId: string) {
-    const role = await this.role(userId, organizationId);
-    if (role === OrgRole.VIEWER) throw new ForbiddenException('Viewers cannot change documents or stock.');
-    return role;
-  }
-
-  async assertCanManage(userId: string, organizationId: string) {
-    const role = await this.role(userId, organizationId);
-    if (role !== OrgRole.OWNER && role !== OrgRole.ADMIN) {
-      throw new ForbiddenException('Only workspace owners and admins can do this.');
-    }
-    return role;
-  }
 }

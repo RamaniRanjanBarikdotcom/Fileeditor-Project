@@ -8,7 +8,6 @@ import { AnonymousQuotaService } from './anonymous-quota.service';
 import { OutputFormat, isServerPdfOperation } from '@docconv/shared-types';
 import { getExtension } from '@docconv/file-validation';
 import { getToolDefinition } from '@docconv/tool-registry';
-import { PlatformRole } from '@prisma/client';
 
 const ANONYMOUS_EMAIL = 'anonymous@internal.toolsuite.local';
 const ANONYMOUS_ORG_SLUG = 'internal-anonymous-tools';
@@ -117,7 +116,6 @@ export class AnonymousToolsService {
     slug: string;
     userId: string;
     organizationId: string;
-    platformRole: PlatformRole;
     targetFormat?: string;
     url?: string;
     file?: Express.Multer.File;
