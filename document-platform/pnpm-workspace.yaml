@@ -2,11 +2,23 @@ packages:
   - 'apps/*'
   - 'packages/*'
 overrides:
+  # Patch vulnerable dependencies pinned by their parent packages.
+  '@nestjs/platform-express>express': '^5.3.0'
+  '@prisma/config>effect': '^3.22.1'
+  'axios>follow-redirects': '^1.16.2'
+  'cheerio>undici': '^7.30.1'
+  'cheerio-select>css-what': '^8.1.0'
+  'chromium-bidi>zod': '^4.6.6'
+  'css-select>css-what': '^8.1.0'
+  'express>body-parser': '^2.4.0'
+  'pino-pretty>fast-copy': '^4.1.0'
+  'postcss>source-map-js': '^1.2.2'
+  'puppeteer-core>ws': '^8.23.0'
   tar: '>=7.5.21'
-  multer: '>=2.3.0'
-  dompurify: '>=3.4.12'
+  multer: '^2.5.0'
+  dompurify: '^3.5.0'
   deepmerge-ts: '>=8.0.0'
-  qs: '>=6.16.0'
+  qs: '^6.16.1'
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true

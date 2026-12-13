@@ -1737,3 +1737,17 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Fresh staged-tree export: `corepack pnpm install --frozen-lockfile --offline --store-dir "$HOME/Library/pnpm/store"`, `corepack pnpm --filter './packages/**' --if-present run build`, and `corepack pnpm --filter web test`: 34/34. The first fresh test run revealed the pre-existing shared-package build prerequisite. The second passed after those declarations were generated.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: passed. `corepack pnpm test`: 157/157 with the pinned Python 3.12 PDF engine and Poppler available.
 - `corepack pnpm test:visual`: 1/1 with Poppler. `git diff --cached --check`: passed. The allowlist is scoped to test fixtures and the fixture is tracked as binary.
+
+### ACC-003 — Remediate production dependency advisories
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 0, plan §18.
+
+Baseline audit records five critical alerts across Next.js, proxy-addr and MongoDB. The migration script is the sole MongoDB consumer. NestJS v11 pins its Express version, so the workspace override must target that dependency edge.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- `corepack pnpm install --no-frozen-lockfile --store-dir "$HOME/Library/pnpm/store"`: resolved Next.js 16.5.1, Nest Express adapter 11.2.12, Express 5.3.0, proxy-addr 2.0.8 and development-only MongoDB 7.10.0. The existing one-off MongoDB importer remains in place.
+- First audit after the three targeted changes: 0 critical, 38 high, 14 moderate, 5 low. Removed the legacy tar installer chain by upgrading bcrypt 5 to 6. Updated compatible Puppeteer and Swagger versions and patched HTTP body parsing, redirects, Undici, DOM sanitization, source maps, Zod, Effect, WebSocket and pino formatting dependencies. Reviewed the three remaining selector parsing reports and updated both Cheerio dependency edges to the patched css-what version. Verified the exported token shape and ran the existing Blog Studio extraction tests.
+- `corepack pnpm audit --prod` and `corepack pnpm audit --prod --json`: exit 0, zero critical, high, moderate and low advisories. GitHub patches: [Next.js](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw), [proxy-addr](https://github.com/advisories/GHSA-jqcg-44mw-7w3h), [MongoDB](https://github.com/mongodb/node-mongodb-native/security/advisories/GHSA-qmhq-mh7j-xr7c).
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: passed. `corepack pnpm --filter @docconv/api --filter web test`: 89/89. `corepack pnpm test`: 157/157. A direct comparison of bcrypt 5 and 6 hashes passed all three compatibility assertions.
+- `corepack pnpm peers check` still reports mismatched Tiptap versions already present on the baseline. The hosted browser checks remain a Phase 0 gate.
