@@ -1,3 +1,4 @@
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun } = require('../../apps/worker/node_modules/docx');
@@ -33,6 +34,21 @@ async function createPdfs(png) {
   mixed.addPage([841.89, 595.28]).drawText('Landscape page', { x: 40, y: 540, size: 16, font: mixedFont });
   write('pdf/mixed-page-sizes.pdf', await mixed.save({ useObjectStreams: false }));
   write('pdf/corrupt-truncated.pdf', Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>'));
+}
+
+function createEncryptedPdf() {
+  const source = path.join(FIXTURES_DIR, 'pdf/basic.pdf');
+  const target = path.join(FIXTURES_DIR, 'pdf/encrypted-aes256.pdf');
+  // PyMuPDF comes with the worker's pdf2docx test environment.
+  const python = process.env.PDF_FIXED_DOCX_PYTHON || 'python3';
+  execFileSync(python, ['-c', [
+    'import sys',
+    'import pymupdf',
+    'with pymupdf.open(sys.argv[1]) as pdf:',
+    '    pdf.save(sys.argv[2], encryption=pymupdf.PDF_ENCRYPT_AES_256,',
+    '             owner_pw="fixture-owner", user_pw="fixture-reader")',
+  ].join('\n'), source, target], { stdio: 'inherit' });
+  console.log('Generated pdf/encrypted-aes256.pdf');
 }
 
 async function createDocx() {
@@ -75,10 +91,16 @@ function createWav() {
 }
 
 async function main() {
+  if (process.argv[2] === '--encrypted-pdf') {
+    createEncryptedPdf();
+    return;
+  }
+
   ['pdf', 'docx', 'xlsx', 'images', 'audio', 'url'].forEach(ensure);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   write('images/test.png', png);
   await createPdfs(png);
+  createEncryptedPdf();
   await createDocx();
   createXlsx();
   createWav();

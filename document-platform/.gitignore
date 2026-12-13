@@ -51,6 +51,7 @@ minio-data/
 # Scratch & temporary artifacts
 package-lock.json
 *.pdf
+!tests/fixtures/**/*.pdf
 scratch.*
 conversion*.json
 login*.json

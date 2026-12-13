@@ -4,8 +4,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 
 | ID | Requirement | Plan section | Task | Files | Proving test or command | Status |
 |---|---|---|---|---|---|---|
-| ACC-001 | Move the CI workflow from `document-platform/.github/workflows/ci.yml` to the **repository root** `.github/workflows/ci.yml` (GitHub ignores the current location) with `defaults: run: working-directory: document-platform`. Remove the calls to the non-existent `test:blog-studio:e2e` and `test:desktop` scripts and the `\|\| echo` that hides failures. Move `check-blog-studio-upstream.yml` the same way. | 18 | ACC-001 | — | — | IN_PROGRESS |
-| ACC-002 | `tests/fixtures/pdf/encrypted-aes256.pdf` was never committed because `.gitignore` contains `*.pdf`. Add `!tests/fixtures/**/*.pdf`, regenerate the fixture (AES-256 encrypted PDF; use `tests/scripts/generate-fixtures.js` if it covers it, otherwise add it there), commit it. Web tests must pass 34/34 on a fresh clone. | 18 | ACC-002 | — | — | PLANNED |
+| ACC-001 | Move the CI workflow from `document-platform/.github/workflows/ci.yml` to the **repository root** `.github/workflows/ci.yml` (GitHub ignores the current location) with `defaults: run: working-directory: document-platform`. Remove the calls to the non-existent `test:blog-studio:e2e` and `test:desktop` scripts and the `\|\| echo` that hides failures. Move `check-blog-studio-upstream.yml` the same way. | 18 | ACC-001 | Root `.github/workflows/` | `actionlint ../.github/workflows/*.yml` passed. Hosted pull-request gate pending. | IMPLEMENTED |
+| ACC-002 | `tests/fixtures/pdf/encrypted-aes256.pdf` was never committed because `.gitignore` contains `*.pdf`. Add `!tests/fixtures/**/*.pdf`, regenerate the fixture (AES-256 encrypted PDF; use `tests/scripts/generate-fixtures.js` if it covers it, otherwise add it there), commit it. Web tests must pass 34/34 on a fresh clone. | 18 | ACC-002 | `.gitignore`, `tests/fixtures/pdf/`, `tests/scripts/generate-fixtures.js` | `corepack pnpm --filter web test` 34/34 from staged-tree export, full suite 157/157, AES-256 revision verified with Pikepdf | VERIFIED |
 | ACC-003 | `pnpm audit --prod` reports critical advisories in `next`, `mongodb` and `proxy-addr`. Upgrade `next` and the Express chain; remove `mongodb` from the root `dependencies` (only `scripts/migrate-mongo-to-postgres.mjs` uses it: move it to `devDependencies` or delete the script with owner approval). Target: no critical, high findings reviewed. | 18 | ACC-003 | — | — | PLANNED |
 | ACC-004 | Remove committed generated files: root `.DS_Store`, root `.pnpm-store/`, `apps/worker/scripts/__pycache__/`. Add a root `.gitignore`. | 18 | ACC-004 | — | — | PLANNED |
 | ACC-101 | Create `packages/app-registry` (section 5) with all manifests from section 5.3 and generated `tools.run.*` keys. Tests: unique keys, key format, every key in section 5.3 present, `PermissionKey` type compiles. | 18 | ACC-101 | — | — | PLANNED |
@@ -94,6 +94,56 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | `tools.conversions.read` | Catalog entry — status, list, download, events stream | 5.3 | ACC-101 | — | — | PLANNED |
 | `tools.conversions.cancel` | Catalog entry — cancel | 5.3 | ACC-101 | — | — | PLANNED |
 | `tools.run.<slug>` | Catalog entry — `POST /tools/:slug/execute` resolves the key from the slug | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.merge-pdf` | Generated permission for `merge-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.split-pdf` | Generated permission for `split-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.extract-pdf-pages` | Generated permission for `extract-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.delete-pdf-pages` | Generated permission for `delete-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.rotate-pdf` | Generated permission for `rotate-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.watermark-pdf` | Generated permission for `watermark-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.number-pdf-pages` | Generated permission for `number-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-metadata` | Generated permission for `pdf-metadata` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.organize-pdf` | Generated permission for `organize-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.alternate-mix-pdf` | Generated permission for `alternate-mix-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.crop-pdf` | Generated permission for `crop-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.resize-pdf` | Generated permission for `resize-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.n-up-pdf` | Generated permission for `n-up-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.header-footer-pdf` | Generated permission for `header-footer-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.bates-numbering-pdf` | Generated permission for `bates-numbering-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.flatten-pdf-forms` | Generated permission for `flatten-pdf-forms` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.word-to-pdf` | Generated permission for `word-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-docx` | Generated permission for `pdf-to-docx` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-markdown` | Generated permission for `pdf-to-markdown` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-images` | Generated permission for `pdf-to-images` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-ocr` | Generated permission for `pdf-ocr` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.url-to-pdf` | Generated permission for `url-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.url-to-docx` | Generated permission for `url-to-docx` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.html-to-pdf` | Generated permission for `html-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.markdown-to-pdf` | Generated permission for `markdown-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.image-to-pdf` | Generated permission for `image-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.document-editor` | Generated permission for `document-editor` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-editor` | Generated permission for `pdf-editor` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.split-pdf-by-bookmarks` | Generated permission for `split-pdf-by-bookmarks` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.split-pdf-in-half` | Generated permission for `split-pdf-in-half` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.split-pdf-by-size` | Generated permission for `split-pdf-by-size` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.split-pdf-by-text` | Generated permission for `split-pdf-by-text` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.remove-pdf-annotations` | Generated permission for `remove-pdf-annotations` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.flip-pdf` | Generated permission for `flip-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-bookmarks` | Generated permission for `pdf-bookmarks` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-text` | Generated permission for `pdf-to-text` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.scan-to-pdf` | Generated permission for `scan-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.compress-pdf` | Generated permission for `compress-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.protect-pdf` | Generated permission for `protect-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.unlock-pdf` | Generated permission for `unlock-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.repair-pdf` | Generated permission for `repair-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.grayscale-pdf` | Generated permission for `grayscale-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.ocr-pdf` | Generated permission for `ocr-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.redact-pdf` | Generated permission for `redact-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.extract-images-from-pdf` | Generated permission for `extract-images-from-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-excel` | Generated permission for `pdf-to-excel` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-powerpoint` | Generated permission for `pdf-to-powerpoint` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.pdf-to-pdfa` | Generated permission for `pdf-to-pdfa` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.powerpoint-to-pdf` | Generated permission for `powerpoint-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
+| `tools.run.excel-to-pdf` | Generated permission for `excel-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
 | `blog.generate` | Catalog entry — `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` | 5.3 | ACC-101 | — | — | PLANNED |
 | `blog.posts.read` | Catalog entry — `GET generations/:id`, `GET blogs`, `GET blogs/:id`, `GET exports/:id`, `GET publishing`, `GET images` | 5.3 | ACC-101 | — | — | PLANNED |
 | `blog.posts.edit` | Catalog entry — `PATCH blogs/:id` | 5.3 | ACC-101 | — | — | PLANNED |
