@@ -1799,3 +1799,11 @@ Status: `IMPLEMENTED` pending the hosted rerun.
 Status: `IMPLEMENTED` pending hosted verification (2026-12-13 Asia/Kolkata).
 
 The [third pull-request run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49051660670) passed all live API integration tests (45/45), baseline conversions (7/7), memory (8/8), and the queue-disabled suite (1/1). The next smoke request received HTTP 429. The existing credential controller documents `AUTH_THROTTLE_PER_MINUTE` as the automated E2E configuration. Set it to 60 on the isolated CI stack, where the suites share one IP. Both smoke scripts and every existing assertion remain active.
+
+### Phase 0 acceptance
+
+Status: `VERIFIED` (2026-12-13 Asia/Kolkata). ACC-001 through ACC-004 are verified.
+
+[Phase 0 draft pull request](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/1) and its [successful hosted run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49054448684) on `9202bae` prove the frozen install, lint, typecheck, build, full unit suite (157/157), visual regression (1/1), production audit (zero), fresh and adopted migrations (2/2), live integration (45/45), baseline conversions (7/7), memory (8/8), queue-disabled startup (1/1), and the HTML and anonymous URL smoke conversions (2/2).
+
+The CI storage override uses RustFS only on the disposable hosted stack. The regular Compose file still refers to public MinIO images that have been retired. Existing local data and the default branch were preserved.
