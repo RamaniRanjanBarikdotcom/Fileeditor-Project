@@ -1,0 +1,68 @@
+import type { AppManifest } from '../types';
+
+export const coreApp = {
+  key: 'core',
+  name: 'Workspace',
+  description: 'Manage workspace settings and access.',
+  status: 'ACTIVE',
+  defaultEnabled: true,
+  isCore: true,
+  permissions: [
+    {
+      key: 'tenant.settings.read',
+      description: 'View tenant name and settings',
+      defaultFor: ['member', 'viewer'],
+    },
+    { key: 'tenant.settings.update', description: 'Edit tenant name and settings' },
+    { key: 'tenant.apps.read', description: 'See which apps the tenant has', defaultFor: ['member', 'viewer'] },
+    { key: 'tenant.members.read', description: 'See the member list', defaultFor: ['member'] },
+    { key: 'tenant.members.invite', description: 'Invite people' },
+    { key: 'tenant.members.assign_roles', description: "Change members' roles and overrides", risk: 'HIGH' },
+    { key: 'tenant.members.suspend', description: 'Suspend or reactivate members' },
+    {
+      key: 'tenant.members.remove',
+      description: 'Remove members',
+      risk: 'HIGH',
+      blockedDuringImpersonation: true,
+    },
+    { key: 'tenant.roles.read', description: 'View roles and the permission matrix' },
+    { key: 'tenant.roles.manage', description: 'Create, edit and delete custom roles', risk: 'HIGH' },
+    { key: 'tenant.audit.read', description: "Read this tenant's audit log" },
+    { key: 'tenant.audit.export', description: "Export this tenant's audit log" },
+    { key: 'tenant.billing.read', description: 'View plan, invoices and usage', defaultFor: ['member', 'viewer'] },
+    {
+      key: 'tenant.billing.manage',
+      description: 'Change plan, cancel, update payment',
+      risk: 'HIGH',
+      blockedDuringImpersonation: true,
+    },
+    {
+      key: 'tenant.api_keys.manage',
+      description: 'Create and revoke API keys',
+      risk: 'HIGH',
+      blockedDuringImpersonation: true,
+    },
+    {
+      key: 'tenant.ownership.transfer',
+      description: 'Transfer ownership',
+      grantable: false,
+      risk: 'HIGH',
+      blockedDuringImpersonation: true,
+    },
+    {
+      key: 'tenant.delete',
+      description: 'Request tenant deletion',
+      grantable: false,
+      risk: 'HIGH',
+      blockedDuringImpersonation: true,
+    },
+  ],
+  nav: [
+    { label: 'Workspace', href: '/app', icon: 'LayoutDashboard', permission: 'tenant.settings.read', area: 'app' },
+    { label: 'Settings', href: '/app/settings', icon: 'Settings', permission: 'tenant.settings.read', area: 'app' },
+    { label: 'Billing', href: '/app/billing', icon: 'CreditCard', permission: 'tenant.billing.read', area: 'app' },
+    { label: 'Team', href: '/app/settings/team', icon: 'Users', permission: 'tenant.members.read', area: 'tenant-admin' },
+    { label: 'Roles', href: '/app/settings/roles', icon: 'Shield', permission: 'tenant.roles.read', area: 'tenant-admin' },
+    { label: 'Audit', href: '/app/settings/audit', icon: 'History', permission: 'tenant.audit.read', area: 'tenant-admin' },
+  ],
+} as const satisfies AppManifest;

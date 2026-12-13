@@ -251,7 +251,7 @@ scripts/
 ### 5.1 Permission key rules
 
 - Format: `<app>.<resource>.<action>`, lower case, `snake_case` parts, matching `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
-  The only exception is the generated `tools.run.<tool_slug>` family, where `<tool_slug>` may contain `-`.
+  Generated `tools.run.<tool_slug>` keys may contain `-` in the slug. The catalog explicitly retains the two-part keys `tenant.delete`, `blog.generate`, `blog.publish` and `platform.impersonate`.
 - `read` = list and view. `manage` = create + update + delete when no finer split is needed. Split out any action that is risky on its own (`void`, `issue`, `publish`, `delete`, `export`).
 - **Keys are permanent.** Never rename or delete a key; mark it `deprecated` and add a new one. Role data references keys.
 - Every key has a human-readable `description`. It is shown in the role editor.
@@ -358,7 +358,7 @@ Notation for **Default**: `M` = in the `member` template, `V` = in the `viewer` 
 | `tenant.roles.manage` | | yes | Create, edit and delete custom roles (HIGH) |
 | `tenant.audit.read` | | yes | Read this tenant's audit log |
 | `tenant.audit.export` | | yes | Export this tenant's audit log |
-| `tenant.billing.read` | | yes | View plan, invoices and usage |
+| `tenant.billing.read` | M V | yes | View plan, invoices and usage |
 | `tenant.billing.manage` | | yes | Change plan, cancel, update payment (HIGH, blocked during impersonation) |
 | `tenant.api_keys.manage` | | yes | Create and revoke API keys (HIGH, blocked during impersonation; behind `FEATURE_API_KEYS`) |
 | `tenant.ownership.transfer` | | **no** | Transfer ownership (owner only, blocked during impersonation) |
@@ -368,46 +368,47 @@ Notation for **Default**: `M` = in the `member` template, `V` = in the `viewer` 
 
 | Key | Default | Routes |
 |---|---|---|
-| `tools.files.upload` | M | `files.controller.ts` upload, paste |
+| `tools.files.upload` | M V | `files.controller.ts` upload, paste |
 | `tools.files.read` | M V | file list, get, download URL |
-| `tools.files.delete` | M | delete file |
-| `tools.conversions.create` | M | `conversions.controller.ts` create |
+| `tools.files.delete` | M V | delete file |
+| `tools.conversions.create` | M V | `conversions.controller.ts` create |
 | `tools.conversions.read` | M V | status, list, download, events stream |
-| `tools.conversions.cancel` | M | cancel |
-| `tools.run.<slug>` (generated, 50) | M | `POST /tools/:slug/execute` resolves the key from the slug |
+| `tools.conversions.cancel` | M V | cancel |
+| `tools.run.<slug>` (generated, 50) | M V | `POST /tools/:slug/execute` resolves the key from the slug |
 
-Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-registry` (one per tool, description = tool title). The 28 browser-only tools never call the server, so their permission is enforced **only in the UI**; document this in the manifest. Anonymous use of tools keeps today's rules (`tool.anonymousEnabled`, anonymous quota); the permission system applies only to signed-in requests.
+Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-registry` (one per tool, description = tool title). The registry currently defines 26 browser-only tools. These tools never call the server, so their permission is enforced **only in the UI**; document this in the manifest. Anonymous use of tools keeps today's rules (`tool.anonymousEnabled`, anonymous quota); the permission system applies only to signed-in requests.
 
 #### App `blog` — `defaultEnabled: true`, `deploymentFlag: 'blogStudio'`, `saasProductSlug: 'blog-studio-addon'` (see `BLOG_STUDIO_PRODUCT_SLUG` in `blog-usage.service.ts`)
 
 | Key | Default | Routes in `blog-studio.controller.ts` |
 |---|---|---|
-| `blog.generate` | M | `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` |
+| `blog.generate` | M V | `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` |
 | `blog.posts.read` | M V | `GET generations/:id`, `GET blogs`, `GET blogs/:id`, `GET exports/:id`, `GET publishing`, `GET images` |
-| `blog.posts.edit` | M | `PATCH blogs/:id` |
-| `blog.posts.delete` | M | `DELETE blogs/:id` |
-| `blog.posts.export` | M | `POST blogs/:id/exports` |
-| `blog.images.generate` | M | `POST blogs/:id/images` (also behind deployment flag `blogStudioImages`) |
-| `blog.images.manage` | M | `POST blogs/:blogId/images/:imageId/featured`, `DELETE blogs/:blogId/images/:imageId` |
-| `blog.publish` | M | `POST blogs/:id/publish` |
+| `blog.posts.edit` | M V | `PATCH blogs/:id` |
+| `blog.posts.delete` | M V | `DELETE blogs/:id` |
+| `blog.posts.export` | M V | `POST blogs/:id/exports` |
+| `blog.images.generate` | M V | `POST blogs/:id/images` (also behind deployment flag `blogStudioImages`) |
+| `blog.images.manage` | M V | `POST blogs/:blogId/images/:imageId/featured`, `DELETE blogs/:blogId/images/:imageId` |
+| `blog.publish` | M V | `POST blogs/:id/publish` |
 | `blog.remote_posts.read` | M V | `GET remote-posts`, `GET remote-posts/:id` |
-| `blog.remote_posts.manage` | M | `PATCH/DELETE remote-posts/:id`, `POST destinations/:id/sync` |
+| `blog.remote_posts.manage` | M V | `PATCH/DELETE remote-posts/:id` |
 | `blog.schedules.read` | M V | `GET schedules` |
-| `blog.schedules.manage` | M | `POST schedules`, `POST schedules/import`, `POST schedules/:id/cancel`, `PATCH/DELETE schedules/:id` |
-| `blog.destinations.read` | M | `GET destinations`, `GET destinations/:id/categories` |
-| `blog.destinations.manage` | | `POST/PATCH/DELETE destinations…`, `POST destinations/:id/test`, `POST destinations/:id/categories`, category mappings (HIGH) |
-| `blog.providers.read` | M | `GET providers` (masked) |
+| `blog.schedules.manage` | M V | `POST schedules`, `POST schedules/import`, `POST schedules/:id/cancel`, `PATCH/DELETE schedules/:id` |
+| `blog.destinations.read` | M V | `GET destinations`, `GET destinations/:id/categories` |
+| `blog.destinations.manage` | | `POST/PATCH/DELETE destinations…`, `POST destinations/:id/test`, `POST destinations/:id/categories`, `POST destinations/:id/sync`, category mappings (HIGH) |
+| `blog.providers.read` | M V | `GET providers` (masked) |
 | `blog.providers.manage` | | `POST/PATCH/DELETE providers…`, `POST providers/:id/test` (HIGH) |
-| `blog.prompts.read` | M | `GET prompts` |
+| `blog.prompts.read` | M V | `GET prompts` |
 | `blog.prompts.manage` | | `POST prompts` |
 | `blog.products.read` | M V | `GET product-collections`, `GET product-collections/:id/products` |
-| `blog.products.manage` | M | create/delete collections and products, `POST product-collections/:id/scrape` |
+| `blog.products.manage` | M V | create/delete collections and products, `POST product-collections/:id/scrape` |
 | `blog.settings.read` | M V | `GET settings` |
 | `blog.settings.manage` | | `PATCH settings` |
 | `blog.usage.read` | M V | `GET usage` |
 | `blog.analytics.read` | M V | `GET analytics` |
-| `blog.logs.read` | | `GET logs` |
+| `blog.logs.read` | M V | `GET logs` |
 | `blog.notifications.read` | M V | `GET notifications`, `POST notifications/:id/read` |
+| `blog.billing.checkout` | M V | `POST blog-studio/subscription/checkout` (HIGH, blocked during impersonation) |
 
 #### App `invoice` — `defaultEnabled: true`, `deploymentFlag: 'invoicing'`, `saasProductSlug: 'invoice-studio'`
 
@@ -417,17 +418,19 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 | `invoice.businesses.manage` | | `POST/PATCH/DELETE businesses…`, logo, signature |
 | `invoice.contacts.read` | M V | `GET contacts`, `GET contacts/:id` |
 | `invoice.contacts.manage` | M | `POST/PATCH/DELETE contacts…` |
-| `invoice.contacts.import_export` | M | `GET contacts/export`, `POST contacts/import` |
+| `invoice.contacts.import_export` | M | `POST contacts/import` |
+| `invoice.contacts.export` | M V | `GET contacts/export` |
 | `invoice.items.read` | M V | `GET items`, `GET items/lookup`, `GET items/:id` |
 | `invoice.items.manage` | M | `POST/PATCH/DELETE items…` |
-| `invoice.items.import_export` | M | `GET items/export`, `POST items/import` |
+| `invoice.items.import_export` | M | `POST items/import` |
+| `invoice.items.export` | M V | `GET items/export` |
 | `invoice.documents.read` | M V | `GET documents`, `summary`, `:id`, `:id/html`, `:id/pdf`, `:id/original`, `:id/share-links` |
 | `invoice.documents.create` | M | `POST documents`, `POST preview`, `PUT :id`, `DELETE :id` (drafts), `POST :id/convert` |
 | `invoice.documents.issue` | M | `POST :id/issue` |
 | `invoice.documents.void` | | `POST :id/void` (HIGH) |
 | `invoice.purchases.manage` | M | resource-level check in `DocumentsService` for purchase document types; `planFeature: 'purchasing'` |
 | `invoice.payments.record` | M | `POST :id/payments` |
-| `invoice.payments.delete` | | `DELETE :id/payments/:paymentId` (check today's rule) |
+| `invoice.payments.delete` | | `DELETE :id/payments/:paymentId` (HIGH, owner/admin only) |
 | `invoice.documents.share` | M | `POST/DELETE :id/share-links…` |
 | `invoice.documents.email` | M | `POST :id/email` |
 | `invoice.recurring.read` | M V | `GET recurring` |
@@ -450,7 +453,8 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 | `inventory.stock.transfer` | M | `POST transfers` |
 | `inventory.stock.reconcile` | | `GET reconcile` |
 | `inventory.receipts.read` | M V | `GET receipts` |
-| `inventory.receipts.manage` | M | `POST receipts`, `POST receipts/:id/cancel`; `planFeature: 'purchasing'` if purchasing gates receipts today |
+| `inventory.receipts.manage` | M | `POST receipts`; `planFeature: 'purchasing'` |
+| `inventory.receipts.cancel` | | `POST receipts/:id/cancel` (HIGH, owner/admin only) |
 
 #### App `assistant` — `defaultEnabled: true`, `deploymentFlag`: none (uses `MEMORY_ENABLED`)
 
@@ -458,7 +462,7 @@ Generate the `tools.run.*` permissions from `TOOL_REGISTRY` in `packages/tool-re
 |---|---|---|
 | `assistant.projects.read` | M V | `ai-projects.controller.ts` GETs |
 | `assistant.projects.manage` | M | create/update/archive projects |
-| `assistant.chat.use` | M | `conversations.controller.ts` (create, send message) |
+| `assistant.chat.use` | M V | `conversations.controller.ts` (create, send message) |
 | `assistant.memories.read` | M V | `memories.controller.ts` GETs |
 | `assistant.memories.manage` | M | create/edit/pin/delete memories |
 
@@ -468,11 +472,11 @@ Keep `MemoryAccessService` checks that a conversation belongs to the requesting 
 
 | Key | Default | Routes |
 |---|---|---|
-| `store.cart.use` | M | `cart.controller.ts` |
-| `store.orders.read` | M | `orders.controller.ts` GETs; checkout POSTs also require `store.cart.use` |
-| `store.licenses.read` | M | `licenses.controller.ts` GETs |
-| `store.licenses.manage_devices` | M | deactivate devices |
-| `store.downloads.use` | M | `downloads.controller.ts` |
+| `store.cart.use` | M V | `cart.controller.ts` |
+| `store.orders.read` | M V | `orders.controller.ts` GETs; checkout POSTs also require `store.cart.use` |
+| `store.licenses.read` | M V | `licenses.controller.ts` GETs |
+| `store.licenses.manage_devices` | M V | deactivate devices |
+| `store.downloads.use` | M V | `downloads.controller.ts` |
 
 `POST licenses/activate` and `POST licenses/validate` (desktop app, license-key authenticated) stay `@Public()`.
 

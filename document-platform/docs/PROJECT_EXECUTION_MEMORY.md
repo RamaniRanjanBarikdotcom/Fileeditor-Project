@@ -1807,3 +1807,17 @@ Status: `VERIFIED` (2026-12-13 Asia/Kolkata). ACC-001 through ACC-004 are verifi
 [Phase 0 draft pull request](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/1) and its [successful hosted run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49054448684) on `9202bae` prove the frozen install, lint, typecheck, build, full unit suite (157/157), visual regression (1/1), production audit (zero), fresh and adopted migrations (2/2), live integration (45/45), baseline conversions (7/7), memory (8/8), queue-disabled startup (1/1), and the HTML and anonymous URL smoke conversions (2/2).
 
 The CI storage override uses RustFS only on the disposable hosted stack. The regular Compose file still refers to public MinIO images that have been retired. Existing local data and the default branch were preserved.
+
+### ACC-101 — Shared application and permission catalog
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§5.1–5.3 and 18.
+
+Phase 0 acceptance is verified. This introduces a catalog only. Existing routes and role checks continue to determine access during this phase.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Added eight manifests and 167 permissions, including all 50 tool keys derived directly from the tool registry. Measured 26 browser-only tools using the registry's capability fields. Catalog hash tests independently validate SHA-256 over canonical JSON.
+- Corrected §5.1 to spell out the four two-part keys already declared in §5.3. A strict format test proves those are the only two-part keys.
+- Corrected §5.3 defaults using the current controllers and services. Document tools, store, and assistant conversations remain available by membership where they have no role check. Existing billing reads and legacy Blog Studio checkout also use membership. Blog Studio ordinary actions and logs remain available to viewers, and destination sync stays under owner/admin destination management. Inventory receipt cancellation stays owner/admin-only, while receiving stock still requires purchasing. Invoice contact/item CSV exports are distinct from imports because views and exports are readable by viewers. Invoice payment deletion stays owner/admin-only.
+- The Phase 2 viewer-write example must distinguish ordinary Blog Studio and document-tool actions from actions denied by their current guards, per the user's §5.3 compatibility instruction. Phase 1 makes no API authorization change.
+- `corepack pnpm --filter @docconv/app-registry test`: 5/5, including the compile-time permission key contract. `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test`: passed (162/162). `corepack pnpm audit --prod`: no known vulnerabilities. `git diff --cached --check`: pass.

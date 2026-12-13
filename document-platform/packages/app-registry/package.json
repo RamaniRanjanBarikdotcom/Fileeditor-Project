@@ -1,0 +1,17 @@
+{
+  "name": "@docconv/app-registry",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@docconv/tool-registry": "workspace:*",
+    "@noble/hashes": "^1.8.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "test": "tsc && tsc --noEmit -p tsconfig.typecheck.json && node --test test/*.test.cjs",
+    "clean": "rm -rf dist"
+  }
+}

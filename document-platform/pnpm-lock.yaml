@@ -415,6 +415,15 @@ importers:
         specifier: ^5.5.0
         version: 5.9.3
 
+  packages/app-registry:
+    dependencies:
+      '@docconv/tool-registry':
+        specifier: workspace:*
+        version: link:../tool-registry
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
+
   packages/blog-engine: {}
 
   packages/conversion-router:

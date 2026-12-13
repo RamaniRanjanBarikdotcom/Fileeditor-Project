@@ -8,7 +8,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-002 | `tests/fixtures/pdf/encrypted-aes256.pdf` was never committed because `.gitignore` contains `*.pdf`. Add `!tests/fixtures/**/*.pdf`, regenerate the fixture (AES-256 encrypted PDF; use `tests/scripts/generate-fixtures.js` if it covers it, otherwise add it there), commit it. Web tests must pass 34/34 on a fresh clone. | 18 | ACC-002 | `.gitignore`, `tests/fixtures/pdf/`, `tests/scripts/generate-fixtures.js` | `corepack pnpm --filter web test` 34/34 from staged-tree export, full suite 157/157, AES-256 revision verified with Pikepdf, live integration 45/45 | VERIFIED |
 | ACC-003 | `pnpm audit --prod` reports critical advisories in `next`, `mongodb` and `proxy-addr`. Upgrade `next` and the Express chain; remove `mongodb` from the root `dependencies` (only `scripts/migrate-mongo-to-postgres.mjs` uses it: move it to `devDependencies` or delete the script with owner approval). Target: no critical, high findings reviewed. | 18 | ACC-003 | API, web and root `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` | `corepack pnpm audit --prod` zero findings, affected suites 89/89, full suite 157/157 | VERIFIED |
 | ACC-004 | Remove committed generated files: root `.DS_Store`, root `.pnpm-store/`, `apps/worker/scripts/__pycache__/`. Add a root `.gitignore`. | 18 | ACC-004 | Root `.gitignore` and four generated paths | `git ls-files` empty for generated paths, `git check-ignore` matches, full suite 157/157 | VERIFIED |
-| ACC-101 | Create `packages/app-registry` (section 5) with all manifests from section 5.3 and generated `tools.run.*` keys. Tests: unique keys, key format, every key in section 5.3 present, `PermissionKey` type compiles. | 18 | ACC-101 | — | — | PLANNED |
+| ACC-101 | Create `packages/app-registry` (section 5) with all manifests from section 5.3 and generated `tools.run.*` keys. Tests: unique keys, key format, every key in section 5.3 present, `PermissionKey` type compiles. | 18 | ACC-101 | `packages/app-registry/`, plan §5.3 | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check, full suite 162/162 | VERIFIED |
 | ACC-102 | Prisma schema changes and migration M1 (section 6) including backfill SQL. Extend `scripts/test-migrations.mjs`. | 18 | ACC-102 | — | — | PLANNED |
 | ACC-103 | `CatalogSyncService` (section 5.4) and the startup `tenant_apps` backfill. | 18 | ACC-103 | — | — | PLANNED |
 | ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | — | — | PLANNED |
@@ -45,170 +45,174 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-702 | README, `.env.example`, ledger and route map updated. | 18 | ACC-702 | — | — | PLANNED |
 | ACC-801 | Write `docs/ADDING_AN_APP.md` from section 17. | 18 | ACC-801 | — | — | PLANNED |
 | ACC-802 | Build one small sub-application using only the checklist (the product owner picks it; if none is chosen, a minimal internal demo app behind a development-only flag). | 18 | ACC-802 | — | — | PLANNED |
-| `platform.tenants.read` | Catalog entry — List and view all tenants | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenants.create` | Catalog entry — Create a tenant and invite its owner | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenants.update` | Catalog entry — Rename and edit tenant settings | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenants.suspend` | Catalog entry — Suspend or reactivate a tenant (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenants.delete` | Catalog entry — Schedule tenant deletion (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenant_apps.read` | Catalog entry — View a tenant's apps and ceiling | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenant_apps.manage` | Catalog entry — Enable/disable apps and tenant permission overrides (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenant_members.read` | Catalog entry — View any tenant's members and their access | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.tenant_members.manage` | Catalog entry — Assign roles inside any tenant (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.users.read` | Catalog entry — Search and view all users | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.users.manage` | Catalog entry — Suspend/reactivate users, force sign-out (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.staff.read` | Catalog entry — View platform roles and staff | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.staff.manage` | Catalog entry — Create platform roles and assign them to staff (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.role_templates.manage` | Catalog entry — Edit the system `member`/`viewer` templates | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.catalog.read` | Catalog entry — View apps and the permission catalog | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.audit.read` | Catalog entry — Read all audit logs across tenants | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.audit.export` | Catalog entry — Export audit logs (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.system_logs.read` | Catalog entry — Conversion events, webhook events, outbox, queues, Blog Studio logs | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.impersonate` | Catalog entry — Act as a user (section 11.3) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.limits.bypass` | Catalog entry — Skip plan limits and quotas. Replaces `platformRole === ADMIN` in `conversions.service.ts`, `tools.service.ts`, `blog-usage.service.ts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.store.manage` | Catalog entry — Products, prices, releases. Replaces `@PlatformRoles(ADMIN)` in `catalog/products.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.billing.read` | Catalog entry — View all subscriptions and orders | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.billing.manage` | Catalog entry — Refunds, manual plan changes (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.feature_flags.read` | Catalog entry — View deployment flags | 5.3 | ACC-101 | — | — | PLANNED |
-| `platform.blog.overview` | Catalog entry — Replaces `@PlatformRoles(ADMIN)` on `GET blog-studio/admin/overview` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.settings.read` | Catalog entry — View tenant name and settings | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.settings.update` | Catalog entry — Edit tenant name and settings | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.apps.read` | Catalog entry — See which apps the tenant has | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.members.read` | Catalog entry — See the member list | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.members.invite` | Catalog entry — Invite people | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.members.assign_roles` | Catalog entry — Change members' roles and overrides (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.members.suspend` | Catalog entry — Suspend or reactivate members | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.members.remove` | Catalog entry — Remove members (HIGH, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.roles.read` | Catalog entry — View roles and the permission matrix | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.roles.manage` | Catalog entry — Create, edit and delete custom roles (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.audit.read` | Catalog entry — Read this tenant's audit log | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.audit.export` | Catalog entry — Export this tenant's audit log | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.billing.read` | Catalog entry — View plan, invoices and usage | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.billing.manage` | Catalog entry — Change plan, cancel, update payment (HIGH, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.api_keys.manage` | Catalog entry — Create and revoke API keys (HIGH, blocked during impersonation; behind `FEATURE_API_KEYS`) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.ownership.transfer` | Catalog entry — Transfer ownership (owner only, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tenant.delete` | Catalog entry — Request tenant deletion (owner only, blocked during impersonation) | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.files.upload` | Catalog entry — `files.controller.ts` upload, paste | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.files.read` | Catalog entry — file list, get, download URL | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.files.delete` | Catalog entry — delete file | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.conversions.create` | Catalog entry — `conversions.controller.ts` create | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.conversions.read` | Catalog entry — status, list, download, events stream | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.conversions.cancel` | Catalog entry — cancel | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.<slug>` | Catalog entry — `POST /tools/:slug/execute` resolves the key from the slug | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.merge-pdf` | Generated permission for `merge-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.split-pdf` | Generated permission for `split-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.extract-pdf-pages` | Generated permission for `extract-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.delete-pdf-pages` | Generated permission for `delete-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.rotate-pdf` | Generated permission for `rotate-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.watermark-pdf` | Generated permission for `watermark-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.number-pdf-pages` | Generated permission for `number-pdf-pages` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-metadata` | Generated permission for `pdf-metadata` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.organize-pdf` | Generated permission for `organize-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.alternate-mix-pdf` | Generated permission for `alternate-mix-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.crop-pdf` | Generated permission for `crop-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.resize-pdf` | Generated permission for `resize-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.n-up-pdf` | Generated permission for `n-up-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.header-footer-pdf` | Generated permission for `header-footer-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.bates-numbering-pdf` | Generated permission for `bates-numbering-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.flatten-pdf-forms` | Generated permission for `flatten-pdf-forms` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.word-to-pdf` | Generated permission for `word-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-docx` | Generated permission for `pdf-to-docx` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-markdown` | Generated permission for `pdf-to-markdown` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-images` | Generated permission for `pdf-to-images` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-ocr` | Generated permission for `pdf-ocr` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.url-to-pdf` | Generated permission for `url-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.url-to-docx` | Generated permission for `url-to-docx` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.html-to-pdf` | Generated permission for `html-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.markdown-to-pdf` | Generated permission for `markdown-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.image-to-pdf` | Generated permission for `image-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.document-editor` | Generated permission for `document-editor` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-editor` | Generated permission for `pdf-editor` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.split-pdf-by-bookmarks` | Generated permission for `split-pdf-by-bookmarks` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.split-pdf-in-half` | Generated permission for `split-pdf-in-half` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.split-pdf-by-size` | Generated permission for `split-pdf-by-size` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.split-pdf-by-text` | Generated permission for `split-pdf-by-text` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.remove-pdf-annotations` | Generated permission for `remove-pdf-annotations` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.flip-pdf` | Generated permission for `flip-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-bookmarks` | Generated permission for `pdf-bookmarks` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-text` | Generated permission for `pdf-to-text` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.scan-to-pdf` | Generated permission for `scan-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.compress-pdf` | Generated permission for `compress-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.protect-pdf` | Generated permission for `protect-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.unlock-pdf` | Generated permission for `unlock-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.repair-pdf` | Generated permission for `repair-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.grayscale-pdf` | Generated permission for `grayscale-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.ocr-pdf` | Generated permission for `ocr-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.redact-pdf` | Generated permission for `redact-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.extract-images-from-pdf` | Generated permission for `extract-images-from-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-excel` | Generated permission for `pdf-to-excel` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-powerpoint` | Generated permission for `pdf-to-powerpoint` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.pdf-to-pdfa` | Generated permission for `pdf-to-pdfa` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.powerpoint-to-pdf` | Generated permission for `powerpoint-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `tools.run.excel-to-pdf` | Generated permission for `excel-to-pdf` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.generate` | Catalog entry — `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.posts.read` | Catalog entry — `GET generations/:id`, `GET blogs`, `GET blogs/:id`, `GET exports/:id`, `GET publishing`, `GET images` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.posts.edit` | Catalog entry — `PATCH blogs/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.posts.delete` | Catalog entry — `DELETE blogs/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.posts.export` | Catalog entry — `POST blogs/:id/exports` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.images.generate` | Catalog entry — `POST blogs/:id/images` (also behind deployment flag `blogStudioImages`) | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.images.manage` | Catalog entry — `POST blogs/:blogId/images/:imageId/featured`, `DELETE blogs/:blogId/images/:imageId` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.publish` | Catalog entry — `POST blogs/:id/publish` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.remote_posts.read` | Catalog entry — `GET remote-posts`, `GET remote-posts/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.remote_posts.manage` | Catalog entry — `PATCH/DELETE remote-posts/:id`, `POST destinations/:id/sync` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.schedules.read` | Catalog entry — `GET schedules` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.schedules.manage` | Catalog entry — `POST schedules`, `POST schedules/import`, `POST schedules/:id/cancel`, `PATCH/DELETE schedules/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.destinations.read` | Catalog entry — `GET destinations`, `GET destinations/:id/categories` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.destinations.manage` | Catalog entry — \| `POST/PATCH/DELETE destinations…`, `POST destinations/:id/test`, `POST destinations/:id/categories`, category mappings (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.providers.read` | Catalog entry — `GET providers` (masked) | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.providers.manage` | Catalog entry — \| `POST/PATCH/DELETE providers…`, `POST providers/:id/test` (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.prompts.read` | Catalog entry — `GET prompts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.prompts.manage` | Catalog entry — \| `POST prompts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.products.read` | Catalog entry — `GET product-collections`, `GET product-collections/:id/products` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.products.manage` | Catalog entry — create/delete collections and products, `POST product-collections/:id/scrape` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.settings.read` | Catalog entry — `GET settings` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.settings.manage` | Catalog entry — \| `PATCH settings` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.analytics.read` | Catalog entry — `GET analytics` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.logs.read` | Catalog entry — \| `GET logs` | 5.3 | ACC-101 | — | — | PLANNED |
-| `blog.notifications.read` | Catalog entry — `GET notifications`, `POST notifications/:id/read` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.businesses.read` | Catalog entry — `GET businesses`, `GET businesses/:id`, `GET meta` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.businesses.manage` | Catalog entry — \| `POST/PATCH/DELETE businesses…`, logo, signature | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.contacts.read` | Catalog entry — `GET contacts`, `GET contacts/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.contacts.manage` | Catalog entry — `POST/PATCH/DELETE contacts…` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.contacts.import_export` | Catalog entry — `GET contacts/export`, `POST contacts/import` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.items.read` | Catalog entry — `GET items`, `GET items/lookup`, `GET items/:id` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.items.manage` | Catalog entry — `POST/PATCH/DELETE items…` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.items.import_export` | Catalog entry — `GET items/export`, `POST items/import` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.read` | Catalog entry — `GET documents`, `summary`, `:id`, `:id/html`, `:id/pdf`, `:id/original`, `:id/share-links` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.create` | Catalog entry — `POST documents`, `POST preview`, `PUT :id`, `DELETE :id` (drafts), `POST :id/convert` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.issue` | Catalog entry — `POST :id/issue` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.void` | Catalog entry — \| `POST :id/void` (HIGH) | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.purchases.manage` | Catalog entry — resource-level check in `DocumentsService` for purchase document types; `planFeature: 'purchasing'` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.payments.record` | Catalog entry — `POST :id/payments` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.payments.delete` | Catalog entry — \| `DELETE :id/payments/:paymentId` (check today's rule) | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.share` | Catalog entry — `POST/DELETE :id/share-links…` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.documents.email` | Catalog entry — `POST :id/email` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.recurring.read` | Catalog entry — `GET recurring` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.recurring.manage` | Catalog entry — `POST/PATCH/DELETE recurring…`, `POST recurring/:id/run`; `planFeature: 'recurring'` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.reports.read` | Catalog entry — `GET reports/gstr1`, `reports/vat`, `reports/receivables` | 5.3 | ACC-101 | — | — | PLANNED |
-| `invoice.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.warehouses.read` | Catalog entry — `GET warehouses` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.warehouses.manage` | Catalog entry — \| `POST/PATCH/DELETE warehouses…` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.stock.read` | Catalog entry — `GET levels`, `GET movements` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.stock.adjust` | Catalog entry — `POST adjustments` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.stock.transfer` | Catalog entry — `POST transfers` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.stock.reconcile` | Catalog entry — \| `GET reconcile` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.receipts.read` | Catalog entry — `GET receipts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `inventory.receipts.manage` | Catalog entry — `POST receipts`, `POST receipts/:id/cancel`; `planFeature: 'purchasing'` if purchasing gates receipts today | 5.3 | ACC-101 | — | — | PLANNED |
-| `assistant.projects.read` | Catalog entry — `ai-projects.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
-| `assistant.projects.manage` | Catalog entry — create/update/archive projects | 5.3 | ACC-101 | — | — | PLANNED |
-| `assistant.chat.use` | Catalog entry — `conversations.controller.ts` (create, send message) | 5.3 | ACC-101 | — | — | PLANNED |
-| `assistant.memories.read` | Catalog entry — `memories.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
-| `assistant.memories.manage` | Catalog entry — create/edit/pin/delete memories | 5.3 | ACC-101 | — | — | PLANNED |
-| `store.cart.use` | Catalog entry — `cart.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
-| `store.orders.read` | Catalog entry — `orders.controller.ts` GETs; checkout POSTs also require `store.cart.use` | 5.3 | ACC-101 | — | — | PLANNED |
-| `store.licenses.read` | Catalog entry — `licenses.controller.ts` GETs | 5.3 | ACC-101 | — | — | PLANNED |
-| `store.licenses.manage_devices` | Catalog entry — deactivate devices | 5.3 | ACC-101 | — | — | PLANNED |
-| `store.downloads.use` | Catalog entry — `downloads.controller.ts` | 5.3 | ACC-101 | — | — | PLANNED |
+| `platform.tenants.read` | Catalog entry — List and view all tenants | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenants.create` | Catalog entry — Create a tenant and invite its owner | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenants.update` | Catalog entry — Rename and edit tenant settings | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenants.suspend` | Catalog entry — Suspend or reactivate a tenant (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenants.delete` | Catalog entry — Schedule tenant deletion (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenant_apps.read` | Catalog entry — View a tenant's apps and ceiling | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenant_apps.manage` | Catalog entry — Enable/disable apps and tenant permission overrides (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenant_members.read` | Catalog entry — View any tenant's members and their access | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.tenant_members.manage` | Catalog entry — Assign roles inside any tenant (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.users.read` | Catalog entry — Search and view all users | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.users.manage` | Catalog entry — Suspend/reactivate users, force sign-out (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.staff.read` | Catalog entry — View platform roles and staff | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.staff.manage` | Catalog entry — Create platform roles and assign them to staff (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.role_templates.manage` | Catalog entry — Edit the system `member`/`viewer` templates | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.catalog.read` | Catalog entry — View apps and the permission catalog | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.audit.read` | Catalog entry — Read all audit logs across tenants | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.audit.export` | Catalog entry — Export audit logs (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.system_logs.read` | Catalog entry — Conversion events, webhook events, outbox, queues, Blog Studio logs | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.impersonate` | Catalog entry — Act as a user (section 11.3) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.limits.bypass` | Catalog entry — Skip plan limits and quotas. Replaces `platformRole === ADMIN` in `conversions.service.ts`, `tools.service.ts`, `blog-usage.service.ts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.store.manage` | Catalog entry — Products, prices, releases. Replaces `@PlatformRoles(ADMIN)` in `catalog/products.controller.ts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.billing.read` | Catalog entry — View all subscriptions and orders | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.billing.manage` | Catalog entry — Refunds, manual plan changes (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.feature_flags.read` | Catalog entry — View deployment flags | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `platform.blog.overview` | Catalog entry — Replaces `@PlatformRoles(ADMIN)` on `GET blog-studio/admin/overview` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.settings.read` | Catalog entry — View tenant name and settings | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.settings.update` | Catalog entry — Edit tenant name and settings | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.apps.read` | Catalog entry — See which apps the tenant has | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.members.read` | Catalog entry — See the member list | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.members.invite` | Catalog entry — Invite people | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.members.assign_roles` | Catalog entry — Change members' roles and overrides (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.members.suspend` | Catalog entry — Suspend or reactivate members | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.members.remove` | Catalog entry — Remove members (HIGH, blocked during impersonation) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.roles.read` | Catalog entry — View roles and the permission matrix | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.roles.manage` | Catalog entry — Create, edit and delete custom roles (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.audit.read` | Catalog entry — Read this tenant's audit log | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.audit.export` | Catalog entry — Export this tenant's audit log | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.billing.read` | Catalog entry — View plan, invoices and usage | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.billing.manage` | Catalog entry — Change plan, cancel, update payment (HIGH, blocked during impersonation) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.api_keys.manage` | Catalog entry — Create and revoke API keys (HIGH, blocked during impersonation; behind `FEATURE_API_KEYS`) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.ownership.transfer` | Catalog entry — Transfer ownership (owner only, blocked during impersonation) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tenant.delete` | Catalog entry — Request tenant deletion (owner only, blocked during impersonation) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.files.upload` | Catalog entry — `files.controller.ts` upload, paste | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.files.read` | Catalog entry — file list, get, download URL | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.files.delete` | Catalog entry — delete file | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.conversions.create` | Catalog entry — `conversions.controller.ts` create | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.conversions.read` | Catalog entry — status, list, download, events stream | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.conversions.cancel` | Catalog entry — cancel | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.<slug>` | Catalog entry — `POST /tools/:slug/execute` resolves the key from the slug | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.merge-pdf` | Generated permission for `merge-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.split-pdf` | Generated permission for `split-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.extract-pdf-pages` | Generated permission for `extract-pdf-pages` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.delete-pdf-pages` | Generated permission for `delete-pdf-pages` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.rotate-pdf` | Generated permission for `rotate-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.watermark-pdf` | Generated permission for `watermark-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.number-pdf-pages` | Generated permission for `number-pdf-pages` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-metadata` | Generated permission for `pdf-metadata` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.organize-pdf` | Generated permission for `organize-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.alternate-mix-pdf` | Generated permission for `alternate-mix-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.crop-pdf` | Generated permission for `crop-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.resize-pdf` | Generated permission for `resize-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.n-up-pdf` | Generated permission for `n-up-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.header-footer-pdf` | Generated permission for `header-footer-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.bates-numbering-pdf` | Generated permission for `bates-numbering-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.flatten-pdf-forms` | Generated permission for `flatten-pdf-forms` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.word-to-pdf` | Generated permission for `word-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-docx` | Generated permission for `pdf-to-docx` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-markdown` | Generated permission for `pdf-to-markdown` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-images` | Generated permission for `pdf-to-images` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-ocr` | Generated permission for `pdf-ocr` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.url-to-pdf` | Generated permission for `url-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.url-to-docx` | Generated permission for `url-to-docx` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.html-to-pdf` | Generated permission for `html-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.markdown-to-pdf` | Generated permission for `markdown-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.image-to-pdf` | Generated permission for `image-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.document-editor` | Generated permission for `document-editor` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-editor` | Generated permission for `pdf-editor` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.split-pdf-by-bookmarks` | Generated permission for `split-pdf-by-bookmarks` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.split-pdf-in-half` | Generated permission for `split-pdf-in-half` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.split-pdf-by-size` | Generated permission for `split-pdf-by-size` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.split-pdf-by-text` | Generated permission for `split-pdf-by-text` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.remove-pdf-annotations` | Generated permission for `remove-pdf-annotations` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.flip-pdf` | Generated permission for `flip-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-bookmarks` | Generated permission for `pdf-bookmarks` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-text` | Generated permission for `pdf-to-text` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.scan-to-pdf` | Generated permission for `scan-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.compress-pdf` | Generated permission for `compress-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.protect-pdf` | Generated permission for `protect-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.unlock-pdf` | Generated permission for `unlock-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.repair-pdf` | Generated permission for `repair-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.grayscale-pdf` | Generated permission for `grayscale-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.ocr-pdf` | Generated permission for `ocr-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.redact-pdf` | Generated permission for `redact-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.extract-images-from-pdf` | Generated permission for `extract-images-from-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-excel` | Generated permission for `pdf-to-excel` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-powerpoint` | Generated permission for `pdf-to-powerpoint` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.pdf-to-pdfa` | Generated permission for `pdf-to-pdfa` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.powerpoint-to-pdf` | Generated permission for `powerpoint-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `tools.run.excel-to-pdf` | Generated permission for `excel-to-pdf` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.generate` | Catalog entry — `POST generations`, `POST generations/:id/cancel`, `POST blogs/:id/regenerate` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.posts.read` | Catalog entry — `GET generations/:id`, `GET blogs`, `GET blogs/:id`, `GET exports/:id`, `GET publishing`, `GET images` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.posts.edit` | Catalog entry — `PATCH blogs/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.posts.delete` | Catalog entry — `DELETE blogs/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.posts.export` | Catalog entry — `POST blogs/:id/exports` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.images.generate` | Catalog entry — `POST blogs/:id/images` (also behind deployment flag `blogStudioImages`) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.images.manage` | Catalog entry — `POST blogs/:blogId/images/:imageId/featured`, `DELETE blogs/:blogId/images/:imageId` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.publish` | Catalog entry — `POST blogs/:id/publish` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.remote_posts.read` | Catalog entry — `GET remote-posts`, `GET remote-posts/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.remote_posts.manage` | Catalog entry — `PATCH/DELETE remote-posts/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.schedules.read` | Catalog entry — `GET schedules` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.schedules.manage` | Catalog entry — `POST schedules`, `POST schedules/import`, `POST schedules/:id/cancel`, `PATCH/DELETE schedules/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.destinations.read` | Catalog entry — `GET destinations`, `GET destinations/:id/categories` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.destinations.manage` | Catalog entry — `POST/PATCH/DELETE destinations…`, `POST destinations/:id/test`, `POST destinations/:id/categories`, `POST destinations/:id/sync`, category mappings (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.providers.read` | Catalog entry — `GET providers` (masked) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.providers.manage` | Catalog entry — `POST/PATCH/DELETE providers…`, `POST providers/:id/test` (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.prompts.read` | Catalog entry — `GET prompts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.prompts.manage` | Catalog entry — `POST prompts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.products.read` | Catalog entry — `GET product-collections`, `GET product-collections/:id/products` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.products.manage` | Catalog entry — create/delete collections and products, `POST product-collections/:id/scrape` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.settings.read` | Catalog entry — `GET settings` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.settings.manage` | Catalog entry — `PATCH settings` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.analytics.read` | Catalog entry — `GET analytics` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.logs.read` | Catalog entry — `GET logs` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.notifications.read` | Catalog entry — `GET notifications`, `POST notifications/:id/read` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.businesses.read` | Catalog entry — `GET businesses`, `GET businesses/:id`, `GET meta` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.businesses.manage` | Catalog entry — `POST/PATCH/DELETE businesses…`, logo, signature | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.contacts.read` | Catalog entry — `GET contacts`, `GET contacts/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.contacts.manage` | Catalog entry — `POST/PATCH/DELETE contacts…` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.contacts.import_export` | Catalog entry — `POST contacts/import` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.items.read` | Catalog entry — `GET items`, `GET items/lookup`, `GET items/:id` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.items.manage` | Catalog entry — `POST/PATCH/DELETE items…` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.items.import_export` | Catalog entry — `POST items/import` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.read` | Catalog entry — `GET documents`, `summary`, `:id`, `:id/html`, `:id/pdf`, `:id/original`, `:id/share-links` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.create` | Catalog entry — `POST documents`, `POST preview`, `PUT :id`, `DELETE :id` (drafts), `POST :id/convert` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.issue` | Catalog entry — `POST :id/issue` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.void` | Catalog entry — `POST :id/void` (HIGH) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.purchases.manage` | Catalog entry — resource-level check in `DocumentsService` for purchase document types; `planFeature: 'purchasing'` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.payments.record` | Catalog entry — `POST :id/payments` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.payments.delete` | Catalog entry — `DELETE :id/payments/:paymentId` (HIGH, owner/admin only) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.share` | Catalog entry — `POST/DELETE :id/share-links…` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.documents.email` | Catalog entry — `POST :id/email` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.recurring.read` | Catalog entry — `GET recurring` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.recurring.manage` | Catalog entry — `POST/PATCH/DELETE recurring…`, `POST recurring/:id/run`; `planFeature: 'recurring'` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.reports.read` | Catalog entry — `GET reports/gstr1`, `reports/vat`, `reports/receivables` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.usage.read` | Catalog entry — `GET usage` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.warehouses.read` | Catalog entry — `GET warehouses` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.warehouses.manage` | Catalog entry — `POST/PATCH/DELETE warehouses…` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.stock.read` | Catalog entry — `GET levels`, `GET movements` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.stock.adjust` | Catalog entry — `POST adjustments` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.stock.transfer` | Catalog entry — `POST transfers` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.stock.reconcile` | Catalog entry — `GET reconcile` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.receipts.read` | Catalog entry — `GET receipts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.receipts.manage` | Catalog entry — `POST receipts`; `planFeature: 'purchasing'` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `assistant.projects.read` | Catalog entry — `ai-projects.controller.ts` GETs | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `assistant.projects.manage` | Catalog entry — create/update/archive projects | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `assistant.chat.use` | Catalog entry — `conversations.controller.ts` (create, send message) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `assistant.memories.read` | Catalog entry — `memories.controller.ts` GETs | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `assistant.memories.manage` | Catalog entry — create/edit/pin/delete memories | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `store.cart.use` | Catalog entry — `cart.controller.ts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `store.orders.read` | Catalog entry — `orders.controller.ts` GETs; checkout POSTs also require `store.cart.use` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `store.licenses.read` | Catalog entry — `licenses.controller.ts` GETs | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `store.licenses.manage_devices` | Catalog entry — deactivate devices | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `store.downloads.use` | Catalog entry — `downloads.controller.ts` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `blog.billing.checkout` | Catalog entry — `POST blog-studio/subscription/checkout` (HIGH, blocked during impersonation) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.contacts.export` | Catalog entry — `GET contacts/export` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `invoice.items.export` | Catalog entry — `GET items/export` | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
+| `inventory.receipts.cancel` | Catalog entry — `POST receipts/:id/cancel` (HIGH, owner/admin only) | 5.3 | ACC-101 | `packages/app-registry/` | `corepack pnpm --filter @docconv/app-registry test` 5/5 and type-contract check | VERIFIED |
 | API-1-01 | `GET /api/v1/me/access` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
 | API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | — | — | PLANNED |
 | API-1-03 | `GET /api/v1/me/activity` — Authenticated | 14.1 | ACC-301 | — | — | PLANNED |
