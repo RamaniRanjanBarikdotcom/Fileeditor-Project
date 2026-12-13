@@ -5,6 +5,7 @@ const { Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun } = req
 const XLSX = require('../../apps/worker/node_modules/sheetjs-style');
 const { PDFDocument, StandardFonts, rgb } = require('../../apps/worker/node_modules/pdf-lib');
 
+const python = process.env.PDF_FIXED_DOCX_PYTHON || 'python3';
 const FIXTURES_DIR = path.join(__dirname, '..', 'fixtures');
 const ensure = (dir) => fs.mkdirSync(path.join(FIXTURES_DIR, dir), { recursive: true });
 const write = (relative, value) => {
@@ -40,7 +41,6 @@ function createEncryptedPdf() {
   const source = path.join(FIXTURES_DIR, 'pdf/basic.pdf');
   const target = path.join(FIXTURES_DIR, 'pdf/encrypted-aes256.pdf');
   // PyMuPDF comes with the worker's pdf2docx test environment.
-  const python = process.env.PDF_FIXED_DOCX_PYTHON || 'python3';
   execFileSync(python, ['-c', [
     'import sys',
     'import pymupdf',
@@ -49,6 +49,11 @@ function createEncryptedPdf() {
     '             owner_pw="fixture-owner", user_pw="fixture-reader")',
   ].join('\n'), source, target], { stdio: 'inherit' });
   console.log('Generated pdf/encrypted-aes256.pdf');
+}
+
+function createServerPdfFixtures() {
+  execFileSync(python, [path.join(__dirname, 'build-server-pdf-fixtures.py')], { stdio: 'inherit' });
+  console.log('Generated pdf/pii-table-image.pdf and pdf/scanned-text.pdf');
 }
 
 async function createDocx() {
@@ -96,11 +101,17 @@ async function main() {
     return;
   }
 
+  if (process.argv[2] === '--server-pdfs') {
+    createServerPdfFixtures();
+    return;
+  }
+
   ['pdf', 'docx', 'xlsx', 'images', 'audio', 'url'].forEach(ensure);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   write('images/test.png', png);
   await createPdfs(png);
   createEncryptedPdf();
+  createServerPdfFixtures();
   await createDocx();
   createXlsx();
   createWav();

@@ -1782,3 +1782,14 @@ Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata).
 The first [Phase 0 pull-request run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49050454000) passed the native tool installation, frozen workspace install, lint, typecheck, build, unit tests, visual tests and audit. Compose failed to pull the now-unavailable `minio/mc` image, before migrations or live checks ran. The CI-only Compose override uses a published RustFS S3 fixture with an isolated volume and explicit bucket readiness. The regular deployment Compose file is untouched.
 
 Status: `IMPLEMENTED`. `COMPOSE_FILE=docker-compose.yml:docker-compose.ci.yml docker compose config --quiet`, the fixture dependency and volume assertions, and `actionlint ../.github/workflows/*.yml` passed. Confirmed both pinned container manifests are public. Retrying the hosted phase gate.
+
+### Phase 0 gate — Live PDF fixtures follow-up for ACC-002
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata).
+
+The [second pull-request run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49050852886) passed the hosted build, startup and migration checks. The live API suite reported 40 passes and five failures. Every failure was an ENOENT for one of two PDF fixtures that never entered Git. The existing tests require searchable synthetic text, extractable table rows and an embedded image, plus an image-only scan. Generate those inputs without changing test assertions.
+
+Status: `IMPLEMENTED` pending the hosted rerun.
+
+- `corepack pnpm test:fixtures --server-pdfs`: created both synthetic fixtures. The existing worker CLI compressed the invoice, removed the reference, email and phone while retaining the heading, extracted the ruled table and embedded image, and recovered “Quarterly report” from the image-only scan.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (157/157), and `git diff --cached --check`: pass.
