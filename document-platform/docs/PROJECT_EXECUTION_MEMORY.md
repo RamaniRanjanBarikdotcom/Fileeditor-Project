@@ -1774,3 +1774,11 @@ Status: `IMPLEMENTED`. Local Phase 0 checks are green. The hosted pull-request g
 - `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed both fresh and adopted paths on isolated PostgreSQL 16.16. Existing migration files and assertions were preserved.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (157/157), `corepack pnpm test:visual` (1/1), `actionlint ../.github/workflows/*.yml`, and `docker compose config --quiet`: passed.
 - `corepack pnpm audit --prod`: no known vulnerabilities reported. The local Docker daemon is unavailable for live contracts and smoke tests.
+
+### Phase 0 gate — Hosted object-storage fixture
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata).
+
+The first [Phase 0 pull-request run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49050454000) passed the native tool installation, frozen workspace install, lint, typecheck, build, unit tests, visual tests and audit. Compose failed to pull the now-unavailable `minio/mc` image, before migrations or live checks ran. The CI-only Compose override uses a published RustFS S3 fixture with an isolated volume and explicit bucket readiness. The regular deployment Compose file is untouched.
+
+Status: `IMPLEMENTED`. `COMPOSE_FILE=docker-compose.yml:docker-compose.ci.yml docker compose config --quiet`, the fixture dependency and volume assertions, and `actionlint ../.github/workflows/*.yml` passed. Confirmed both pinned container manifests are public. Retrying the hosted phase gate.

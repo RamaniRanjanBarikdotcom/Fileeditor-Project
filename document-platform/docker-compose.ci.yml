@@ -1,0 +1,33 @@
+# The public MinIO images are unavailable on clean CI runners.
+# Use a dedicated volume for the S3-compatible integration-test fixture.
+services:
+  minio:
+    image: rustfs/rustfs:1.0.7
+    command: ['/data']
+    environment:
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'false'
+    volumes:
+      - rustfs-ci-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '--fail', '--silent', 'http://127.0.0.1:9000/health']
+
+  minio-init:
+    image: amazon/aws-cli:2.34.20
+    environment:
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        for bucket in quarantine inputs outputs previews templates; do
+          if ! aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "docconv-$$bucket" 2>/dev/null; then
+            aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "docconv-$$bucket"
+          fi
+        done
+
+volumes:
+  rustfs-ci-data:
