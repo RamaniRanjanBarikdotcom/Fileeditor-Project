@@ -1939,3 +1939,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - The API package test compares the checked-in access map with registered routes and exercises failure reporting, including aliases and SSE. Regenerate with `UPDATE_ACCESS_ROUTE_MAP=true corepack pnpm --filter @docconv/api exec node --test test/access-route-coverage.test.cjs` after building the API.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (128/128), and `corepack pnpm test` (235/235): passed. The initial sandboxed full test lacked permission to bind the PDF fixture loopback port. The identical command with loopback access passed.
 - On the loopback shadow API, `GET /api/v1/health` returned 200 and `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs` passed 7/7.
+
+### ACC-204 — Review shadow decisions against the regression suite
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§9.2, 18, and 19.3.
+
+Status: `IMPLEMENTED` (2026-12-13 Asia/Kolkata). Awaiting the hosted shadow gate.
+
+- Explicitly selected shadow mode in CI and added a report with grouped, static route templates and denial codes. The report excludes request IDs, users, tenants, IP addresses, and audit event bodies.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (128/128), full unit suite (235/235), and `actionlint`: passed.
+- The local shadow HTTP pass covered 51/54 assertions. Invoice PDF rendering needs the full stack. Two other assertions hit local request throttling. The isolated PostgreSQL database now uses UTC to match CI.
+- All four local shadow decisions match intentional negative requests. Three anonymous reads (`/auth/me`, `/me/access`, and `/me/tenants`) returned 401 under the old checks. A free tenant's recurring invoice creation logged `NOT_IN_TENANT_PLAN` and returned the existing 402. Carry forward that response contract when enforcing the new guard.

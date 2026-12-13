@@ -20,6 +20,7 @@ jobs:
       CI: 'true'
       COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
       AUTH_THROTTLE_PER_MINUTE: '60'
+      ACCESS_ENFORCEMENT: shadow
       API_URL: http://127.0.0.1:4201/api/v1
       ORIGIN: http://localhost:5173
       DATABASE_URL: postgresql://docconv:docconv_secret@127.0.0.1:5432/docconv?schema=public
@@ -64,6 +65,7 @@ jobs:
           git diff --check
 
       - name: Start complete platform
+        id: stack
         run: docker compose up -d --build --wait
 
       - name: Verify fresh and adopted migrations
@@ -74,6 +76,21 @@ jobs:
 
       - name: Run authenticated and anonymous conversion smoke tests
         run: pnpm test:smoke
+
+      - name: Report shadow access decisions
+        if: (success() || failure()) && steps.stack.outcome == 'success' && env.ACCESS_ENFORCEMENT == 'shadow'
+        run: |
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U docconv -d docconv <<'SQL'
+          SELECT metadata_json->>'method' AS method,
+                 metadata_json->>'path' AS route,
+                 metadata_json->>'code' AS decision,
+                 metadata_json->>'permission' AS permission,
+                 COUNT(*) AS requests
+          FROM audit_logs
+          WHERE action = 'access.denied' AND metadata_json->>'shadow' = 'true'
+          GROUP BY 1, 2, 3, 4
+          ORDER BY 1, 2, 3, 4;
+          SQL
 
       - name: Capture service logs on failure
         if: failure()
