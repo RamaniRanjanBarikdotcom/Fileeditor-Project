@@ -17,7 +17,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | `scripts/grant-super-admin.mjs`, Prisma seed | `corepack pnpm test:migrations` grant/revoke/seed, full suite 221/221 | VERIFIED |
 | ACC-201 | `AuthenticationGuard`, `TenantContextGuard`, `PermissionGuard` with `ACCESS_ENFORCEMENT` modes; env validation. Until migration M2, store DENIED events in the existing `audit_logs` columns (`action = 'access.denied'`, details in `metadata_json`). | 18 | ACC-201 | API access guards, auth validation, Compose and env | `access-guards.test.cjs` 8/8, loopback shadow HTTP 7/7, full suite 229/229 | VERIFIED |
 | ACC-202 | Add an access decorator to all 209 routes (section 5.3); `ToolPermissionResolver`. | 18 | ACC-202 | 214 API handlers and tool permission resolver | `access-route-rules.test.cjs` 4/4, full suite 233/233, shadow HTTP 7/7 and logout/tool checks | VERIFIED |
-| ACC-203 | Route coverage test and generated `docs/ACCESS_ROUTE_MAP.md` (section 9.6). | 18 | ACC-203 | — | — | PLANNED |
+| ACC-203 | Route coverage test and generated `docs/ACCESS_ROUTE_MAP.md` (section 9.6). | 18 | ACC-203 | API route coverage, `docs/ACCESS_ROUTE_MAP.md` | Route coverage tests 2/2, 214 handlers, loopback startup and me/access 7/7, full suite 235/235 | VERIFIED |
 | ACC-204 | Run every unit and live suite with `ACCESS_ENFORCEMENT=shadow`. Every shadow denial must be explained: either a wrong decorator/default (fix it) or a real gap in the old checks (record it in the ledger, then fix). Target: zero unexplained denials. | 18 | ACC-204 | — | — | PLANNED |
 | ACC-205 | Replace the `platformRole === ADMIN` checks with `platform.limits.bypass`; decorate the two `@PlatformRoles` routes with platform permissions. | 18 | ACC-205 | — | — | PLANNED |
 | ACC-206 | Default `ACCESS_ENFORCEMENT=enforce`. Remove the legacy role checks: `BlogStudioPermissionGuard` usage, `assertCanWrite`/`assertCanManage` calls in invoicing, role logic in `MemoryAccessService`. | 18 | ACC-206 | — | — | PLANNED |
@@ -313,7 +313,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | — | — | PLANNED |
 | E2E-15 | A `tools.run.<slug>` permission removed from a member → that server tool returns 403; anonymous use of an anonymous-enabled tool still works. | 19.2 | ACC-206 | — | — | PLANNED |
 | E2E-16 | Phase 6: with RLS on, a raw query without tenant context returns 0 rows from `inv_documents`. | 19.2 | ACC-603 | — | — | PLANNED |
-| SEC-01 | Deny by default; the route coverage test runs in CI. | 20 | ACC-203 | — | — | PLANNED |
+| SEC-01 | Deny by default; the route coverage test runs in CI. | 20 | ACC-203 | API route coverage and permission guard | Startup and CI detect missing rules. Enforce-mode guard coverage at ACC-206. | IMPLEMENTED |
 | SEC-02 | The tenant comes only from the JWT; no header or body can change it. | 20 | ACC-201 | — | — | PLANNED |
 | SEC-03 | Cross-tenant ids return 404. | 20 | ACC-206 | — | — | PLANNED |
 | SEC-04 | Permissions are not in the JWT; versions are checked on every request. | 20 | ACC-105 | — | — | PLANNED |

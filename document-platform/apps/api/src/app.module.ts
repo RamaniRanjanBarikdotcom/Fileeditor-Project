@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
 import { AccessModule } from './access/access.module';
@@ -79,6 +79,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     // ─── Database ───────────────────────────────────────────
     PrismaModule,
     AccessModule,
+    DiscoveryModule,
     MeModule,
 
     // ─── Core Platform Modules ──────────────────────────────

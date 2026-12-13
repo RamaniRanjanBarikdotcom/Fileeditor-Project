@@ -1928,3 +1928,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Added `assistant.memories.manage_others` to reflect the existing owner/admin check when editing someone else's memory. Refresh-cookie logout retains its current device-session behavior through a route-specific authentication option.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API and app-registry package tests (131/131), and `corepack pnpm test` (233/233): passed.
 - Loopback shadow API verified the me suite (7/7), cookie-only logout then rejected refresh replay, and rejection of invalid credentials on tool job routes.
+
+### ACC-203 — Check route coverage at startup and in CI
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§9.6 and 18.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Nest discovery checks the registered 214 handlers before the API listens. Missing rules, empty permission lists, unknown or deprecated keys, anonymous access under tenant or platform namespaces, and unknown deployment flags fail with route or manifest details.
+- The API package test compares the checked-in access map with registered routes and exercises failure reporting, including aliases and SSE. Regenerate with `UPDATE_ACCESS_ROUTE_MAP=true corepack pnpm --filter @docconv/api exec node --test test/access-route-coverage.test.cjs` after building the API.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (128/128), and `corepack pnpm test` (235/235): passed. The initial sandboxed full test lacked permission to bind the PDF fixture loopback port. The identical command with loopback access passed.
+- On the loopback shadow API, `GET /api/v1/health` returned 200 and `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs` passed 7/7.

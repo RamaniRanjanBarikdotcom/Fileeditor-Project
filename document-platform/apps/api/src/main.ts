@@ -4,12 +4,14 @@
 
 // Must stay the first import: later modules read process.env at load time.
 import './load-env';
-import { NestFactory } from '@nestjs/core';
+import { DiscoveryService, NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { API_PREFIX, assertAccessRouteCoverage, discoverAccessRoutes } from './access/route-coverage';
+import { FeatureFlagsService } from './feature-flags/feature-flags.service';
 import { RequestContext } from './access/request-context';
 import { validateEnvironment } from './common/env.validator';
 
@@ -73,7 +75,7 @@ async function bootstrap() {
   );
 
   // ─── API Prefix ───────────────────────────────────────────
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix(API_PREFIX);
 
   // ─── Swagger / OpenAPI ─────────────────────────────────────
   const swaggerEnabled =
@@ -101,6 +103,8 @@ async function bootstrap() {
 
   // ─── Start Server ─────────────────────────────────────────
   const port = process.env.PORT || 4201;
+  await app.init();
+  assertAccessRouteCoverage(discoverAccessRoutes(app.get(DiscoveryService)), app.get(FeatureFlagsService).getFlags());
   await app.listen(port);
   console.log(`🚀 AppToolkitLab API running on http://localhost:${port}`);
   if (swaggerEnabled) console.log(`📚 Swagger docs at http://localhost:${port}/api/docs`);
