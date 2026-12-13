@@ -26,17 +26,20 @@ function databaseUrl(name) {
   return url.toString();
 }
 
-function run(command, args, url) {
+function run(command, args, url, input) {
   const result = spawnSync(command, args, {
     cwd: root,
     env: { ...process.env, DATABASE_URL: url },
     encoding: 'utf8',
+    input,
   });
+  if (result.error) throw result.error;
   if (result.status !== 0) {
     process.stderr.write(result.stdout || '');
     process.stderr.write(result.stderr || '');
     throw new Error(`${command} ${args.join(' ')} failed with exit code ${result.status}`);
   }
+  return result.stdout;
 }
 
 const adminUrl = databaseUrl('postgres');
@@ -86,18 +89,14 @@ try {
 
   await createDatabase(adoptedName);
   const adoptedUrl = databaseUrl(adoptedName);
-  run(
+  // Reproduce the legacy schema without creating Prisma migration history.
+  const schemaPath = 'apps/api/prisma/schema.prisma';
+  const legacySchema = run(
     prismaBin,
-    [
-      'db',
-      'push',
-      '--accept-data-loss',
-      '--skip-generate',
-      '--schema',
-      'apps/api/prisma/schema.prisma',
-    ],
+    ['migrate', 'diff', '--from-empty', '--to-schema-datamodel', schemaPath, '--script'],
     adoptedUrl,
   );
+  run(prismaBin, ['db', 'execute', '--stdin', '--schema', schemaPath], adoptedUrl, legacySchema);
   run(process.execPath, ['scripts/adopt-migrations.mjs', '--confirm-backup'], adoptedUrl);
   run(prismaBin, ['migrate', 'deploy', '--schema', 'apps/api/prisma/schema.prisma'], adoptedUrl);
   await assertReady(adoptedUrl);

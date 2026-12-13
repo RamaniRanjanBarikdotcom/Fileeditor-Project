@@ -1762,3 +1762,15 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 
 - `git ls-files -- ../.DS_Store ../.pnpm-store apps/worker/scripts/__pycache__`: empty. `git check-ignore` matched the files, and `test -f` confirmed local copies still exist.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: exit 0. `corepack pnpm test`: 157/157. `corepack pnpm test:visual`: 1/1. Both diff whitespace checks passed.
+
+### Phase 0 gate — Migration fixture follow-up for ACC-001
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata).
+
+The root workflow calls `test:migrations`. Its baseline adoption fixture used the Prisma schema push command, which §0 prohibits. Build the same empty database from generated datamodel SQL and retain the fresh deploy, adoption, deploy-after-adoption, and metadata assertions.
+
+Status: `IMPLEMENTED`. Local Phase 0 checks are green. The hosted pull-request gate is still required.
+
+- `DATABASE_URL=postgresql://access_plan_local@127.0.0.1:55469/postgres?schema=public corepack pnpm test:migrations`: passed both fresh and adopted paths on isolated PostgreSQL 16.16. Existing migration files and assertions were preserved.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (157/157), `corepack pnpm test:visual` (1/1), `actionlint ../.github/workflows/*.yml`, and `docker compose config --quiet`: passed.
+- `corepack pnpm audit --prod`: no known vulnerabilities reported. The local Docker daemon is unavailable for live contracts and smoke tests.
