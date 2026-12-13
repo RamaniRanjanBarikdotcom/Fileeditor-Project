@@ -1,0 +1,9 @@
+# Finder metadata
+.DS_Store
+
+# Local pnpm store
+.pnpm-store/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

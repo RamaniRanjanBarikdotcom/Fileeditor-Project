@@ -1751,3 +1751,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - `corepack pnpm audit --prod` and `corepack pnpm audit --prod --json`: exit 0, zero critical, high, moderate and low advisories. GitHub patches: [Next.js](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw), [proxy-addr](https://github.com/advisories/GHSA-jqcg-44mw-7w3h), [MongoDB](https://github.com/mongodb/node-mongodb-native/security/advisories/GHSA-qmhq-mh7j-xr7c).
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: passed. `corepack pnpm --filter @docconv/api --filter web test`: 89/89. `corepack pnpm test`: 157/157. A direct comparison of bcrypt 5 and 6 hashes passed all three compatibility assertions.
 - `corepack pnpm peers check` still reports mismatched Tiptap versions already present on the baseline. The hosted browser checks remain a Phase 0 gate.
+
+### ACC-004 — Ignore tracked generated artifacts
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 0, plan §18.
+
+The cleanup scope consists of the root Finder metadata file, two root pnpm store files and one worker Python bytecode file listed by `git ls-files`. The entries are removed from the index, preserving local copies.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- `git ls-files -- ../.DS_Store ../.pnpm-store apps/worker/scripts/__pycache__`: empty. `git check-ignore` matched the files, and `test -f` confirmed local copies still exist.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`: exit 0. `corepack pnpm test`: 157/157. `corepack pnpm test:visual`: 1/1. Both diff whitespace checks passed.
