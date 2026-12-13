@@ -26,6 +26,7 @@ test('server conversion fails closed before database or queue access when Redis 
       unreachable,
       unreachable,
       unreachable,
+      unreachable,
     );
     await assert.rejects(
       service.createConversion('user', 'organization', {

@@ -112,3 +112,51 @@ test('registration and profile updates reject super-admin flags', async () => {
   assert.equal(response.status, 200, JSON.stringify(data));
   assert.equal(data.data.isSuperAdmin, false);
 });
+
+test('conversion and blog quotas follow the platform permission on the existing session', async () => {
+  const token = users.get('owner');
+  const { sub: userId } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+  const permissionKey = 'platform.limits.bypass';
+  const quota = async (path) => {
+    const { response, data } = await call(path, { token });
+    assert.equal(response.status, 200, JSON.stringify(data));
+    return data.data;
+  };
+
+  await prisma.user.update({ where: { id: userId }, data: { platformRole: 'ADMIN' } });
+  try {
+    assert.equal((await quota('/tools/quota/anonymous')).unlimited, false);
+    assert.equal((await quota('/blog-studio/usage')).unlimited, false);
+  } finally {
+    await prisma.user.update({ where: { id: userId }, data: { platformRole: 'CUSTOMER' } });
+  }
+
+  const role = await prisma.$transaction(async (tx) => {
+    const created = await tx.role.create({
+      data: {
+        key: `quota-fixture-${randomUUID()}`, name: 'Fixture quota support', scope: 'PLATFORM',
+        permissions: { create: { permissionKey } },
+        platformAssignments: { create: { userId } },
+      },
+    });
+    await tx.user.update({ where: { id: userId }, data: { accessVersion: { increment: 1 } } });
+    return created;
+  });
+  try {
+    assert.equal((await quota('/tools/quota/anonymous')).unlimited, true);
+    const usage = await quota('/blog-studio/usage');
+    assert.equal(usage.unlimited, true);
+    assert.ok(usage.blogLimit > 1);
+    const persisted = await prisma.saasUsageWindow.findFirstOrThrow({
+      where: { organizationId }, select: { blogLimit: true, creditLimit: true },
+    });
+    assert.deepEqual(persisted, { blogLimit: 1, creditLimit: 25 });
+  } finally {
+    await prisma.$transaction([
+      prisma.platformRoleAssignment.delete({ where: { userId_roleId: { userId, roleId: role.id } } }),
+      prisma.user.update({ where: { id: userId }, data: { accessVersion: { increment: 1 } } }),
+    ]);
+  }
+  assert.equal((await quota('/tools/quota/anonymous')).unlimited, false);
+  assert.equal((await quota('/blog-studio/usage')).unlimited, false);
+});

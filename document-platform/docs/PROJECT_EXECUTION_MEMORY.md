@@ -1950,3 +1950,16 @@ Status: `IMPLEMENTED` (2026-12-13 Asia/Kolkata). Awaiting the hosted shadow gate
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (128/128), full unit suite (235/235), and `actionlint`: passed.
 - The local shadow HTTP pass covered 51/54 assertions. Invoice PDF rendering needs the full stack. Two other assertions hit local request throttling. The isolated PostgreSQL database now uses UTC to match CI.
 - All four local shadow decisions match intentional negative requests. Three anonymous reads (`/auth/me`, `/me/access`, and `/me/tenants`) returned 401 under the old checks. A free tenant's recurring invoice creation logged `NOT_IN_TENANT_PLAN` and returned the existing 402. Carry forward that response contract when enforcing the new guard.
+
+Status: `VERIFIED` (2026-12-13 Asia/Kolkata). The [hosted shadow gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49140964882) on `ba2519d` passed install, lint, typecheck, build, unit tests (235/235), visual (1/1), production audit (zero findings), migrations, live contracts (52/52), baseline conversions (7/7), memory (8/8), queue-disabled startup (1/1), and both smoke conversions. The report contains the same four explained requests and zero unexplained decisions.
+
+### ACC-205 — Use a platform permission for quota bypass
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 2, plan §§5.3, 9.4, and 18. The hosted regression run is verifying the committed ACC-204 shadow snapshot.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- Conversion quotas, authenticated tool tier checks, and Blog Studio usage now derive bypass from `platform.limits.bypass`. Technical tool limits and the existing membership checks remain active. A bypass response does not inflate the shared Blog Studio plan limits in storage.
+- The two existing platform endpoints already have their explicit rules from ACC-202. Their legacy guards remain active in the shadow configuration until the enforce switch.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (129/129), and `corepack pnpm test` (236/236) passed. The added tool test covers plan allowance, legacy-role independence, anonymous rejection, and the technical size limit.
+- Shadow loopback `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs` passed 8/8. On one session the new case proves an old admin flag cannot bypass limits, then grants and revokes the platform key with immediate effect on both quota endpoints.

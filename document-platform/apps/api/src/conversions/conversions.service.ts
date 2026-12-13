@@ -33,13 +33,13 @@ export interface ConversionSecrets {
 export const CONVERSION_SECRET_TTL_SECONDS = 30 * 60;
 export const conversionSecretKey = (jobId: string) => `conversion:secret:${jobId}`;
 import {
-  PlatformRole,
   ReservationStatus,
   SubscriptionPlanTier,
   SubscriptionStatus,
 } from '@prisma/client';
 import { ConversionOutboxService } from './conversion-outbox.service';
 import { RedisService } from '../common/redis.service';
+import { AccessService } from '../access/access.service';
 
 @Injectable()
 export class ConversionsService implements OnModuleInit {
@@ -56,6 +56,7 @@ export class ConversionsService implements OnModuleInit {
     @InjectQueue(QUEUE_NAMES.PDF) private readonly pdfQueue: Queue,
     private readonly outbox: ConversionOutboxService,
     private readonly redis: RedisService,
+    private readonly access: AccessService,
   ) {
     this.storageClient = new StorageClient(
       createStorageConfig(process.env as Record<string, string | undefined>),
@@ -227,10 +228,10 @@ export class ConversionsService implements OnModuleInit {
       if (!organization) throw new NotFoundException('Organization not found.');
       const account = await tx.user.findFirst({
         where: { id: userId, memberships: { some: { organizationId: orgId } } },
-        select: { platformRole: true },
+        select: { id: true },
       });
       if (!account) throw new ForbiddenException('The requested workspace is not available.');
-      const isAdmin = account.platformRole === PlatformRole.ADMIN;
+      const bypassLimits = await this.access.canBypassLimits(userId, orgId, tx);
       const plan =
         organization.subscriptions[0]?.plan ||
         organization.plan ||
@@ -241,7 +242,7 @@ export class ConversionsService implements OnModuleInit {
       if (sourceFile.sizeBytes > tool.maxFileSizeBytes) {
         throw new ForbiddenException('This file exceeds the technical limit for this tool.');
       }
-      if (!isAdmin && sourceFile.sizeBytes > plan.maxFileSizeBytes) {
+      if (!bypassLimits && sourceFile.sizeBytes > plan.maxFileSizeBytes) {
         throw new ForbiddenException('This file exceeds the active subscription plan limit.');
       }
 
@@ -267,7 +268,7 @@ export class ConversionsService implements OnModuleInit {
       ]);
       const costUnits = Math.max(1, tool.costUnits);
       const committedUnits = (usage._sum.units || 0) + (reserved._sum.unitsReserved || 0);
-      if (!isAdmin && committedUnits + costUnits > plan.monthlyOpsLimit) {
+      if (!bypassLimits && committedUnits + costUnits > plan.monthlyOpsLimit) {
         throw new ForbiddenException(
           `Monthly conversion quota reached (${plan.monthlyOpsLimit} units).`,
         );
@@ -356,7 +357,7 @@ export class ConversionsService implements OnModuleInit {
     const [account, organization, usage, reserved] = await Promise.all([
       this.prisma.user.findFirst({
         where: { id: userId, memberships: { some: { organizationId: orgId } } },
-        select: { platformRole: true },
+        select: { id: true },
       }),
       this.prisma.organization.findUnique({
         where: { id: orgId },
@@ -393,7 +394,7 @@ export class ConversionsService implements OnModuleInit {
     if (!plan) throw new ServiceUnavailableException('Subscription plans are not initialized.');
     const used = usage._sum.units || 0;
     const reservedUnits = reserved._sum.unitsReserved || 0;
-    const unlimited = account.platformRole === PlatformRole.ADMIN;
+    const unlimited = await this.access.canBypassLimits(userId, orgId);
     return {
       accessLevel: unlimited ? 'ADMIN' : 'SUBSCRIPTION',
       tier: unlimited ? 'ADMIN' : plan.tier,

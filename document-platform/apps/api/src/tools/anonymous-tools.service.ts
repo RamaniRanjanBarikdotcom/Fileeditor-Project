@@ -148,7 +148,7 @@ export class AnonymousToolsService {
       access.tier,
       inputSize,
       inputFormat,
-      access.platformRole,
+      access.bypassLimits,
     );
 
     const storedFile = isUrlTool

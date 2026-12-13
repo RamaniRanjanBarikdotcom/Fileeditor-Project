@@ -1,7 +1,6 @@
 import { ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   Prisma,
-  PlatformRole,
   ReservationStatus,
   SubscriptionPlanTier,
   SubscriptionStatus,
@@ -13,6 +12,7 @@ import {
   usageToCredits,
 } from '@docconv/blog-engine';
 import { PrismaService } from '../common/prisma.service';
+import { AccessService } from '../access/access.service';
 
 export const BLOG_STUDIO_PRODUCT_SLUG = 'blog-studio-addon';
 
@@ -25,7 +25,7 @@ const ADMIN_USAGE_LIMIT = 2_000_000_000;
 
 @Injectable()
 export class BlogUsageService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
 
   estimate(input: BlogGenerationInput) {
     return estimateBlogCredits(input);
@@ -57,10 +57,10 @@ export class BlogUsageService {
             throw new ConflictException('The active organization no longer exists.');
           const account = await tx.user.findFirst({
             where: { id: userId, memberships: { some: { organizationId } } },
-            select: { platformRole: true },
+            select: { id: true },
           });
           if (!account) throw new ConflictException('The active account no longer has access.');
-          const isAdmin = account.platformRole === PlatformRole.ADMIN;
+          const bypassLimits = await this.access.canBypassLimits(userId, organizationId, tx);
           const product = await tx.product.findUnique({
             where: { slug: BLOG_STUDIO_PRODUCT_SLUG },
           });
@@ -79,7 +79,6 @@ export class BlogUsageService {
               organization.plan?.tier ||
               SubscriptionPlanTier.FREE,
             Boolean(activeAddon),
-            isAdmin,
           );
           const { start, end } = currentUtcMonth();
           const window = await tx.saasUsageWindow.upsert({
@@ -120,9 +119,9 @@ export class BlogUsageService {
           const remainingBlogs = window.blogLimit - window.blogsConsumed - reserved._count._all;
           const remainingCredits =
             window.creditLimit - window.creditsConsumed - (reserved._sum.estimatedCredits || 0);
-          if (!isAdmin && remainingBlogs < 1)
+          if (!bypassLimits && remainingBlogs < 1)
             throw paymentRequired('Your monthly Blog Studio blog allowance is exhausted.');
-          if (!isAdmin && remainingCredits < estimatedCredits) {
+          if (!bypassLimits && remainingCredits < estimatedCredits) {
             throw paymentRequired('Your remaining AI credits cannot safely cover this generation.');
           }
 
@@ -170,7 +169,7 @@ export class BlogUsageService {
               window,
               reserved._count._all,
               reserved._sum.estimatedCredits || 0,
-              isAdmin,
+              bypassLimits,
             ),
           };
         },
@@ -264,10 +263,10 @@ export class BlogUsageService {
     if (!organization) throw new ConflictException('The active organization no longer exists.');
     const account = await this.prisma.user.findFirst({
       where: { id: userId, memberships: { some: { organizationId } } },
-      select: { platformRole: true },
+      select: { id: true },
     });
     if (!account) throw new ConflictException('The active account no longer has access.');
-    const isAdmin = account.platformRole === PlatformRole.ADMIN;
+    const bypassLimits = await this.access.canBypassLimits(userId, organizationId);
     const activeAddon = await this.prisma.saasSubscription.findFirst({
       where: {
         organizationId,
@@ -281,7 +280,6 @@ export class BlogUsageService {
         organization.plan?.tier ||
         SubscriptionPlanTier.FREE,
       Boolean(activeAddon),
-      isAdmin,
     );
     const { start, end } = currentUtcMonth();
     const window = await this.prisma.saasUsageWindow.upsert({
@@ -323,7 +321,7 @@ export class BlogUsageService {
       window,
       reserved._count._all,
       reserved._sum.estimatedCredits || 0,
-      isAdmin,
+      bypassLimits,
     );
   }
 
@@ -401,14 +399,18 @@ function serializeWindow(
   reservedCredits: number,
   unlimited = false,
 ) {
+  const blogLimit = unlimited ? ADMIN_USAGE_LIMIT : window.blogLimit;
+  const creditLimit = unlimited ? ADMIN_USAGE_LIMIT : window.creditLimit;
   return {
     ...window,
+    blogLimit,
+    creditLimit,
     accessLevel: unlimited ? 'ADMIN' : 'SUBSCRIPTION',
     unlimited,
     reservedBlogs,
     reservedCredits,
-    blogsRemaining: Math.max(0, window.blogLimit - window.blogsConsumed - reservedBlogs),
-    creditsRemaining: Math.max(0, window.creditLimit - window.creditsConsumed - reservedCredits),
+    blogsRemaining: Math.max(0, blogLimit - window.blogsConsumed - reservedBlogs),
+    creditsRemaining: Math.max(0, creditLimit - window.creditsConsumed - reservedCredits),
   };
 }
 

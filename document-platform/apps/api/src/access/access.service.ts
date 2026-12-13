@@ -198,6 +198,15 @@ export class AccessService {
     return context.tenantPermissions.has(key);
   }
 
+  async canBypassLimits(userId: string, organizationId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+    const request = RequestContext.access();
+    if (request?.impersonation) return false;
+    const actor = request?.userId === userId && request.organizationId === organizationId
+      ? request
+      : tx ? await this.resolveUncached(userId, null, tx) : await this.resolve(userId, null);
+    return this.can('platform.limits.bypass', actor);
+  }
+
   assert(key: PermissionKey, context = RequestContext.access()): void {
     if (!this.can(key, context)) throw new AccessError(this.reasonFor(context, [key]), key);
   }

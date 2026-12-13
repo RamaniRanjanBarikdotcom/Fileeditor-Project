@@ -5,9 +5,10 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { PlatformRole, SubscriptionPlanTier, SubscriptionStatus } from '@prisma/client';
+import { SubscriptionPlanTier, SubscriptionStatus } from '@prisma/client';
 import { createProcessingContext } from '@docconv/processing-core';
 import { getToolDefinition } from '@docconv/tool-registry';
+import { AccessService } from '../access/access.service';
 
 const PLAN_HIERARCHY: Record<SubscriptionPlanTier, number> = {
   [SubscriptionPlanTier.FREE]: 0,
@@ -17,7 +18,7 @@ const PLAN_HIERARCHY: Record<SubscriptionPlanTier, number> = {
 
 @Injectable()
 export class ToolsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
 
   /**
    * Get all published tools for directory and navigation.
@@ -82,7 +83,7 @@ export class ToolsService {
     userTier: SubscriptionPlanTier | null,
     fileSizeBytes: number,
     inputFormat: string,
-    platformRole?: PlatformRole,
+    bypassLimits = false,
   ) {
     const tool = await this.getToolBySlug(toolSlug);
 
@@ -102,7 +103,7 @@ export class ToolsService {
     }
 
     // 1. Check anonymous support if not logged in
-    if (!userTier && platformRole !== PlatformRole.ADMIN && !tool.anonymousEnabled) {
+    if (!userTier && !tool.anonymousEnabled) {
       throw new ForbiddenException(
         `Tool '${tool.name}' requires at least a Free registered account.`,
       );
@@ -113,7 +114,7 @@ export class ToolsService {
     // explicitly opts in via anonymousEnabled.
     const userRank = userTier ? PLAN_HIERARCHY[userTier] : PLAN_HIERARCHY.FREE;
     const requiredRank = PLAN_HIERARCHY[tool.minimumPlan];
-    if (platformRole !== PlatformRole.ADMIN && userRank < requiredRank) {
+    if (!bypassLimits && userRank < requiredRank) {
       throw new ForbiddenException(
         `Tool '${tool.name}' requires the ${tool.minimumPlan} plan or higher. Please upgrade to access.`,
       );
@@ -150,7 +151,7 @@ export class ToolsService {
           id: userId,
           memberships: { some: { organizationId } },
         },
-        select: { platformRole: true },
+        select: { id: true },
       }),
       this.prisma.organization.findUnique({
         where: { id: organizationId },
@@ -169,7 +170,7 @@ export class ToolsService {
       throw new ForbiddenException('The requested workspace is not available to this account.');
     }
     return {
-      platformRole: user.platformRole,
+      bypassLimits: await this.access.canBypassLimits(userId, organizationId),
       tier:
         organization.subscriptions[0]?.plan.tier ||
         organization.plan?.tier ||
