@@ -19,6 +19,7 @@ jobs:
     env:
       CI: 'true'
       COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+      AUTH_THROTTLE_PER_MINUTE: '60'
       API_URL: http://127.0.0.1:4201/api/v1
       ORIGIN: http://localhost:5173
       DATABASE_URL: postgresql://docconv:docconv_secret@127.0.0.1:5432/docconv?schema=public
@@ -68,10 +69,11 @@ jobs:
       - name: Verify fresh and adopted migrations
         run: pnpm test:migrations
 
-      - name: Run live contracts, conversions, memory, and anonymous tools
-        run: |
-          pnpm test:live:e2e
-          pnpm test:smoke
+      - name: Run live contracts, conversions, and memory
+        run: pnpm test:live:e2e
+
+      - name: Run authenticated and anonymous conversion smoke tests
+        run: pnpm test:smoke
 
       - name: Capture service logs on failure
         if: failure()

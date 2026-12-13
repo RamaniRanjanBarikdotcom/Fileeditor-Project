@@ -1793,3 +1793,9 @@ Status: `IMPLEMENTED` pending the hosted rerun.
 
 - `corepack pnpm test:fixtures --server-pdfs`: created both synthetic fixtures. The existing worker CLI compressed the invoice, removed the reference, email and phone while retaining the heading, extracted the ruled table and embedded image, and recovered “Quarterly report” from the image-only scan.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm test` (157/157), and `git diff --cached --check`: pass.
+
+### Phase 0 gate — Hosted smoke request budget
+
+Status: `IMPLEMENTED` pending hosted verification (2026-12-13 Asia/Kolkata).
+
+The [third pull-request run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49051660670) passed all live API integration tests (45/45), baseline conversions (7/7), memory (8/8), and the queue-disabled suite (1/1). The next smoke request received HTTP 429. The existing credential controller documents `AUTH_THROTTLE_PER_MINUTE` as the automated E2E configuration. Set it to 60 on the isolated CI stack, where the suites share one IP. Both smoke scripts and every existing assertion remain active.
