@@ -1882,3 +1882,20 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
 - Added authenticated `GET /me/access` and `GET /me/tenants`. New registrations create the existing owner membership and its access assignment and app defaults in one transaction so discovery works immediately. Active tenant selection still comes from the JWT.
 - `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs`: 6/6 on the real loopback API, PostgreSQL, and RustFS. Before implementation all six cases failed with 404. The final suite verifies the four roles, JWT claim shape, wrong tenant header isolation, correlation/version headers, unauthorized requests, and tenant listing.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (114/114), `corepack pnpm test` (221/221), and `git diff --cached --check`: passed.
+
+### ACC-107 — Super-admin seed and audited grant command
+
+Status: `IN_PROGRESS` (2026-12-13 Asia/Kolkata). Phase 1, plan §§8.3, 11.1, and 18.
+
+The database fixture checks confirmation, grant, repeated grant, revoke, and seed idempotence. Tests use fixture-only email addresses and credentials.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-13 Asia/Kolkata).
+
+- The CLI validates arguments and requires explicit confirmation. Grant and revoke change the flag, bump the user version, and record the audit event in the same transaction. Until Phase 3 adds audit categories, SECURITY is recorded in the legacy audit row metadata. The seed elevates the explicitly configured admin once and preserves its legacy platform role.
+- `corepack pnpm test:migrations` on the isolated PostgreSQL fixture proved the cancelled prompt, grant, duplicate grant, revoke, two CLI audit rows, and repeated seed with one elevation audit row. The pre-implementation command failed because the CLI file was missing.
+- `corepack pnpm --filter @docconv/api exec node --test test/me-access.e2e.test.cjs`: 7/7, including forbidden super-admin fields on registration and profile updates.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm --filter @docconv/api test` (114/114), and `corepack pnpm test` (221/221): passed. The initial build inherited the fixture API's `NODE_ENV=development`. Removing that test-specific variable restored the production build.
+
+### Phase 1 acceptance
+
+Status: `IMPLEMENTED` pending the hosted live regression run. The isolated API proved the four tenant-role access responses (7/7 HTTP tests), the evaluator has 55 passing tests, and the local full suite and migration fixture pass.

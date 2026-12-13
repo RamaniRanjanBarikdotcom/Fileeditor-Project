@@ -34,10 +34,10 @@ function databaseUrl(name) {
   return url.toString();
 }
 
-function run(command, args, url, input) {
+function run(command, args, url, input, env = {}) {
   const result = spawnSync(command, args, {
     cwd: root,
-    env: { ...process.env, DATABASE_URL: url },
+    env: { ...process.env, ...env, DATABASE_URL: url },
     encoding: 'utf8',
     input,
   });
@@ -210,6 +210,44 @@ async function checkAccessEvaluation(client, url) {
   assert.equal(access.can('invoice.documents.read', await access.forSystem('fixture')), false);
 }
 
+async function checkSuperAdminManagement(client, url) {
+  const read = (id) => client.user.findUniqueOrThrow({
+    where: { id }, select: { isSuperAdmin: true, accessVersion: true },
+  });
+  const securityEvents = (id) => client.auditLog.findMany({
+    where: { resourceId: id, action: { in: ['access.super_admin.granted', 'access.super_admin.revoked'] } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const before = await read('viewer');
+  const command = ['scripts/grant-super-admin.mjs', '--email', 'VIEWER@fixture.invalid'];
+  assert.match(run(process.execPath, command, url, 'cancel\n'), /Cancelled/);
+  assert.deepEqual(await read('viewer'), before);
+  run(process.execPath, command, url, 'GRANT viewer@fixture.invalid\n');
+  assert.deepEqual(await read('viewer'), { isSuperAdmin: true, accessVersion: before.accessVersion + 1 });
+  run(process.execPath, command, url, 'GRANT viewer@fixture.invalid\n');
+  assert.deepEqual(await read('viewer'), { isSuperAdmin: true, accessVersion: before.accessVersion + 1 });
+  run(process.execPath, [...command, '--revoke'], url, 'REVOKE viewer@fixture.invalid\n');
+  assert.deepEqual(await read('viewer'), { isSuperAdmin: false, accessVersion: before.accessVersion + 2 });
+  assert.deepEqual((await securityEvents('viewer')).map(({ action, metadataJson }) => [action, metadataJson.category]), [
+    ['access.super_admin.granted', 'SECURITY'],
+    ['access.super_admin.revoked', 'SECURITY'],
+  ]);
+
+  const seedEnv = {
+    NODE_ENV: 'development',
+    SEED_ADMIN_EMAIL: 'seed-admin@fixture.invalid',
+    SEED_ADMIN_PASSWORD: 'Fixture-seed-admin-only-41!',
+  };
+  const seedArgs = ['pnpm', '--filter', '@docconv/api', 'exec', 'prisma', 'db', 'seed'];
+  run('corepack', seedArgs, url, undefined, seedEnv);
+  const seeded = await client.user.findUniqueOrThrow({ where: { email: seedEnv.SEED_ADMIN_EMAIL } });
+  assert.equal(seeded.isSuperAdmin, true);
+  assert.equal(seeded.platformRole, 'ADMIN');
+  run('corepack', seedArgs, url, undefined, seedEnv);
+  assert.deepEqual(await read(seeded.id), { isSuperAdmin: true, accessVersion: seeded.accessVersion });
+  assert.equal((await securityEvents(seeded.id)).length, 1);
+}
+
 async function checkAccessBackfill(url) {
   const schemaSnapshot = await mkdtemp(join(tmpdir(), 'access-migration-'));
   const client = new PrismaClient({ datasourceUrl: url });
@@ -292,6 +330,7 @@ async function checkAccessBackfill(url) {
     `;
     await checkAccessCatalog(client);
     await checkAccessEvaluation(client, url);
+    await checkSuperAdminManagement(client, url);
   } finally {
     await client.$disconnect();
     await rm(schemaSnapshot, { recursive: true, force: true });
@@ -326,7 +365,7 @@ try {
   await assertReady(adoptedUrl);
   await createDatabase(backfillName);
   await checkAccessBackfill(databaseUrl(backfillName));
-  console.log('Fresh and adopted database migrations, access backfill, catalog sync and access evaluation passed.');
+  console.log('Fresh and adopted database migrations, access backfill, catalog sync, access evaluation and super-admin management passed.');
 } finally {
   await dropDatabase(freshName).catch(() => undefined);
   await dropDatabase(adoptedName).catch(() => undefined);

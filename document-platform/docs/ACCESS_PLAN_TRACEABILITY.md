@@ -14,7 +14,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-104 | `RequestContext` middleware and `X-Request-Id`. | 18 | ACC-104 | API `access/request-context.ts`, `main.ts` | `corepack pnpm --filter @docconv/api test` 59/59, request context 4/4, full suite 166/166 | VERIFIED |
 | ACC-105 | `AccessService`, `CeilingService`, `AccessCacheService` (sections 7.1–7.4). | 18 | ACC-105 | API access, ceiling, and cache services | `corepack pnpm --filter @docconv/api test` 114/114, full suite 221/221, PostgreSQL evaluation via `test:migrations` | VERIFIED |
 | ACC-106 | `GET /me/access`, `GET /me/tenants`. | 18 | ACC-106 | API `me/` and registration flow | `me-access.e2e.test.cjs` 6/6 on loopback stack, full suite 221/221 | VERIFIED |
-| ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | — | — | PLANNED |
+| ACC-107 | `scripts/grant-super-admin.mjs`; seed sets `is_super_admin` for `SEED_ADMIN_EMAIL`. | 18 | ACC-107 | `scripts/grant-super-admin.mjs`, Prisma seed | `corepack pnpm test:migrations` grant/revoke/seed, full suite 221/221 | VERIFIED |
 | ACC-201 | `AuthenticationGuard`, `TenantContextGuard`, `PermissionGuard` with `ACCESS_ENFORCEMENT` modes; env validation. Until migration M2, store DENIED events in the existing `audit_logs` columns (`action = 'access.denied'`, details in `metadata_json`). | 18 | ACC-201 | — | — | PLANNED |
 | ACC-202 | Add an access decorator to all 209 routes (section 5.3); `ToolPermissionResolver`. | 18 | ACC-202 | — | — | PLANNED |
 | ACC-203 | Route coverage test and generated `docs/ACCESS_ROUTE_MAP.md` (section 9.6). | 18 | ACC-203 | — | — | PLANNED |
@@ -293,7 +293,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | T9 | Invite with roles — `tenant.members.invite` + T3 for each role — Checked when the invite is created **and again when it is accepted** (the inviter may have lost access) — same as T3 | 8.2 | ACC-302 | — | — | PLANNED |
 | P1 | Create/edit a platform role — `platform.staff.manage` — P all scope PLATFORM, grantable, `holds(actor, P)` | 8.3 | ACC-403 | — | — | PLANNED |
 | P2 | Assign a platform role to a user — `platform.staff.manage` — `holds(actor, perms(R))`; not to yourself | 8.3 | ACC-403 | — | — | PLANNED |
-| P3 | Set `is_super_admin` — — — Only `scripts/grant-super-admin.mjs` (requires DB access), writes a SECURITY audit event. No API. | 8.3 | ACC-107 | — | — | PLANNED |
+| P3 | Set `is_super_admin` — — — Only `scripts/grant-super-admin.mjs` (requires DB access), writes a SECURITY audit event. No API. | 8.3 | ACC-107 | `scripts/grant-super-admin.mjs` and Prisma seed | `test:migrations` CLI confirmation, grant/revoke and audit, `me-access.e2e.test.cjs` rejects API flag writes | VERIFIED |
 | P4 | Enable/disable an app or override for a tenant — `platform.tenant_apps.manage` — Bumps the tenant version; ACCESS audit event with before/after | 8.3 | ACC-401 | — | — | PLANNED |
 | P5 | Assign roles inside any tenant — `platform.tenant_members.manage` — For T3–T7 the staff member is treated as holding every permission in that tenant's ceiling. T8 (last owner) still applies. Every change is an ACCESS audit event. | 8.3 | ACC-401 | — | — | PLANNED |
 | E2E-01 | An admin without `invoice.documents.void` creates a role containing it → 403 `PERMISSION_DELEGATION_EXCEEDED` with `missing`. | 19.2 | ACC-302 | — | — | PLANNED |

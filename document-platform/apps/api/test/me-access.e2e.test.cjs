@@ -11,12 +11,12 @@ const password = 'Fixture-access-pass-40!';
 const users = new Map();
 let organizationId;
 
-async function call(path, { token, body, headers: extraHeaders } = {}) {
+async function call(path, { token, body, method, headers: extraHeaders } = {}) {
   const headers = { Origin: origin, ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`${apiUrl}${path}`, {
-    method: body ? 'POST' : 'GET', headers, ...(body && { body: JSON.stringify(body) }),
+    method: method ?? (body ? 'POST' : 'GET'), headers, ...(body && { body: JSON.stringify(body) }),
   });
   return { response, data: await response.json() };
 }
@@ -96,4 +96,19 @@ test('me/tenants shows active memberships and tenant status', async () => {
   const { response, data } = await call('/me/tenants', { token: users.get('viewer') });
   assert.equal(response.status, 200, JSON.stringify(data));
   assert.deepEqual(data.data.map(({ id, status }) => ({ id, status })), [{ id: organizationId, status: 'ACTIVE' }]);
+});
+
+
+test('registration and profile updates reject super-admin flags', async () => {
+  const register = await call('/auth/register', {
+    body: { email: `privilege-${randomUUID()}@fixture.invalid`, password, isSuperAdmin: true },
+  });
+  assert.equal(register.response.status, 400, JSON.stringify(register.data));
+  const update = await call('/users/profile', {
+    method: 'PATCH', token: users.get('viewer'), body: { isSuperAdmin: true },
+  });
+  assert.equal(update.response.status, 400, JSON.stringify(update.data));
+  const { response, data } = await call('/me/access', { token: users.get('viewer') });
+  assert.equal(response.status, 200, JSON.stringify(data));
+  assert.equal(data.data.isSuperAdmin, false);
 });

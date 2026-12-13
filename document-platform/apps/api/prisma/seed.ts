@@ -127,23 +127,41 @@ async function main() {
       );
     }
     const adminPasswordHash = await bcrypt.hash(seedAdminPassword, 12);
-    const admin = await prisma.user.upsert({
-      where: { email: seedAdminEmail },
-      update: {
-        passwordHash: adminPasswordHash,
-        platformRole: PlatformRole.ADMIN,
-        status: UserStatus.ACTIVE,
-        emailVerifiedAt: new Date(),
-      },
-      create: {
-        email: seedAdminEmail,
-        passwordHash: adminPasswordHash,
-        firstName: 'Platform',
-        lastName: 'Administrator',
-        platformRole: PlatformRole.ADMIN,
-        status: UserStatus.ACTIVE,
-        emailVerifiedAt: new Date(),
-      },
+    const admin = await prisma.$transaction(async (tx) => {
+      const seeded = await tx.user.upsert({
+        where: { email: seedAdminEmail },
+        update: {
+          passwordHash: adminPasswordHash,
+          platformRole: PlatformRole.ADMIN,
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+        },
+        create: {
+          email: seedAdminEmail,
+          passwordHash: adminPasswordHash,
+          firstName: 'Platform',
+          lastName: 'Administrator',
+          platformRole: PlatformRole.ADMIN,
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+        },
+      });
+      const elevated = await tx.user.updateMany({
+        where: { id: seeded.id, isSuperAdmin: false },
+        data: { isSuperAdmin: true, accessVersion: { increment: 1 } },
+      });
+      if (elevated.count > 0) {
+        await tx.auditLog.create({
+          data: {
+            userId: seeded.id,
+            action: 'access.super_admin.granted',
+            resourceType: 'User',
+            resourceId: seeded.id,
+            metadataJson: { category: 'SECURITY', actorType: 'SYSTEM', source: 'seed', before: false, after: true },
+          },
+        });
+      }
+      return seeded;
     });
     const adminOrganization = await prisma.organization.upsert({
       where: { slug: 'internal-platform-admin' },
