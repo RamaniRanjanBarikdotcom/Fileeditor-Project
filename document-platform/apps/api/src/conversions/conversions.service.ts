@@ -37,6 +37,7 @@ import {
   ReservationStatus,
   SubscriptionPlanTier,
   SubscriptionStatus,
+  UserStatus,
 } from '@prisma/client';
 import { ConversionOutboxService } from './conversion-outbox.service';
 import { RedisService } from '../common/redis.service';
@@ -234,10 +235,11 @@ export class ConversionsService implements OnModuleInit {
       if (!organization) throw new NotFoundException('Organization not found.');
       const account = await tx.user.findFirst({
         where: { id: userId, memberships: { some: { organizationId: orgId } } },
-        select: { id: true },
+        select: { id: true, status: true },
       });
       if (!account) throw new ForbiddenException('The requested workspace is not available.');
-      const bypassLimits = await this.access.canBypassLimits(userId, orgId, tx);
+      // The anonymous conversion pipeline uses an inactive internal account.
+      const bypassLimits = account.status === UserStatus.ACTIVE && await this.access.canBypassLimits(userId, orgId, tx);
       const plan =
         organization.subscriptions[0]?.plan ||
         organization.plan ||
