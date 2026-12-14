@@ -140,8 +140,9 @@ export class CatalogSyncService implements OnModuleInit {
   ): Promise<void> {
     const role = await tx.role.findFirstOrThrow({
       where: { organizationId: null, scope, key, isSystem: true },
-      select: { id: true },
+      select: { id: true, templateCustomized: true },
     });
+    if (role.templateCustomized) return;
     await tx.rolePermission.deleteMany({ where: { roleId: role.id, permissionKey: { notIn: [...keys] } } });
     await tx.rolePermission.createMany({
       data: keys.map((permissionKey) => ({ roleId: role.id, permissionKey })),

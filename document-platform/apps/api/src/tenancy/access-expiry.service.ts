@@ -7,7 +7,7 @@ import { RequestContext } from '../access/request-context';
 import { TenantAppsService } from '../access/tenant-apps.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { GrantService } from './grant.service';
+import { GrantService, lockPlatformGrants } from './grant.service';
 
 export const ACCESS_EXPIRY_QUEUE = 'access-expiry';
 export const ACCESS_EXPIRY_JOB = 'expire-access-grants';
@@ -58,6 +58,7 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
       `;
       const counts = { roles: 0, overrides: 0, platform: 0, impersonations: 0, apps: 0, plans: 0 };
       if (!lock?.acquired) return { skipped: true, ...counts };
+      await lockPlatformGrants(tx);
 
       const [roles, overrides, platform, impersonations, apps, plans] = await Promise.all([
         tx.memberRole.findMany({

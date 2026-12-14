@@ -200,6 +200,13 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/platform/apps` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.apps` |
 | GET | `/api/v1/platform/feature-flags` | permission (all) | `platform.feature_flags.read` | `PlatformCatalogController.flagsSnapshot` |
 | GET | `/api/v1/platform/permissions` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.permissions` |
+| PATCH | `/api/v1/platform/role-templates/:key` | permission (all) | `platform.role_templates.manage` | `PlatformStaffController.template` |
+| GET | `/api/v1/platform/roles` | permission (all) | `platform.staff.read` | `PlatformStaffController.roles` |
+| POST | `/api/v1/platform/roles` | permission (all) | `platform.staff.manage` | `PlatformStaffController.create` |
+| DELETE | `/api/v1/platform/roles/:id` | permission (all) | `platform.staff.manage` | `PlatformStaffController.remove` |
+| GET | `/api/v1/platform/roles/:id` | permission (all) | `platform.staff.read` | `PlatformStaffController.role` |
+| PATCH | `/api/v1/platform/roles/:id` | permission (all) | `platform.staff.manage` | `PlatformStaffController.update` |
+| PUT | `/api/v1/platform/staff/:userId/roles` | permission (all) | `platform.staff.manage` | `PlatformStaffController.assign` |
 | GET | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.list` |
 | POST | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.create` | `PlatformTenantsController.create` |
 | GET | `/api/v1/platform/tenants/:id` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.detail` |
@@ -214,6 +221,11 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | PUT | `/api/v1/platform/tenants/:id/permission-overrides` | permission (all) | `platform.tenant_apps.manage` | `PlatformTenantsController.changeCeiling` |
 | POST | `/api/v1/platform/tenants/:id/reactivate` | permission (all) | `platform.tenants.suspend` | `PlatformTenantsController.reactivate` |
 | POST | `/api/v1/platform/tenants/:id/suspend` | permission (all) | `platform.tenants.suspend` | `PlatformTenantsController.suspend` |
+| GET | `/api/v1/platform/users` | permission (all) | `platform.users.read` | `PlatformStaffController.users` |
+| GET | `/api/v1/platform/users/:id` | permission (all) | `platform.users.read` | `PlatformStaffController.user` |
+| POST | `/api/v1/platform/users/:id/reactivate` | permission (all) | `platform.users.manage` | `PlatformStaffController.reactivate` |
+| POST | `/api/v1/platform/users/:id/sign-out` | permission (all) | `platform.users.manage` | `PlatformStaffController.signOut` |
+| POST | `/api/v1/platform/users/:id/suspend` | permission (all) | `platform.users.manage` | `PlatformStaffController.suspend` |
 | GET | `/api/v1/products` | public | — | `ProductsController.getProducts` |
 | POST | `/api/v1/products` | permission (all) | `platform.store.manage` | `ProductsController.createProduct` |
 | GET | `/api/v1/products/:slug` | public | — | `ProductsController.getProductBySlug` |

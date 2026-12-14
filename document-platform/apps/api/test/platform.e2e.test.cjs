@@ -191,3 +191,76 @@ test('platform tenant writes use the stricter named throttle', async () => {
   assert.ok(responses.includes(200));
   assert.equal(responses.at(-1), 429);
 });
+
+test('account administration honors permissions and revokes old access and refresh tokens', async () => {
+  const target = await register('session-revocation');
+  const path = `/platform/users/${target.userId}`;
+  await expect(owner, '/platform/users', 'GET', undefined, 403);
+  const users = await expect(support, `/platform/users?search=${encodeURIComponent(target.email)}`);
+  assert.deepEqual(users.data.items.map(({ id }) => id), [target.userId]);
+  const user = await expect(support, path);
+  assert.equal(user.data.id, target.userId);
+  assert.equal(JSON.stringify(user.data).includes('passwordHash'), false);
+  assert.equal(JSON.stringify(user.data).includes('tokenHash'), false);
+  for (const action of ['suspend', 'reactivate', 'sign-out']) {
+    await expect(support, `${path}/${action}`, 'POST', { reason: 'Fixture request' }, 403);
+  }
+  await expect(superAdmin, `${path}/sign-out`, 'POST', {}, 201);
+  const access = await expect(target, '/me/access', 'GET', undefined, 401);
+  assert.equal(access.payload.code, 'SESSION_REVOKED');
+  const refresh = await fetch(`${api}/auth/refresh`, { method: 'POST', headers: { Origin: origin, Cookie: target.cookie } });
+  assert.equal(refresh.status, 401);
+  const next = await expect(null, '/auth/login', 'POST', { email: target.email, password }, 200);
+  await expect({ token: next.data.accessToken }, '/me/access');
+  await expect(superAdmin, `${path}/suspend`, 'POST', { reason: 'Suspension fixture' }, 201);
+  await expect({ token: next.data.accessToken }, '/me/access', 'GET', undefined, 401);
+  await expect(superAdmin, `${path}/reactivate`, 'POST', {}, 201);
+  const reactivated = await expect(null, '/auth/login', 'POST', { email: target.email, password }, 200);
+  await expect({ token: reactivated.data.accessToken }, '/me/access');
+});
+
+test('platform staff can delegate their own grantable keys to other users only', async () => {
+  const target = await register('staff-recipient');
+  const manager = await register('staff-manager');
+  const path = '/platform/roles';
+  const assign = (id) => `/platform/staff/${id}/roles`;
+  const created = await expect(superAdmin, path, 'POST', {
+    name: 'Staff provisioner fixture', permissionKeys: ['platform.staff.manage', 'platform.staff.read', 'platform.catalog.read'],
+  }, 201);
+  await expect(superAdmin, assign(manager.userId), 'PUT', { roleIds: [created.data.id] });
+  await expect(manager, path);
+  await expect(support, path, 'GET', undefined, 403);
+  await expect(support, path, 'POST', { name: 'Denied fixture', permissionKeys: [] }, 403);
+  const rejected = await expect(manager, path, 'POST', {
+    name: 'Escalation fixture', permissionKeys: ['platform.impersonate', 'platform.tenant_apps.manage', 'invoice.documents.read'],
+  }, 403);
+  assert.equal(rejected.payload.code, 'PERMISSION_DELEGATION_EXCEEDED');
+  const role = await expect(manager, path, 'POST', { name: 'Catalog reader fixture', permissionKeys: ['platform.catalog.read'] }, 201);
+  const rolePath = `${path}/${role.data.id}`;
+  await expect(manager, rolePath);
+  await expect(support, rolePath, 'PATCH', { name: 'Denied fixture' }, 403);
+  await expect(support, rolePath, 'DELETE', undefined, 403);
+  await expect(manager, assign(manager.userId), 'PUT', { roleIds: [role.data.id] }, 403);
+  await expect(support, assign(target.userId), 'PUT', { roleIds: [role.data.id] }, 403);
+  await expect(manager, assign(target.userId), 'PUT', { roleIds: [created.data.id] });
+  await expect(manager, assign(target.userId), 'PUT', { roleIds: [role.data.id] });
+  await expect(target, '/platform/apps');
+  await expect(manager, rolePath, 'PATCH', { name: 'Catalog fixture revised' });
+  await expect(superAdmin, `${path}/${created.data.id}`, 'PATCH', {
+    permissionKeys: ['platform.staff.manage', 'platform.staff.read'],
+  });
+  await expect(target, '/platform/apps', 'GET', undefined, 403);
+  await expect(superAdmin, rolePath, 'DELETE');
+  const event = await prisma.auditLog.findFirstOrThrow({ where: { action: 'access.platform_role.revoked_by_cascade', beforeJson: { path: ['recipientUserId'], equals: target.userId } } });
+  assert.equal(event.category, 'ACCESS');
+});
+
+test('role templates require super-admin access and preserve non-grantable keys', async () => {
+  const path = '/platform/role-templates/viewer';
+  await expect(support, path, 'PATCH', { permissionKeys: [] }, 403);
+  await expect(superAdmin, path, 'PATCH', { permissionKeys: ['tenant.ownership.transfer'] }, 403);
+  const role = await prisma.role.findFirstOrThrow({ where: { key: 'viewer', isSystem: true }, include: { permissions: true } });
+  const keys = role.permissions.map(({ permissionKey }) => permissionKey);
+  const response = await expect(superAdmin, path, 'PATCH', { permissionKeys: keys });
+  assert.deepEqual([...response.data.permissionKeys].sort(), keys.sort());
+});

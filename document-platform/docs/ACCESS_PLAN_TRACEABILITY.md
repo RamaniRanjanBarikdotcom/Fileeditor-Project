@@ -30,7 +30,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | `apps/api/src/tenancy/access-expiry.service.ts`, `access-expiry.processor.ts`, `grant.service.ts` | Loopback PostgreSQL expiry and cascade integration 7/7, API tests 144/144, full suite 253/253 | VERIFIED |
 | ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | ACC-402 | Plan → `tenant_apps` sync (section 10.7). | 18 | ACC-402 | `tenant-apps.service.ts`, `saas-subscriptions.service.ts` | Synthetic Stripe and Razorpay PostgreSQL fixture and expiry suite 3/3; full suite 253/253 | VERIFIED |
-| ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | — | — | PLANNED |
+| ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
 | ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | — | — | PLANNED |
 | ACC-405 | Impersonation (section 11.3). | 18 | ACC-405 | — | — | PLANNED |
 | ACC-501 | `AccessProvider`, `useCan`, `<Can>`, `X-Access-Version` handling, error-code messages. | 18 | ACC-501 | — | — | PLANNED |
@@ -260,17 +260,18 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-3-11 | `PUT /api/v1/platform/tenants/:id/permission-overrides` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-12 | `GET /api/v1/platform/tenants/:id/members` — `platform.tenant_members.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-13 | `PUT /api/v1/platform/tenants/:id/members/:membershipId/roles` — `platform.tenant_members.manage` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
-| API-3-14 | `GET /api/v1/platform/users` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-15 | `GET /api/v1/platform/users/:id` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-16 | `POST /api/v1/platform/users/:id/suspend` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-17 | `POST /api/v1/platform/users/:id/reactivate` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-18 | `POST /api/v1/platform/users/:id/sign-out` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-19 | `GET /api/v1/platform/roles` — `platform.staff.read` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-20 | `POST /api/v1/platform/roles` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-21 | `PATCH /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-22 | `DELETE /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-23 | `PUT /api/v1/platform/staff/:userId/roles` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-24 | `PATCH /api/v1/platform/role-templates/:key` — `platform.role_templates.manage` | 14.3 | ACC-403 | — | — | PLANNED |
+| API-3-14 | `GET /api/v1/platform/users` — `platform.users.read` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-15 | `GET /api/v1/platform/users/:id` — `platform.users.read` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-16 | `POST /api/v1/platform/users/:id/suspend` — `platform.users.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-17 | `POST /api/v1/platform/users/:id/reactivate` — `platform.users.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-18 | `POST /api/v1/platform/users/:id/sign-out` — `platform.users.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-19 | `GET /api/v1/platform/roles` — `platform.staff.read` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-19b | `GET /api/v1/platform/roles/:id` — `platform.staff.read` | 14.3 | ACC-403 | `platform-staff.controller.ts` | Platform HTTP staff role read and route coverage | VERIFIED |
+| API-3-20 | `POST /api/v1/platform/roles` — `platform.staff.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-21 | `PATCH /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-22 | `DELETE /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-23 | `PUT /api/v1/platform/staff/:userId/roles` — `platform.staff.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| API-3-24 | `PATCH /api/v1/platform/role-templates/:key` — `platform.role_templates.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
 | API-3-25 | `GET /api/v1/platform/apps` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-26 | `GET /api/v1/platform/permissions` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-27 | `GET /api/v1/platform/audit-logs` — `platform.audit.read` | 14.3 | ACC-404 | — | — | PLANNED |
@@ -293,8 +294,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | T7 | Add a member DENY override — `tenant.members.assign_roles` — T5 applies — — | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
 | T8 | Remove or demote the last active owner — — — Never — `LAST_OWNER` (409) | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
 | T9 | Invite with roles — `tenant.members.invite` + T3 for each role — Checked when the invite is created **and again when it is accepted** (the inviter may have lost access) — same as T3 | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
-| P1 | Create/edit a platform role — `platform.staff.manage` — P all scope PLATFORM, grantable, `holds(actor, P)` | 8.3 | ACC-403 | — | — | PLANNED |
-| P2 | Assign a platform role to a user — `platform.staff.manage` — `holds(actor, perms(R))`; not to yourself | 8.3 | ACC-403 | — | — | PLANNED |
+| P1 | Create/edit a platform role — `platform.staff.manage` — P all scope PLATFORM, grantable, `holds(actor, P)` | 8.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
+| P2 | Assign a platform role to a user — `platform.staff.manage` — `holds(actor, perms(R))`; not to yourself | 8.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
 | P3 | Set `is_super_admin` — — — Only `scripts/grant-super-admin.mjs` (requires DB access), writes a SECURITY audit event. No API. | 8.3 | ACC-107 | `scripts/grant-super-admin.mjs` and Prisma seed | `test:migrations` CLI confirmation, grant/revoke and audit, `me-access.e2e.test.cjs` rejects API flag writes | VERIFIED |
 | P4 | Enable/disable an app or override for a tenant — `platform.tenant_apps.manage` — Bumps the tenant version; ACCESS audit event with before/after | 8.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | P5 | Assign roles inside any tenant — `platform.tenant_members.manage` — For T3–T7 the staff member is treated as holding every permission in that tenant's ceiling. T8 (last owner) still applies. Every change is an ACCESS audit event. | 8.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
@@ -310,7 +311,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | E2E-10 | Impersonation: the target's permissions apply; `tenant.billing.manage` and password change are blocked; every audit row has `impersonator_user_id`; the token stops working after expiry; there is no refresh. | 19.2 | ACC-405 | — | — | PLANNED |
 | E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | `platform.e2e.test.cjs, background-access.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | E2E-12 | A user loses `invoice.documents.issue` → their auto-issuing recurring profile is paused with `CREATOR_LOST_ACCESS`. | 19.2 | ACC-306 | Background creator checks and recurring invoice fixture | Live fixture verifies CREATOR_LOST_ACCESS, inactive recurring profile and a SYSTEM denial event | VERIFIED |
-| E2E-13 | Force sign-out → the old access token gets 401 `SESSION_REVOKED`. | 19.2 | ACC-403 | — | — | PLANNED |
+| E2E-13 | Force sign-out → the old access token gets 401 `SESSION_REVOKED`. | 19.2 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
 | E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | M2 trigger, migration harness | `corepack pnpm test:migrations` raises append-only errors for UPDATE and ordinary DELETE on fresh and adopted databases | VERIFIED |
 | E2E-15 | A `tools.run.<slug>` permission removed from a member → that server tool returns 403; anonymous use of an anonymous-enabled tool still works. | 19.2 | ACC-206 | `access-enforcement.e2e.test.cjs` | [Hosted enforce gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) verifies the named enforce-mode case | VERIFIED |
 | E2E-16 | Phase 6: with RLS on, a raw query without tenant context returns 0 rows from `inv_documents`. | 19.2 | ACC-603 | — | — | PLANNED |

@@ -2093,3 +2093,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - Provider subscription changes share the tenant write lock with manual app changes. Active subscriptions enable matching apps. Manual enable and disable decisions take precedence. Cancellation, unpaid status, and expiry release plan-managed apps, returning products with an explicitly configured free plan to their default apps. Past-due subscriptions retain their app access until the paid period ends. Existing plan-feature evaluation remains in the SaaS entitlement service.
 - The expiry job reconciles subscriptions that end without another webhook. App changes write transactional ACCESS audits and bump tenant versions. Subscription changes that affect cached entitlements also bump the tenant version when the app row stays the same.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. `corepack pnpm --filter @docconv/api exec node --test test/saas-app-sync.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 3/3 on isolated PostgreSQL with synthetic Stripe and Razorpay events.
+
+### ACC-403 — Manage platform users and staff grants
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 4, plan §§8.3–8.4, 11.2, 11.4, 14.3, 18, and 19.2.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Added platform user search and details with redacted session metadata, suspension, reactivation, and force sign-out. Sign-out revokes refresh sessions and advances the access-token cutoff under the user lock. Login, refresh, and switching use the same lock and support signing a usable token immediately after revocation.
+- Staff role CRUD and assignments enforce P1 and P2 and use the same lock as expiry. Permission removal cascades with ACCESS audit events. Staff receive only role permissions they can delegate. Super-admin edits of the member and viewer templates persist across future catalog syncs through a forward-only migration.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. The generated route map covers 273 handlers.
+- Platform, auth contracts, device switching, and grant expiry passed 32/32 on isolated loopback. Old access and refresh tokens failed immediately, fresh login worked, and the role cascade audit matched the affected user. `corepack pnpm test:migrations` passed the fresh, adopted, and legacy fixture paths.

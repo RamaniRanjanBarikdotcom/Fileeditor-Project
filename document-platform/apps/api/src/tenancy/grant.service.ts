@@ -15,6 +15,7 @@ import {
 } from './grant-rules';
 
 type Tx = Prisma.TransactionClient;
+export const lockPlatformGrants = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('platform-access-mutations'))`;
 const roleDetails = { permissions: true } satisfies Prisma.RoleInclude;
 const memberGrants = {
   memberRoles: { include: { role: { include: roleDetails } } },

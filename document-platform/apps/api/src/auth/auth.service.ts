@@ -119,6 +119,7 @@ export interface JwtPayload {
   orgId?: string; // active organization
   sid?: string; // device refresh family
   iat?: number;
+  issuedAtMs?: number;
   imp?: { sid: string; act: string };
 }
 
@@ -244,8 +245,9 @@ export class AuthService {
     const tokenHash = this.hashToken(rawRefreshToken);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
-      const lookup = await tx.refreshSession.findUnique({ where: { tokenHash }, select: { familyId: true } });
+      const lookup = await tx.refreshSession.findUnique({ where: { tokenHash }, select: { userId: true, familyId: true } });
       if (!lookup) throw new UnauthorizedException('Invalid or expired refresh token.');
+      await tx.$executeRaw`SELECT id FROM users WHERE id = ${lookup.userId} FOR UPDATE`;
       await this.lockFamily(tx, lookup.familyId);
       const session = await tx.refreshSession.findUnique({
         where: { tokenHash }, include: { user: { include: { memberships: this.oldestMembership() } } },
@@ -311,6 +313,7 @@ export class AuthService {
   ) {
     if (principal.impersonation) throw new AccessError('IMPERSONATION_BLOCKED');
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM users WHERE id = ${principal.userId} FOR UPDATE`;
       const where = { userId: principal.userId, revokedAt: null };
       const legacy = !principal.sessionFamilyId && legacyRefreshToken
         ? await tx.refreshSession.findFirst({ where: {
@@ -340,6 +343,7 @@ export class AuthService {
       }, tx);
       const payload: JwtPayload = {
         sub: session.userId, email: session.user.email, platformRole: session.user.platformRole, orgId: organizationId, sid: familyId,
+        issuedAtMs: Math.max(Date.now(), session.user.tokensValidAfter?.getTime() ?? 0),
       };
       return {
         accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
@@ -629,7 +633,7 @@ export class AuthService {
     }
 
     if (user.tokensValidAfter &&
-      (typeof payload.iat !== 'number' || payload.iat * 1000 < user.tokensValidAfter.getTime())) {
+      (payload.issuedAtMs ?? (payload.iat ?? 0) * 1000) < user.tokensValidAfter.getTime()) {
       throw new AccessError('SESSION_REVOKED');
     }
     const impersonation = payload.imp ? await this.validateImpersonation(payload, user.isSuperAdmin) : undefined;
@@ -678,7 +682,7 @@ export class AuthService {
       throw new AccessError('SESSION_REVOKED');
     }
     if (actor.tokensValidAfter &&
-      (typeof payload.iat !== 'number' || payload.iat * 1000 < actor.tokensValidAfter.getTime())) {
+      (payload.issuedAtMs ?? (payload.iat ?? 0) * 1000) < actor.tokensValidAfter.getTime()) {
       throw new AccessError('SESSION_REVOKED');
     }
     return { sessionId: session.id, actorUserId: session.actorUserId };
@@ -699,7 +703,14 @@ export class AuthService {
     meta?: { ipAddress?: string; userAgent?: string },
     familyId?: string,
   ): Promise<AuthTokens> {
-    return this.createAuthSessionInTx(this.prisma, user, orgId, meta, familyId);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
+      const current = await tx.user.findUnique({
+        where: { id: user.id }, select: { status: true, tokensValidAfter: true },
+      });
+      if (current?.status !== 'ACTIVE') throw new AccessError('SESSION_REVOKED');
+      return this.createAuthSessionInTx(tx, { ...user, tokensValidAfter: current.tokensValidAfter }, orgId, meta, familyId);
+    });
   }
 
   private async createAuthSessionInTx(
@@ -711,17 +722,20 @@ export class AuthService {
       lastName?: string | null;
       platformRole: PlatformRole;
       emailVerifiedAt?: Date | null;
+      tokensValidAfter?: Date | null;
     },
     orgId?: string,
     meta?: { ipAddress?: string; userAgent?: string },
     familyId: string = crypto.randomUUID(),
   ): Promise<AuthTokens> {
+    const issuedAtMs = Math.max(Date.now(), user.tokensValidAfter?.getTime() ?? 0);
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
       platformRole: user.platformRole,
       orgId,
       sid: familyId,
+      issuedAtMs,
     };
 
     // Short-lived access token: 15 minutes
@@ -745,6 +759,7 @@ export class AuthService {
         ipAddress: meta?.ipAddress,
         userAgent: meta?.userAgent,
         expiresAt,
+        createdAt: new Date(issuedAtMs),
       },
     });
 

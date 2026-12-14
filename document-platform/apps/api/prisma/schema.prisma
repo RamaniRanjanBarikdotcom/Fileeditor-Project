@@ -2381,6 +2381,7 @@ model Role {
   name            String          @db.VarChar(80)
   description     String?
   isSystem        Boolean         @default(false) @map("is_system")
+  templateCustomized Boolean     @default(false) @map("template_customized")
   bundle          RoleBundle      @default(NONE)
   createdByUserId String?         @map("created_by_user_id")
   createdAt       DateTime        @default(now()) @map("created_at")
