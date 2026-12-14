@@ -13,6 +13,6 @@ import { TenantAppsService } from './tenant-apps.service';
 @Module({
   imports: [PrismaModule, SaasPlansModule],
   providers: [AccessService, AccessCacheService, CatalogSyncService, CeilingService, TenantAppsService, ScheduledAccessService, TransactionalEmailService],
-  exports: [AccessService, TenantAppsService, ScheduledAccessService],
+  exports: [AccessService, CeilingService, TenantAppsService, ScheduledAccessService],
 })
 export class AccessModule {}

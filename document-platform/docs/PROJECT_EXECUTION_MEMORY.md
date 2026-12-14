@@ -2068,7 +2068,18 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 
 ### Phase 3 acceptance
 
-Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The [Phase 3 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/4) uses the passing Phase 2 snapshot as its base. The hosted full-stack CI run is tracked separately. The local Docker daemon was unavailable.
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The [Phase 3 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/4) uses the passing Phase 2 snapshot as its base. The [hosted full-stack gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49194206153) passed 253 unit, 86 integration, 7 conversion, 8 memory, and 1 queue-disabled startup tests with zero skips, plus installation, static checks, build, migrations, visual, dependency audit, and smoke. The local Docker daemon was unavailable.
 
 - `corepack pnpm --filter @docconv/api exec node --test test/audit.e2e.test.cjs test/grant-service.e2e.test.cjs test/access-control.e2e.test.cjs test/invites.e2e.test.cjs test/tenant-switch.e2e.test.cjs test/background-access.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 26/26 on the committed enforce-mode loopback API and isolated PostgreSQL.
 - The escalation suite verifies T1–T9, owner protection, signed workspace scope, and delegation cascade. The cascade fixture forces transaction failure after the ACCESS audit write and verifies both the grant and audit change roll back. HTTP integration verifies before/after in tenant audits. Full workspace unit coverage was 253/253 and the previous complete hosted gate covered conversion access, cross-tenant resource isolation, and the existing product regressions.
+
+### ACC-401 — Administer tenants, apps, and ceiling overrides
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 4, plan §§8.3, 10.5, 11.2, 14.3, 18, and 19.2.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Platform tenant APIs support scoped detail, pagination and filters, provisioning for an active owner, status changes, app changes and ceiling overrides, and delegated member role updates with permanent-owner protection. Catalog and feature-flag reads require their specific platform permissions. Actor permission is rechecked in write transactions, with version increments and ACCESS before/after rows.
+- The next tenant request after suspension returns `TENANT_SUSPENDED`, including when a super admin has entered the tenant. Account, platform recovery, and billing routes remain accessible. The first live run uncovered a legacy membership check in billing. The service now recognizes a matching signed super-admin scope, and the same assertion passed.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. The generated route map includes 261 handlers.
+- `corepack pnpm --filter @docconv/api exec node --test test/platform.e2e.test.cjs test/access-control.e2e.test.cjs test/background-access.e2e.test.cjs` passed 15/15 with zero skips on loopback. It proves support read-only access, P4 and P5, app disable and restore without grant loss, suspension with readable billing and deferred recurring invoices, and HTTP 429 on platform writes.

@@ -28,7 +28,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | Provisioning, auth and me services | Tenant switching/provisioning 4/4, affected loopback HTTP 35/35, full workspace 250/250 | VERIFIED |
 | ACC-306 | Background work rules (section 9.7); worker skips non-ACTIVE tenants; logging mixin. | 18 | ACC-306 | Conversion, invoice, blog and memory workers, outboxes and logging mixin | Worker and API 163/163, loopback background regressions 19/19, full suite 253/253 | VERIFIED |
 | ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | `apps/api/src/tenancy/access-expiry.service.ts`, `access-expiry.processor.ts`, `grant.service.ts` | Loopback PostgreSQL expiry and cascade integration 7/7, API tests 144/144, full suite 253/253 | VERIFIED |
-| ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | — | — | PLANNED |
+| ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | ACC-402 | Plan → `tenant_apps` sync (section 10.7). | 18 | ACC-402 | — | — | PLANNED |
 | ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | — | — | PLANNED |
 | ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | — | — | PLANNED |
@@ -247,19 +247,19 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-2-24 | `GET /api/v1/tenant/audit-logs/export` — `tenant.audit.export` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-25 | `POST /api/v1/tenant/ownership-transfer` — `tenant.ownership.transfer` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-26 | `POST /api/v1/tenant/delete-request` — `tenant.delete` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
-| API-3-01 | `GET /api/v1/platform/tenants` — `platform.tenants.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-02 | `POST /api/v1/platform/tenants` — `platform.tenants.create` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-03 | `GET /api/v1/platform/tenants/:id` — `platform.tenants.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-04 | `PATCH /api/v1/platform/tenants/:id` — `platform.tenants.update` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-05 | `POST /api/v1/platform/tenants/:id/suspend` — `platform.tenants.suspend` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-06 | `POST /api/v1/platform/tenants/:id/reactivate` — `platform.tenants.suspend` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-07 | `POST /api/v1/platform/tenants/:id/delete-request` — `platform.tenants.delete` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-08 | `GET /api/v1/platform/tenants/:id/apps` — `platform.tenant_apps.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-09 | `GET /api/v1/platform/tenants/:id/ceiling` — `platform.tenant_apps.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-10 | `PUT /api/v1/platform/tenants/:id/apps/:appKey` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-11 | `PUT /api/v1/platform/tenants/:id/permission-overrides` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-12 | `GET /api/v1/platform/tenants/:id/members` — `platform.tenant_members.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-13 | `PUT /api/v1/platform/tenants/:id/members/:membershipId/roles` — `platform.tenant_members.manage` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-01 | `GET /api/v1/platform/tenants` — `platform.tenants.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-02 | `POST /api/v1/platform/tenants` — `platform.tenants.create` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-03 | `GET /api/v1/platform/tenants/:id` — `platform.tenants.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-04 | `PATCH /api/v1/platform/tenants/:id` — `platform.tenants.update` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-05 | `POST /api/v1/platform/tenants/:id/suspend` — `platform.tenants.suspend` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-06 | `POST /api/v1/platform/tenants/:id/reactivate` — `platform.tenants.suspend` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-07 | `POST /api/v1/platform/tenants/:id/delete-request` — `platform.tenants.delete` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-08 | `GET /api/v1/platform/tenants/:id/apps` — `platform.tenant_apps.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-09 | `GET /api/v1/platform/tenants/:id/ceiling` — `platform.tenant_apps.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-10 | `PUT /api/v1/platform/tenants/:id/apps/:appKey` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-11 | `PUT /api/v1/platform/tenants/:id/permission-overrides` — `platform.tenant_apps.manage` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-12 | `GET /api/v1/platform/tenants/:id/members` — `platform.tenant_members.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-13 | `PUT /api/v1/platform/tenants/:id/members/:membershipId/roles` — `platform.tenant_members.manage` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-14 | `GET /api/v1/platform/users` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
 | API-3-15 | `GET /api/v1/platform/users/:id` — `platform.users.read` | 14.3 | ACC-403 | — | — | PLANNED |
 | API-3-16 | `POST /api/v1/platform/users/:id/suspend` — `platform.users.manage` | 14.3 | ACC-403 | — | — | PLANNED |
@@ -271,8 +271,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-3-22 | `DELETE /api/v1/platform/roles/:id` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
 | API-3-23 | `PUT /api/v1/platform/staff/:userId/roles` — `platform.staff.manage` | 14.3 | ACC-403 | — | — | PLANNED |
 | API-3-24 | `PATCH /api/v1/platform/role-templates/:key` — `platform.role_templates.manage` | 14.3 | ACC-403 | — | — | PLANNED |
-| API-3-25 | `GET /api/v1/platform/apps` — `platform.catalog.read` | 14.3 | ACC-401 | — | — | PLANNED |
-| API-3-26 | `GET /api/v1/platform/permissions` — `platform.catalog.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-25 | `GET /api/v1/platform/apps` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| API-3-26 | `GET /api/v1/platform/permissions` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-27 | `GET /api/v1/platform/audit-logs` — `platform.audit.read` | 14.3 | ACC-404 | — | — | PLANNED |
 | API-3-28 | `GET /api/v1/platform/audit-logs/export` — `platform.audit.export` | 14.3 | ACC-404 | — | — | PLANNED |
 | API-3-29 | `GET /api/v1/platform/system/conversion-events` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
@@ -283,7 +283,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-3-34 | `GET /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
 | API-3-35 | `POST /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
 | API-3-36 | `POST /api/v1/platform/impersonations/:id/end` — `platform.impersonate` (or the session's own token) | 14.3 | ACC-405 | — | — | PLANNED |
-| API-3-37 | `GET /api/v1/platform/feature-flags` — `platform.feature_flags.read` | 14.3 | ACC-401 | — | — | PLANNED |
+| API-3-37 | `GET /api/v1/platform/feature-flags` — `platform.feature_flags.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | T1 | Create/edit a custom role with set P — `tenant.roles.manage` — All of P have scope TENANT, are grantable, are inside the ceiling, and `holds(actor, P)` — `PERMISSION_DELEGATION_EXCEEDED` (lists missing keys), `NOT_IN_TENANT_PLAN` | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
 | T2 | Edit or delete a system template — — — Never through tenant APIs — `SYSTEM_ROLE_READ_ONLY` | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
 | T3 | Assign role R to member M — `tenant.members.assign_roles` — `holds(actor, perms(R))`. `owner` can be assigned only by an owner or the super admin. `admin` only by an owner, the super admin, or an actor whose permissions include every grantable permission in the ceiling — `PERMISSION_DELEGATION_EXCEEDED` | 8.2 | ACC-302 | Tenant grant rules and service | Grant rules 7/7 and PostgreSQL service integration 6/6 | VERIFIED |
@@ -296,19 +296,19 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | P1 | Create/edit a platform role — `platform.staff.manage` — P all scope PLATFORM, grantable, `holds(actor, P)` | 8.3 | ACC-403 | — | — | PLANNED |
 | P2 | Assign a platform role to a user — `platform.staff.manage` — `holds(actor, perms(R))`; not to yourself | 8.3 | ACC-403 | — | — | PLANNED |
 | P3 | Set `is_super_admin` — — — Only `scripts/grant-super-admin.mjs` (requires DB access), writes a SECURITY audit event. No API. | 8.3 | ACC-107 | `scripts/grant-super-admin.mjs` and Prisma seed | `test:migrations` CLI confirmation, grant/revoke and audit, `me-access.e2e.test.cjs` rejects API flag writes | VERIFIED |
-| P4 | Enable/disable an app or override for a tenant — `platform.tenant_apps.manage` — Bumps the tenant version; ACCESS audit event with before/after | 8.3 | ACC-401 | — | — | PLANNED |
-| P5 | Assign roles inside any tenant — `platform.tenant_members.manage` — For T3–T7 the staff member is treated as holding every permission in that tenant's ceiling. T8 (last owner) still applies. Every change is an ACCESS audit event. | 8.3 | ACC-401 | — | — | PLANNED |
+| P4 | Enable/disable an app or override for a tenant — `platform.tenant_apps.manage` — Bumps the tenant version; ACCESS audit event with before/after | 8.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
+| P5 | Assign roles inside any tenant — `platform.tenant_members.manage` — For T3–T7 the staff member is treated as holding every permission in that tenant's ceiling. T8 (last owner) still applies. Every change is an ACCESS audit event. | 8.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | E2E-01 | An admin without `invoice.documents.void` creates a role containing it → 403 `PERMISSION_DELEGATION_EXCEEDED` with `missing`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-02 | A member assigns themselves `admin` → 403 `SELF_ASSIGNMENT_FORBIDDEN`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-03 | An admin changes the owner's roles → 403 `TARGET_OUTRANKS_ACTOR`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-04 | Removing the last owner → 409 `LAST_OWNER`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-05 | A tenant A user reads a tenant B invoice, file, blog post and AI memory by id → 404 for each. | 19.2 | ACC-206 | `access-enforcement.e2e.test.cjs` | [Hosted enforce gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) verifies the named enforce-mode case | VERIFIED |
 | E2E-06 | Switching to a tenant without membership → 403; the super admin switching → 200 plus an ACCESS audit row. | 19.2 | ACC-305 | `tenant-switch.e2e.test.cjs` | 403 for no membership, 200 and an ACCESS audit for super admin, plus system-tenant denial | VERIFIED |
-| E2E-07 | The super admin disables `invoice` for tenant A → the next request from a tenant A member gets `APP_DISABLED`; re-enabling restores the previous access with no role changes. | 19.2 | ACC-401 | — | — | PLANNED |
+| E2E-07 | The super admin disables `invoice` for tenant A → the next request from a tenant A member gets `APP_DISABLED`; re-enabling restores the previous access with no role changes. | 19.2 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | E2E-08 | Removing `invoice.documents.issue` from an admin's custom role → users that admin granted it to lose it; cascade audit rows exist. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-09 | An invite created by an admin who loses a permission before the invite is accepted → the accepted membership does not get that permission. | 19.2 | ACC-304 | `invites.e2e.test.cjs` | Verified hashed, expiring, single-use invitations and invited registration with dropped roles | VERIFIED |
 | E2E-10 | Impersonation: the target's permissions apply; `tenant.billing.manage` and password change are blocked; every audit row has `impersonator_user_id`; the token stops working after expiry; there is no refresh. | 19.2 | ACC-405 | — | — | PLANNED |
-| E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | — | — | PLANNED |
+| E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | `platform.e2e.test.cjs, background-access.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | E2E-12 | A user loses `invoice.documents.issue` → their auto-issuing recurring profile is paused with `CREATOR_LOST_ACCESS`. | 19.2 | ACC-306 | Background creator checks and recurring invoice fixture | Live fixture verifies CREATOR_LOST_ACCESS, inactive recurring profile and a SYSTEM denial event | VERIFIED |
 | E2E-13 | Force sign-out → the old access token gets 401 `SESSION_REVOKED`. | 19.2 | ACC-403 | — | — | PLANNED |
 | E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | M2 trigger, migration harness | `corepack pnpm test:migrations` raises append-only errors for UPDATE and ordinary DELETE on fresh and adopted databases | VERIFIED |

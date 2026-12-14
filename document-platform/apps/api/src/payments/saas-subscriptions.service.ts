@@ -16,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma.service';
 import { StripeService } from './stripe.service';
 import { AccessService } from '../access/access.service';
+import { RequestContext } from '../access/request-context';
 import { RazorpayService } from './razorpay.service';
 
 export const BLOG_STUDIO_ADDON_SLUG = 'blog-studio-addon';
@@ -439,6 +440,8 @@ export class SaasSubscriptionsService {
   }
 
   private async assertMembership(userId: string, organizationId: string) {
+    const actor = RequestContext.access();
+    if (actor?.isSuperAdmin && actor.userId === userId && actor.organizationId === organizationId) return;
     const membership = await this.prisma.organizationMember.findUnique({
       where: { organizationId_userId: { organizationId, userId } },
       select: { id: true },

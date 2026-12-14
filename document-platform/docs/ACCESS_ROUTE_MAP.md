@@ -197,6 +197,23 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/orders/:id` | permission (all) | `store.orders.read` | `OrdersController.getOrder` |
 | POST | `/api/v1/orders/checkout` | permission (all) | `store.orders.read`, `store.cart.use` | `OrdersController.createCheckout` |
 | POST | `/api/v1/orders/verify-razorpay` | permission (all) | `store.orders.read`, `store.cart.use` | `OrdersController.verifyRazorpayPayment` |
+| GET | `/api/v1/platform/apps` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.apps` |
+| GET | `/api/v1/platform/feature-flags` | permission (all) | `platform.feature_flags.read` | `PlatformCatalogController.flagsSnapshot` |
+| GET | `/api/v1/platform/permissions` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.permissions` |
+| GET | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.list` |
+| POST | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.create` | `PlatformTenantsController.create` |
+| GET | `/api/v1/platform/tenants/:id` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.detail` |
+| PATCH | `/api/v1/platform/tenants/:id` | permission (all) | `platform.tenants.update` | `PlatformTenantsController.rename` |
+| GET | `/api/v1/platform/tenants/:id/apps` | permission (all) | `platform.tenant_apps.read` | `PlatformTenantsController.apps` |
+| PUT | `/api/v1/platform/tenants/:id/apps/:appKey` | permission (all) | `platform.tenant_apps.manage` | `PlatformTenantsController.changeApp` |
+| GET | `/api/v1/platform/tenants/:id/ceiling` | permission (all) | `platform.tenant_apps.read` | `PlatformTenantsController.ceiling` |
+| POST | `/api/v1/platform/tenants/:id/delete-request` | permission (all) | `platform.tenants.delete` | `PlatformTenantsController.requestDeletion` |
+| GET | `/api/v1/platform/tenants/:id/members` | permission (all) | `platform.tenant_members.read` | `PlatformTenantsController.members` |
+| GET | `/api/v1/platform/tenants/:id/members/:membershipId/effective-permissions` | permission (all) | `platform.tenant_members.read` | `PlatformTenantsController.memberPermissions` |
+| PUT | `/api/v1/platform/tenants/:id/members/:membershipId/roles` | permission (all) | `platform.tenant_members.manage` | `PlatformTenantsController.changeRoles` |
+| PUT | `/api/v1/platform/tenants/:id/permission-overrides` | permission (all) | `platform.tenant_apps.manage` | `PlatformTenantsController.changeCeiling` |
+| POST | `/api/v1/platform/tenants/:id/reactivate` | permission (all) | `platform.tenants.suspend` | `PlatformTenantsController.reactivate` |
+| POST | `/api/v1/platform/tenants/:id/suspend` | permission (all) | `platform.tenants.suspend` | `PlatformTenantsController.suspend` |
 | GET | `/api/v1/products` | public | — | `ProductsController.getProducts` |
 | POST | `/api/v1/products` | permission (all) | `platform.store.manage` | `ProductsController.createProduct` |
 | GET | `/api/v1/products/:slug` | public | — | `ProductsController.getProductBySlug` |

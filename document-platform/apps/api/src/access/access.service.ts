@@ -112,7 +112,7 @@ export class AccessService {
     if (membership && membership.status !== 'ACTIVE' && !superAdmin && !options.allowInactiveTenant) {
       throw new AccessError('MEMBERSHIP_SUSPENDED');
     }
-    if (tenant && tenant.status !== 'ACTIVE' && !superAdmin && !options.allowInactiveTenant) {
+    if (tenant && tenant.status !== 'ACTIVE' && !options.allowInactiveTenant) {
       throw new AccessError('TENANT_SUSPENDED');
     }
     const usableMembership = membership?.status === 'ACTIVE' ? membership : undefined;
@@ -191,10 +191,10 @@ export class AccessService {
     if (permission.scope === 'PLATFORM') return context.isSuperAdmin || context.platformPermissions.has(key);
     if (!context.organizationId || !context.apps.has(permission.appKey)) return false;
     if (key === 'tenant.api_keys.manage' && !context.apiKeysEnabled) return false;
-    if (context.isSuperAdmin) return true;
-    if (context.memberStatus && context.memberStatus !== 'ACTIVE') return false;
     if (context.tenantStatus && context.tenantStatus !== 'ACTIVE' &&
       key !== 'tenant.billing.read' && key !== 'tenant.billing.manage') return false;
+    if (context.isSuperAdmin) return true;
+    if (context.memberStatus && context.memberStatus !== 'ACTIVE') return false;
     return context.tenantPermissions.has(key);
   }
 
@@ -227,8 +227,8 @@ export class AccessService {
     }
     const tenant = permissions.filter((permission) => permission.scope === 'TENANT');
     if (tenant.length > 0 && !context.organizationId) return 'TENANT_REQUIRED';
-    if (!context.isSuperAdmin && tenant.length > 0) {
-      if (context.memberStatus && context.memberStatus !== 'ACTIVE') return 'MEMBERSHIP_SUSPENDED';
+    if (tenant.length > 0) {
+      if (!context.isSuperAdmin && context.memberStatus && context.memberStatus !== 'ACTIVE') return 'MEMBERSHIP_SUSPENDED';
       if (context.tenantStatus && context.tenantStatus !== 'ACTIVE' &&
         tenant.some(({ key }) => key !== 'tenant.billing.read' && key !== 'tenant.billing.manage')) return 'TENANT_SUSPENDED';
     }

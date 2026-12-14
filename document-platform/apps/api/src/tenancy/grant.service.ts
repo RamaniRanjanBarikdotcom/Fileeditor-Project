@@ -132,11 +132,14 @@ export class GrantService {
     });
   }
 
-  async replaceRoles(requested: AccessContext, membershipId: string, roleIds: readonly string[], expiresAt?: Date | null) {
-    return this.transaction(requested, async (tx, actor, organizationId) => {
+  async replaceRoles(
+    requested: AccessContext, membershipId: string, roleIds: readonly string[], expiresAt?: Date | null,
+    platformTransaction?: { tx: Tx; organizationId: string },
+  ) {
+    const replace = async (tx: Tx, actor: AccessContext, organizationId: string) => {
       const member = await this.member(tx, organizationId, membershipId);
       assertOtherMember(actor, member.userId);
-      this.access.assert('tenant.members.assign_roles', actor);
+      if (!platformTransaction) this.access.assert('tenant.members.assign_roles', actor);
       const affectedRoles = await Promise.all([...new Set(roleIds)].map((id) => this.role(tx, organizationId, id)));
       for (const role of affectedRoles) assertRoleDelegable(actor, role);
       const before = this.effective(actor.ceiling, member);
@@ -161,7 +164,12 @@ export class GrantService {
       await this.finish(tx, actor, organizationId, 'access.member.roles_replaced', 'Membership', member.id,
         grantSnapshot(member), grantSnapshot(changed));
       return changed;
-    });
+    };
+    if (platformTransaction) {
+      this.access.assert('platform.tenant_members.manage', requested);
+      return replace(platformTransaction.tx, requested, platformTransaction.organizationId);
+    }
+    return this.transaction(requested, replace);
   }
 
   async replaceOverrides(requested: AccessContext, membershipId: string, input: readonly MemberOverrideInput[]) {

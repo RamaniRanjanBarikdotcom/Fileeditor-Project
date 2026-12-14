@@ -6,6 +6,7 @@ import { auditRoutePath } from './audit-request';
 import { tap, type Observable } from 'rxjs';
 import { ACCESS_AUDIT, ACCESS_RULE, type AccessRule, type AuditOptions } from '../access/decorators';
 import { RESOLVED_ACCESS_KEYS, type AccessRequest } from '../access/guards/access-request';
+import { RequestContext } from '../access/request-context';
 import { AuditService } from './audit.service';
 
 const writes = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -18,7 +19,7 @@ export class AuditInterceptor implements NestInterceptor {
     if (context.getType() !== 'http') return next.handle();
     const request = context.switchToHttp().getRequest<AccessRequest>();
     const annotation = this.reflector.get<AuditOptions>(ACCESS_AUDIT, context.getHandler());
-    if (!annotation && !writes.has(request.method)) return next.handle();
+    if (!annotation && !writes.has(request.method) && !RequestContext.access()?.isSuperAdmin) return next.handle();
 
     const rule = this.reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, [context.getHandler(), context.getClass()]);
     const permissionKey = (request[RESOLVED_ACCESS_KEYS] ?? (rule?.kind === 'permission' ? rule.keys : []))[0];

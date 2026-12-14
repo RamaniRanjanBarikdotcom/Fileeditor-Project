@@ -13,6 +13,7 @@ import { TenantContextGuard } from './access/guards/tenant-context.guard';
 import { MeModule } from './me/me.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { PlatformModule } from './platform/platform.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { FilesModule } from './files/files.module';
 import { ConversionsModule } from './conversions/conversions.module';
@@ -96,6 +97,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     AuthModule,
     UsersModule,
     TenancyModule,
+    PlatformModule,
     FilesModule,
     ConversionsModule,
     TemplatesModule,

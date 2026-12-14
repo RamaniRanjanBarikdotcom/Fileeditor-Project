@@ -29,7 +29,8 @@ export class TenantContextGuard implements CanActivate {
     if (!user) return true;
     const rule = this.reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, [host.getHandler(), host.getClass()]);
     const controller = this.reflector.get<string>(PATH_METADATA, host.getClass());
-    const accountRoute = controller === 'me' || controller === 'auth';
+    const accountRoute = controller === 'me' || controller === 'auth' ||
+      controller === 'platform' || controller?.startsWith('platform/');
     const allowInactiveTenant = accountRoute ||
       (rule?.kind === 'permission' && rule.keys.length > 0 &&
         rule.keys.every((key) => key === 'tenant.billing.manage' || key === 'tenant.billing.read'));
