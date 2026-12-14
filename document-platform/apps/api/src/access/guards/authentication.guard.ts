@@ -2,6 +2,8 @@ import { Injectable, type ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
+import { AuditService } from '../../audit/audit.service';
+import { auditDenial } from '../../audit/audit-request';
 import { AuthService, REFRESH_COOKIE_NAME } from '../../auth/auth.service';
 import { ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError } from '../errors';
@@ -13,6 +15,7 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
     private readonly auth: AuthService,
+    private readonly audit: AuditService,
   ) {
     super();
   }
@@ -43,7 +46,10 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
       return true;
     } catch (error) {
       const denied = error instanceof AccessError ? error : new AccessError('AUTH_REQUIRED');
-      if (enforcement === 'enforce') throw denied;
+      if (enforcement === 'enforce') {
+        auditDenial(this.audit, denied, request, false);
+        throw denied;
+      }
       request[ACCESS_DENIAL] = denied.accessCode;
       return true;
     } finally {

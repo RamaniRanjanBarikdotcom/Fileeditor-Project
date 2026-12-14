@@ -1,4 +1,4 @@
-import { Public, RequirePermission } from '../access/decorators';
+import { Audit, Public, RequirePermission } from '../access/decorators';
 import {
   BadRequestException,
   Body,
@@ -232,6 +232,7 @@ export class InvoicingController {
   }
 
   @RequirePermission('invoice.contacts.export')
+  @Audit({ action: 'invoice.contacts.export' })
   @Get('contacts/export')
   async exportContacts(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     return csvFile(res, await this.contacts.exportCsv(req.user.orgId), 'contacts.csv');
@@ -283,6 +284,7 @@ export class InvoicingController {
   }
 
   @RequirePermission('invoice.items.export')
+  @Audit({ action: 'invoice.items.export' })
   @Get('items/export')
   async exportItems(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     return csvFile(res, await this.items.exportCsv(req.user.orgId), 'products.csv');
@@ -415,6 +417,7 @@ export class DocumentsController {
   }
 
   @RequirePermission('invoice.documents.read')
+  @Audit({ action: 'invoice.documents.pdf_read' })
   @Get(':id/pdf')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async pdf(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
@@ -425,6 +428,7 @@ export class DocumentsController {
 
   /** Signed link to the archived legal copy (with its SHA-256). */
   @RequirePermission('invoice.documents.read')
+  @Audit({ action: 'invoice.documents.original_read' })
   @Get(':id/original')
   async original(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return ok(await this.documents.originalPdfUrl(req.user.userId, req.user.orgId, id));
@@ -482,6 +486,7 @@ export class PublicInvoicesController {
   }
 
   @Public()
+  @Audit({ action: 'invoice.share.pdf_read' })
   @Get(':token/pdf')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async pdf(@Param('token') token: string, @Res({ passthrough: true }) res: Response) {

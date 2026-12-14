@@ -21,13 +21,18 @@ export class BlogLogsService {
         orderBy: { createdAt: 'desc' },
         skip: Math.max(0, offset),
         take: safeLimit,
-        include: { user: { select: { firstName: true, lastName: true, email: true } } },
       }),
       this.prisma.auditLog.count({ where }),
     ]);
+    const participants = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(items.flatMap(({ userId }) => userId ? [userId] : []))] } },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    });
+    const userById = new Map(participants.map(({ id, ...details }) => [id, details]));
     return {
       items: items.map((item) => ({
         ...item,
+        user: item.userId ? userById.get(item.userId) ?? null : null,
         level: /FAILED|ERROR|REJECTED/i.test(item.action) ? 'error' : 'info',
         category: item.resourceType || 'Blog Studio',
         message: item.action

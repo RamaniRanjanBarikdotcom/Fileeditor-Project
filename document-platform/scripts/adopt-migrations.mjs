@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 import { loadEnvFile } from 'node:process';
 import { spawnSync } from 'node:child_process';
-import { readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,7 +49,8 @@ function runPrisma(args, options = {}) {
     cwd: apiDirectory,
     env: process.env,
     encoding: 'utf8',
-    stdio: options.capture ? 'pipe' : 'inherit',
+    input: options.input,
+    stdio: options.input === undefined ? (options.capture ? 'pipe' : 'inherit') : ['pipe', 'inherit', 'inherit'],
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
@@ -112,6 +113,17 @@ try {
   console.log(
     `${dryRun ? 'Would adopt' : 'Adopting'} ${migrationNames.length} migrations on an identical schema.`,
   );
+  // Prisma's schema comparison cannot see triggers, policies, or functions.
+  // Apply the idempotent SQL marked for adoption before recording the history.
+  const unmanagedSql = (await Promise.all(migrationNames.map(async (name) => {
+    const sql = await readFile(join(migrationsDirectory, name, 'migration.sql'), 'utf8');
+    return [...sql.matchAll(/^-- BEGIN ADOPTION SQL\r?\n([\s\S]*?)^-- END ADOPTION SQL\r?$/gm)].map((match) => match[1]);
+  }))).flat();
+  if (!dryRun && unmanagedSql.length) {
+    runPrisma(['db', 'execute', '--stdin', '--schema', schemaPath], {
+      input: `BEGIN;\n${unmanagedSql.join('\n')}\nCOMMIT;\n`,
+    });
+  }
   for (const migrationName of migrationNames) {
     console.log(`  ${dryRun ? 'would mark' : 'marking'} ${migrationName}`);
     if (!dryRun) runPrisma(['migrate', 'resolve', '--applied', migrationName]);

@@ -1,24 +1,23 @@
-import { Injectable, Logger, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { getPermission, type PermissionKey } from '@docconv/app-registry';
-import { PrismaService } from '../../common/prisma.service';
+import { auditDenial } from '../../audit/audit-request';
+import { AuditService } from '../../audit/audit.service';
 import { AccessService } from '../access.service';
 import { ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError, type AccessErrorCode } from '../errors';
 import { RequestContext } from '../request-context';
-import { ACCESS_DENIAL, AUTHENTICATED_PRINCIPAL, getEnforcement, type AccessRequest } from './access-request';
+import { ACCESS_DENIAL, AUTHENTICATED_PRINCIPAL, RESOLVED_ACCESS_KEYS, getEnforcement, type AccessRequest } from './access-request';
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
-  private readonly logger = new Logger(PermissionGuard.name);
-
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
     private readonly access: AccessService,
     private readonly moduleRef: ModuleRef,
-    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
   ) {}
 
   async canActivate(host: ExecutionContext): Promise<boolean> {
@@ -52,6 +51,7 @@ export class PermissionGuard implements CanActivate {
       keys = rule.keys;
     }
     if (keys.length === 0) return deny('ROUTE_HAS_NO_ACCESS_RULE');
+    request[RESOLVED_ACCESS_KEYS] = keys;
     const results = keys.map((permission) => ({ permission, allowed: this.access.can(permission, context) }));
     const failed = results.filter((result) => !result.allowed).map((result) => result.permission);
     if (rule.kind === 'permission' && rule.mode === 'any' ? failed.length < keys.length : failed.length === 0) {
@@ -63,37 +63,12 @@ export class PermissionGuard implements CanActivate {
     return deny(this.access.reasonFor(context, failed), failed[0]);
   }
 
-  private async deny(
+  private deny(
     host: ExecutionContext, enforcement: 'shadow' | 'enforce', code: AccessErrorCode, permission?: PermissionKey,
-  ): Promise<boolean> {
-    const request = host.switchToHttp().getRequest<AccessRequest>();
-    const store = RequestContext.get();
-    const context = store?.access;
-    const principal = request[AUTHENTICATED_PRINCIPAL];
-    const path: unknown = request.route?.path;
-    try {
-      await this.prisma.auditLog.create({
-        data: {
-          action: 'access.denied',
-          // Use only verified account and tenant records for foreign keys.
-          userId: context?.userId ?? principal?.userId,
-          organizationId: context?.organizationId,
-          ipAddress: store?.ip,
-          userAgent: store?.userAgent,
-          metadataJson: {
-            code,
-            shadow: enforcement === 'shadow',
-            method: request.method,
-            path: typeof path === 'string' ? path : host.getHandler().name,
-            ...(store?.requestId && { requestId: store.requestId }),
-            ...(permission && { permission }),
-          },
-        },
-      });
-    } catch {
-      this.logger.error({ requestId: store?.requestId, code }, 'Could not persist the access denial');
-    }
+  ): boolean {
+    const error = new AccessError(code, permission);
+    auditDenial(this.audit, error, host.switchToHttp().getRequest<AccessRequest>(), enforcement === 'shadow');
     if (enforcement === 'shadow') return true;
-    throw new AccessError(code, permission);
+    throw error;
   }
 }

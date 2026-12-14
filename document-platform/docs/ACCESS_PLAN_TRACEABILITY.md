@@ -21,7 +21,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-204 | Run every unit and live suite with `ACCESS_ENFORCEMENT=shadow`. Every shadow denial must be explained: either a wrong decorator/default (fix it) or a real gap in the old checks (record it in the ledger, then fix). Target: zero unexplained denials. | 18 | ACC-204 | Root CI workflow, shadow audit report | [Hosted shadow gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49140964882), all suites passed and four explained denials | VERIFIED |
 | ACC-205 | Replace the `platformRole === ADMIN` checks with `platform.limits.bypass`; decorate the two `@PlatformRoles` routes with platform permissions. | 18 | ACC-205 | Conversion, tools, and blog quota services | Tool bypass unit test, quota grant/revoke HTTP suite 8/8, full suite 236/236 | VERIFIED |
 | ACC-206 | Default `ACCESS_ENFORCEMENT=enforce`. Remove the legacy role checks: `BlogStudioPermissionGuard` usage, `assertCanWrite`/`assertCanManage` calls in invoicing, role logic in `MemoryAccessService`. | 18 | ACC-206 | API guards and service authorization, Compose, CI | [Hosted enforce gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) passed the full gate, 237/237 unit and 60/60 integration | VERIFIED |
-| ACC-301 | Migration M2 (audit v2 + append-only trigger); `AuditService`, `AuditInterceptor`, buffered writer, redaction; move existing auth audit calls. | 18 | ACC-301 | — | — | PLANNED |
+| ACC-301 | Migration M2 (audit v2 + append-only trigger); `AuditService`, `AuditInterceptor`, buffered writer, redaction; move existing auth audit calls. | 18 | ACC-301 | Audit module, M2 migration, auth and guard audit writers | Audit unit 6/6, loopback HTTP 27/27, migration and rollback checks, full suite 243/243 | VERIFIED |
 | ACC-302 | `GrantService` with rules T1–T9 (section 8.2) and cascade (section 8.4). | 18 | ACC-302 | — | — | PLANNED |
 | ACC-303 | Tenant admin API (section 14.2) except invites. | 18 | ACC-303 | — | — | PLANNED |
 | ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | — | — | PLANNED |
@@ -311,7 +311,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | — | — | PLANNED |
 | E2E-12 | A user loses `invoice.documents.issue` → their auto-issuing recurring profile is paused with `CREATOR_LOST_ACCESS`. | 19.2 | ACC-306 | — | — | PLANNED |
 | E2E-13 | Force sign-out → the old access token gets 401 `SESSION_REVOKED`. | 19.2 | ACC-403 | — | — | PLANNED |
-| E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | — | — | PLANNED |
+| E2E-14 | `UPDATE audit_logs …` raises an error; DELETE outside the retention job raises an error. | 19.2 | ACC-301 | M2 trigger, migration harness | `corepack pnpm test:migrations` raises append-only errors for UPDATE and ordinary DELETE on fresh and adopted databases | VERIFIED |
 | E2E-15 | A `tools.run.<slug>` permission removed from a member → that server tool returns 403; anonymous use of an anonymous-enabled tool still works. | 19.2 | ACC-206 | `access-enforcement.e2e.test.cjs` | [Hosted enforce gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) verifies the named enforce-mode case | VERIFIED |
 | E2E-16 | Phase 6: with RLS on, a raw query without tenant context returns 0 rows from `inv_documents`. | 19.2 | ACC-603 | — | — | PLANNED |
 | SEC-01 | Deny by default; the route coverage test runs in CI. | 20 | ACC-203 | API route coverage and permission guard | Startup and CI detect missing rules, enforce guard tests and 214-route map | VERIFIED |
@@ -322,7 +322,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | SEC-06 | Every HIGH-risk permission route has an e2e test for allow and deny. | 20 | ACC-206 | `access-enforcement.e2e.test.cjs` | Phase 2 HTTP verifies invoice void allow and deny. The checklist remains open for the remaining existing and new HIGH-risk endpoints. | IMPLEMENTED |
 | SEC-07 | Delegation rules T1–T9 and P1–P5 have tests for both outcomes. | 20 | ACC-302 / ACC-403 | — | — | PLANNED |
 | SEC-08 | Impersonation is time-limited, needs a reason, has no refresh token, blocks sensitive actions and is visible in the tenant's audit log. | 20 | ACC-405 | — | — | PLANNED |
-| SEC-09 | Audit logs are append-only and contain no secrets (redaction tests). | 20 | ACC-301 | — | — | PLANNED |
+| SEC-09 | Audit logs are append-only and contain no secrets (redaction tests). | 20 | ACC-301 | Audit redaction, writer and M2 trigger | Redaction tests and PostgreSQL append-only tests passed. Database role isolation is covered by ACC-603. | VERIFIED |
 | SEC-10 | Invite tokens are stored hashed, expire, are single-use and rate-limited. | 20 | ACC-304 | — | — | PLANNED |
 | SEC-11 | Admin and invite endpoints are rate-limited (existing `ThrottlerModule`; add a stricter named throttler for `/tenant/invites` and `/platform/*` writes). | 20 | ACC-304 / ACC-401 | — | — | PLANNED |
 | SEC-12 | Ownership transfer requires the current password. | 20 | ACC-303 | — | — | PLANNED |

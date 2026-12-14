@@ -316,7 +316,6 @@ model User {
   conversionPresets       ConversionPreset[]
   apiKeys                 ApiKey[]
   usageRecords            UsageRecord[]
-  auditLogs               AuditLog[]
   orders                  Order[]
   cart                    Cart?
   entitlements            Entitlement[]
@@ -435,7 +434,6 @@ model Organization {
   conversionPresets       ConversionPreset[]
   apiKeys                 ApiKey[]
   usageRecords            UsageRecord[]
-  auditLogs               AuditLog[]
   quotaReservations       QuotaReservation[]
   aiProjects              AiProject[]
   aiConversations         AiConversation[]
@@ -1634,24 +1632,38 @@ model UsageRecord {
 }
 
 model AuditLog {
-  id             String   @id @default(uuid())
-  organizationId String?  @map("organization_id")
-  userId         String?  @map("user_id")
-  action         String
-  resourceType   String?  @map("resource_type")
-  resourceId     String?  @map("resource_id")
-  ipAddress      String?  @map("ip_address")
-  userAgent      String?  @map("user_agent")
-  metadataJson   Json?    @map("metadata_json")
-  createdAt      DateTime @default(now()) @map("created_at")
-
-  organization Organization? @relation(fields: [organizationId], references: [id])
-  user         User?         @relation(fields: [userId], references: [id])
+  id                 String         @id @default(uuid())
+  category           AuditCategory  @default(ACTIVITY)
+  action             String
+  outcome            AuditOutcome   @default(ALLOWED)
+  organizationId     String?        @map("organization_id")
+  userId             String?        @map("user_id")
+  actorType          AuditActorType @default(USER) @map("actor_type")
+  impersonatorUserId String?        @map("impersonator_user_id")
+  permissionKey      String?        @map("permission_key") @db.VarChar(120)
+  appKey             String?        @map("app_key") @db.VarChar(40)
+  resourceType       String?        @map("resource_type")
+  resourceId         String?        @map("resource_id")
+  requestId          String?        @map("request_id")
+  httpMethod         String?        @map("http_method") @db.VarChar(8)
+  path               String?
+  statusCode         Int?           @map("status_code")
+  ipAddress          String?        @map("ip_address")
+  userAgent          String?        @map("user_agent")
+  beforeJson         Json?          @map("before_json")
+  afterJson          Json?          @map("after_json")
+  metadataJson       Json?          @map("metadata_json")
+  createdAt          DateTime       @default(now()) @map("created_at")
 
   @@index([organizationId])
   @@index([userId])
   @@index([action])
   @@index([createdAt])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([outcome, createdAt(sort: Desc)])
+  @@index([appKey, createdAt(sort: Desc)])
   @@map("audit_logs")
 }
 

@@ -17,7 +17,7 @@ const accessErrors = {
 export type AccessErrorCode = keyof typeof accessErrors;
 
 export class AccessError extends HttpException {
-  constructor(readonly accessCode: AccessErrorCode, permission?: PermissionKey) {
+  constructor(readonly accessCode: AccessErrorCode, readonly permission?: PermissionKey) {
     const [statusCode, message] = accessErrors[accessCode];
     super({ statusCode, code: accessCode, message, ...(permission && { permission }) }, statusCode);
   }

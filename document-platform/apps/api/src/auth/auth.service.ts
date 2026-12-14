@@ -15,7 +15,8 @@ import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { TenantAppsService } from '../access/tenant-apps.service';
 import { AccessError } from '../access/errors';
-import { PlatformRole, SubscriptionStatus, UserStatus } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { PlatformRole, SubscriptionStatus, UserStatus, type Prisma } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
@@ -117,6 +118,7 @@ export class AuthService {
     private readonly email: TransactionalEmailService,
     private readonly redis: RedisService,
     private readonly tenantApps: TenantAppsService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -191,6 +193,7 @@ export class AuthService {
       .digest('hex')}`;
     const failures = Number((await this.redis.get(failureKey).catch(() => null)) || 0);
     if (failures >= LOGIN_FAILURE_LIMIT) {
+      await this.audit.record({ category: 'SECURITY', action: 'auth.login.locked_out', outcome: 'DENIED', statusCode: 429 });
       throw new HttpException(
         'Too many failed sign-in attempts. Try again in 15 minutes or reset your password.',
         HttpStatus.TOO_MANY_REQUESTS,
@@ -215,12 +218,20 @@ export class AuthService {
     );
     if (!user || user.status !== UserStatus.ACTIVE || !isPasswordValid) {
       await this.redis.incrWithTtl(failureKey, LOGIN_LOCKOUT_SECONDS).catch(() => undefined);
+      await this.audit.record({
+        category: 'SECURITY', action: 'auth.login.failed', outcome: 'DENIED', statusCode: 401, userId: user?.id,
+      });
       throw new UnauthorizedException('Invalid email or password.');
     }
     await this.redis.del(failureKey).catch(() => undefined);
 
     const orgId = user.memberships[0]?.organizationId;
-    return this.createAuthSession(user, orgId, meta);
+    const tokens = await this.createAuthSession(user, orgId, meta);
+    await this.audit.record({
+      category: 'SECURITY', action: 'auth.login.succeeded', userId: user.id, organizationId: orgId,
+      ...(user.isSuperAdmin && { actorType: 'SUPER_ADMIN' }),
+    });
+    return tokens;
   }
 
   /**
@@ -259,11 +270,7 @@ export class AuthService {
       // A replay invalidates only the affected device/token family. Return a
       // sentinel instead of throwing here so the revocation transaction commits.
       if (session.revokedAt) {
-        await tx.refreshSession.updateMany({
-          where: { familyId: session.familyId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-        return { replayDetected: true as const };
+        return this.terminateReplayedFamily(tx, session);
       }
 
       if (session.expiresAt < new Date()) {
@@ -281,11 +288,7 @@ export class AuthService {
         data: { revokedAt: new Date() },
       });
       if (claimed.count !== 1) {
-        await tx.refreshSession.updateMany({
-          where: { familyId: session.familyId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-        return { replayDetected: true as const };
+        return this.terminateReplayedFamily(tx, session);
       }
 
       const orgId = session.user.memberships[0]?.organizationId;
@@ -305,6 +308,21 @@ export class AuthService {
       );
     }
     return outcome.tokens;
+  }
+
+  private async terminateReplayedFamily(
+    tx: Prisma.TransactionClient,
+    session: { familyId: string; userId: string; activeOrganizationId: string | null },
+  ) {
+    await tx.refreshSession.updateMany({
+      where: { familyId: session.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.audit.record({
+      category: 'SECURITY', action: 'auth.refresh.replay', outcome: 'DENIED', statusCode: 401,
+      userId: session.userId, organizationId: session.activeOrganizationId,
+    }, tx);
+    return { replayDetected: true as const };
   }
 
   async validateRefreshSession(rawToken: string) {
@@ -376,6 +394,7 @@ export class AuthService {
     });
 
     await this.email.sendPasswordReset(user.email, rawToken);
+    await this.audit.record({ category: 'SECURITY', action: 'auth.password_reset.requested', userId: user.id });
     return { success: true };
   }
 
@@ -396,21 +415,22 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: resetToken.userId },
-        data: { passwordHash },
-      }),
-      this.prisma.passwordResetToken.update({
-        where: { id: resetToken.id },
-        data: { usedAt: new Date() },
-      }),
-      // Revoke all active sessions for security
-      this.prisma.refreshSession.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('Invalid or expired password reset token.');
+      await tx.user.update({ where: { id: resetToken.userId }, data: { passwordHash } });
+      await tx.refreshSession.updateMany({
         where: { userId: resetToken.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+        data: { revokedAt: now },
+      });
+      await this.audit.record({
+        category: 'SECURITY', action: 'auth.password_reset.completed', userId: resetToken.userId,
+      }, tx);
+    });
 
     return { success: true };
   }

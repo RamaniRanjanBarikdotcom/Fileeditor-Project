@@ -6,6 +6,7 @@ import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 
 import { PrismaModule } from './common/prisma.module';
 import { AccessModule } from './access/access.module';
+import { AuditModule } from './audit/audit.module';
 import { AuthenticationGuard } from './access/guards/authentication.guard';
 import { PermissionGuard } from './access/guards/permission.guard';
 import { TenantContextGuard } from './access/guards/tenant-context.guard';
@@ -79,6 +80,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     // ─── Database ───────────────────────────────────────────
     PrismaModule,
     AccessModule,
+    AuditModule,
     DiscoveryModule,
     MeModule,
 

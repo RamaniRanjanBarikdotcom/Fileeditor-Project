@@ -128,7 +128,7 @@ export class CatalogSyncService implements OnModuleInit {
     }
     await this.writeTemplate(tx, 'PLATFORM', 'support', SUPPORT_KEYS);
     await tx.auditLog.create({
-      data: { action: 'ACCESS_CATALOG_SYNCED', metadataJson: { manifestHash: MANIFEST_HASH, added, deprecated: newlyDeprecated } },
+      data: { category: 'SYSTEM', actorType: 'SYSTEM', action: 'ACCESS_CATALOG_SYNCED', metadataJson: { manifestHash: MANIFEST_HASH, added, deprecated: newlyDeprecated } },
     });
   }
 

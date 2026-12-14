@@ -64,6 +64,8 @@ async function main() {
       await tx.auditLog.create({
         data: {
           userId: user.id,
+          category: 'SECURITY', actorType: 'SYSTEM',
+          beforeJson: { isSuperAdmin: !enabled }, afterJson: { isSuperAdmin: enabled },
           action: enabled ? 'access.super_admin.granted' : 'access.super_admin.revoked',
           resourceType: 'User',
           resourceId: user.id,

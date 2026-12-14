@@ -1987,3 +1987,16 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The [hosted enforce gate](https://
 Status: `VERIFIED` (2026-12-14 Asia/Kolkata). ACC-201 through ACC-206 are verified. The [Phase 2 draft pull request](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/3) has evidence for both modes. The [enforce verification](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) passed install, lint, typecheck, production build, unit tests (237/237), visual (1/1), production audit (zero findings), migration fixtures, integration (60/60), baseline conversions (7/7), memory (8/8), queue-disabled startup (1/1), and both smoke conversions. The local Compose fixture configuration passed `docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.ci.yml config --quiet`.
 
 All 214 handlers have access rules. The enforcement suite proves read-only invoice and inventory access for a viewer, owner/admin settings and void permissions, the existing Blog Studio editor default, four scoped 404 responses, public-link suspension, preserved 402 responses, and server tool permission denial with anonymous usage still available.
+
+### ACC-301 — Add immutable audit events and a buffered writer
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§6.4–6.5, 12.1–12.5, 18, and 19. The Phase 2 gate is verified.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- M2 adds typed audit context, preserves historic denial information, removes user and tenant foreign keys, and blocks updates and ordinary deletes. Adoption applies the trigger SQL that a Prisma schema diff cannot see.
+- Synchronous audit writes support the caller's transaction. The buffered worker uses stable event IDs across retries and logs the redacted batch after its third failure. Route activity and denials capture the route template and only explicitly selected body fields. Login, lockout, refresh replay, and password reset write security events.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (136/136), and `corepack pnpm test` (243/243): passed. Six new audit unit cases cover redaction, request context, explicit captures, retry, buffering and shutdown.
+- `corepack pnpm test:migrations` passed for fresh, adopted, and legacy backfill databases. It proved historical denial migration, append-only errors, the limited retention exception, and rollback of an ACCESS event in its caller's transaction.
+- Applied M2 only to the isolated loopback database, then ran the audit, API contracts, and access HTTP suites (27/27). Grouped audit counts confirmed login and refresh replay in SECURITY and authorization refusal in DENIED.
+- Retention is addressed by ACC-601 and database role isolation by ACC-603. Revisit range partitioning around 50 million audit rows.

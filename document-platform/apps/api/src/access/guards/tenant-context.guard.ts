@@ -3,6 +3,8 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
+import { AuditService } from '../../audit/audit.service';
+import { auditDenial } from '../../audit/audit-request';
 import { AccessService } from '../access.service';
 import { ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError } from '../errors';
@@ -15,6 +17,7 @@ export class TenantContextGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
     private readonly access: AccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async canActivate(host: ExecutionContext): Promise<boolean> {
@@ -47,7 +50,10 @@ export class TenantContextGuard implements CanActivate {
       );
       return true;
     } catch (error) {
-      if (enforcement === 'enforce') throw error;
+      if (enforcement === 'enforce') {
+        if (error instanceof AccessError) auditDenial(this.audit, error, request, false);
+        throw error;
+      }
       request[ACCESS_DENIAL] = error instanceof AccessError ? error.accessCode : 'PERMISSION_DENIED';
       return true;
     }

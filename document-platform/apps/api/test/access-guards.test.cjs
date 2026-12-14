@@ -32,10 +32,10 @@ async function fixture({ mode = 'enforce', decorator, access = context, req = {}
     switchToHttp: () => ({ getRequest: () => request, getResponse: () => reply }),
   };
   const writes = [];
-  const prisma = { auditLog: { create: async ({ data }) => { writes.push(data); } } };
+  const audit = { enqueue: (data) => { writes.push(data); } };
   const config = new ConfigService({ ACCESS_ENFORCEMENT: mode });
   const reflector = new Reflector();
-  const guard = new PermissionGuard(reflector, config, new AccessService(), {}, prisma);
+  const guard = new PermissionGuard(reflector, config, new AccessService(), {}, audit);
   let result;
   RequestContext.middleware(request, reply, () => {
     RequestContext.get().access = access;

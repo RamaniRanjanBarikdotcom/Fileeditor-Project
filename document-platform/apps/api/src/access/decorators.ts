@@ -37,6 +37,11 @@ export const RequireAnyPermission = (...keys: PermissionKey[]) =>
 export const PermissionFrom = (resolver: Type<PermissionResolver>, options: { optionalAuth?: boolean } = {}) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'dynamic', resolver, ...options });
 
-export const Audit = (options: {
-  action: string; resourceType?: string; resourceParam?: string; capture?: readonly string[];
-}) => SetMetadata(ACCESS_AUDIT, options);
+export interface AuditOptions {
+  action: string;
+  resourceType?: string;
+  resourceParam?: string;
+  capture?: readonly string[];
+}
+
+export const Audit = (options: AuditOptions) => SetMetadata(ACCESS_AUDIT, options);

@@ -81,6 +81,43 @@ async function assertReady(url) {
   }
 }
 
+async function checkAuditStorage(url) {
+  const client = new PrismaClient({ datasourceUrl: url });
+  try {
+    const { AuditService } = requireFromApi('./dist/audit/audit.service.js');
+    const audit = new AuditService(client);
+    const original = await client.auditLog.create({
+      data: {
+        category: 'ACCESS', action: 'fixture.immutable', organizationId: 'removed-fixture-tenant',
+        userId: 'removed-fixture-user', beforeJson: { active: true }, afterJson: { active: false },
+      },
+    });
+    await assert.rejects(client.auditLog.update({
+      where: { id: original.id }, data: { action: 'fixture.changed' },
+    }), /audit_logs is append-only/);
+    await assert.rejects(client.auditLog.delete({ where: { id: original.id } }), /audit_logs is append-only/);
+
+    await assert.rejects(client.$transaction(async (tx) => {
+      await audit.record({
+        category: 'ACCESS', action: 'fixture.rolled_back', beforeJson: { count: 1 }, afterJson: { count: 2 },
+      }, tx);
+      assert.equal(await tx.auditLog.count({ where: { action: 'fixture.rolled_back' } }), 1);
+      throw new Error('rollback-fixture');
+    }), /rollback-fixture/);
+    assert.equal(await client.auditLog.count({ where: { action: 'fixture.rolled_back' } }), 0);
+
+    await client.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL app.audit_retention = 'on'`;
+      await tx.auditLog.delete({ where: { id: original.id } });
+    });
+    assert.equal(await client.auditLog.count({ where: { id: original.id } }), 0);
+    const other = await client.auditLog.create({ data: { action: 'fixture.protected' } });
+    await assert.rejects(client.auditLog.delete({ where: { id: other.id } }), /audit_logs is append-only/);
+  } finally {
+    await client.$disconnect();
+  }
+}
+
 async function checkAccessCatalog(client) {
   const { CatalogSyncService } = requireFromApi('./dist/access/catalog-sync.service.js');
   const { TenantAppsService } = requireFromApi('./dist/access/tenant-apps.service.js');
@@ -285,7 +322,18 @@ async function checkAccessBackfill(url) {
         VALUES (${id}, 'fixture', ${id}, ${orgRole}::"OrgRole")
       `;
     }
+    await client.$executeRaw`
+      INSERT INTO audit_logs (id, organization_id, user_id, action, metadata_json)
+      VALUES ('fixture-shadow-denial', 'fixture', 'member', 'access.denied',
+        '{"shadow":true,"method":"GET","path":"/api/v1/fixture","permission":"invoice.documents.issue"}'::jsonb)
+    `;
     run(prismaBin, ['migrate', 'deploy', '--schema', schemaPath], url);
+    const oldDenial = await client.auditLog.findUniqueOrThrow({ where: { id: 'fixture-shadow-denial' } });
+    assert.equal(oldDenial.category, 'DENIED');
+    assert.equal(oldDenial.outcome, 'DENIED');
+    assert.equal(oldDenial.httpMethod, 'GET');
+    assert.equal(oldDenial.path, '/api/v1/fixture');
+    assert.equal(oldDenial.permissionKey, 'invoice.documents.issue');
     const templates = await client.$queryRaw`
       SELECT key, scope::text, bundle::text FROM roles
       WHERE organization_id IS NULL AND is_system ORDER BY key
@@ -350,6 +398,7 @@ try {
     freshUrl,
   );
   await assertReady(freshUrl);
+  await checkAuditStorage(freshUrl);
 
   await createDatabase(adoptedName);
   const adoptedUrl = databaseUrl(adoptedName);
@@ -363,9 +412,10 @@ try {
   run(process.execPath, ['scripts/adopt-migrations.mjs', '--confirm-backup'], adoptedUrl);
   run(prismaBin, ['migrate', 'deploy', '--schema', 'apps/api/prisma/schema.prisma'], adoptedUrl);
   await assertReady(adoptedUrl);
+  await checkAuditStorage(adoptedUrl);
   await createDatabase(backfillName);
   await checkAccessBackfill(databaseUrl(backfillName));
-  console.log('Fresh and adopted database migrations, access backfill, catalog sync, access evaluation and super-admin management passed.');
+  console.log('Fresh and adopted database migrations, access backfill, catalog sync, access evaluation, super-admin management and audit immutability passed.');
 } finally {
   await dropDatabase(freshName).catch(() => undefined);
   await dropDatabase(adoptedName).catch(() => undefined);
