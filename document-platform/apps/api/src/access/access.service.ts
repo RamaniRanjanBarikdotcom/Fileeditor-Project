@@ -274,7 +274,7 @@ export class AccessService {
   }
 
   async explain(userId: string, organizationId: string) {
-    const { context, roles, overrides } = await this.load(userId, organizationId, {}, false);
+    const { context, roles, overrides } = await this.load(userId, organizationId, { allowInactiveTenant: true }, false);
     const effects = new Map(overrides.map(({ permissionKey, effect }) => [permissionKey, effect]));
     return [...ALL_PERMISSIONS.values()].filter((permission) => permission.scope === 'TENANT').map((permission) => {
       const key = permission.key as PermissionKey;

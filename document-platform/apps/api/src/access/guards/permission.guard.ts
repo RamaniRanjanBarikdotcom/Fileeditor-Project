@@ -5,7 +5,7 @@ import { getPermission, type PermissionKey } from '@docconv/app-registry';
 import { auditDenial } from '../../audit/audit-request';
 import { AuditService } from '../../audit/audit.service';
 import { AccessService } from '../access.service';
-import { ACCESS_RULE, type AccessRule } from '../decorators';
+import { ACCESS_OTHER_MEMBER, ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError, type AccessErrorCode } from '../errors';
 import { RequestContext } from '../request-context';
 import { ACCESS_DENIAL, AUTHENTICATED_PRINCIPAL, RESOLVED_ACCESS_KEYS, getEnforcement, type AccessRequest } from './access-request';
@@ -34,6 +34,10 @@ export class PermissionGuard implements CanActivate {
     if (rule.kind === 'public') return true;
     if ('optionalAuth' in rule && rule.optionalAuth && !request[AUTHENTICATED_PRINCIPAL]) return true;
     if (!context) return deny('AUTH_REQUIRED');
+    if (this.reflector.get<boolean>(ACCESS_OTHER_MEMBER, host.getHandler()) && !context.isSuperAdmin &&
+        context.membershipId && request.params.membershipId === context.membershipId) {
+      return deny('SELF_ASSIGNMENT_FORBIDDEN');
+    }
     if (rule.kind === 'authenticated') {
       return context.impersonation && !rule.allowDuringImpersonation ? deny('IMPERSONATION_BLOCKED') : true;
     }

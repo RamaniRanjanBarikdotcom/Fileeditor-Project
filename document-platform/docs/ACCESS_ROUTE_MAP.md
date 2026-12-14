@@ -188,6 +188,7 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/licenses/my-licenses` | permission (all) | `store.licenses.read` | `LicensesController.getMyLicenses` |
 | POST | `/api/v1/licenses/validate` | public | — | `LicensesController.validate` |
 | GET | `/api/v1/me/access` | authenticated | — | `MeController.getAccess` |
+| GET | `/api/v1/me/activity` | authenticated | — | `MeController.activity` |
 | GET | `/api/v1/me/tenants` | authenticated | — | `MeController.listTenants` |
 | GET | `/api/v1/orders` | permission (all) | `store.orders.read` | `OrdersController.getMyOrders` |
 | GET | `/api/v1/orders/:id` | permission (all) | `store.orders.read` | `OrdersController.getOrder` |
@@ -204,6 +205,28 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | POST | `/api/v1/saas/:productSlug/portal` | permission (all) | `tenant.billing.manage` | `SaasPlansController.portal` |
 | POST | `/api/v1/saas/:productSlug/resume` | permission (all) | `tenant.billing.manage` | `SaasPlansController.resume` |
 | GET | `/api/v1/saas/:productSlug/subscription` | permission (all) | `tenant.billing.read` | `SaasPlansController.subscription` |
+| GET | `/api/v1/tenant` | permission (all) | `tenant.settings.read` | `TenantController.settings` |
+| PATCH | `/api/v1/tenant` | permission (all) | `tenant.settings.update` | `TenantController.update` |
+| GET | `/api/v1/tenant/apps` | permission (all) | `tenant.apps.read` | `TenantController.apps` |
+| GET | `/api/v1/tenant/audit-logs` | permission (all) | `tenant.audit.read` | `TenantController.auditLogs` |
+| GET | `/api/v1/tenant/audit-logs/export` | permission (all) | `tenant.audit.export` | `TenantController.exportLogs` |
+| POST | `/api/v1/tenant/delete-request` | permission (all) | `tenant.delete` | `TenantController.requestDeletion` |
+| POST | `/api/v1/tenant/leave` | authenticated, impersonation blocked | — | `TenantController.leave` |
+| GET | `/api/v1/tenant/members` | permission (all) | `tenant.members.read` | `TenantController.members` |
+| DELETE | `/api/v1/tenant/members/:membershipId` | permission (all) | `tenant.members.remove` | `TenantController.remove` |
+| GET | `/api/v1/tenant/members/:membershipId` | permission (all) | `tenant.members.read` | `TenantController.member` |
+| GET | `/api/v1/tenant/members/:membershipId/effective-permissions` | permission (all) | `tenant.members.read` | `TenantController.effectivePermissions` |
+| GET | `/api/v1/tenant/members/:membershipId/grants` | permission (all) | `tenant.members.assign_roles` | `TenantController.memberGrants` |
+| PUT | `/api/v1/tenant/members/:membershipId/overrides` | permission (all) | `tenant.members.assign_roles` | `TenantController.changeOverrides` |
+| POST | `/api/v1/tenant/members/:membershipId/reactivate` | permission (all) | `tenant.members.suspend` | `TenantController.reactivate` |
+| PUT | `/api/v1/tenant/members/:membershipId/roles` | permission (all) | `tenant.members.assign_roles` | `TenantController.changeRoles` |
+| POST | `/api/v1/tenant/members/:membershipId/suspend` | permission (all) | `tenant.members.suspend` | `TenantController.suspend` |
+| POST | `/api/v1/tenant/ownership-transfer` | permission (all) | `tenant.ownership.transfer` | `TenantController.transfer` |
+| GET | `/api/v1/tenant/permissions` | permission (all) | `tenant.roles.read` | `TenantController.permissions` |
+| GET | `/api/v1/tenant/roles` | permission (all) | `tenant.roles.read` | `TenantController.roles` |
+| POST | `/api/v1/tenant/roles` | permission (all) | `tenant.roles.manage` | `TenantController.createRole` |
+| DELETE | `/api/v1/tenant/roles/:id` | permission (all) | `tenant.roles.manage` | `TenantController.deleteRole` |
+| PATCH | `/api/v1/tenant/roles/:id` | permission (all) | `tenant.roles.manage` | `TenantController.editRole` |
 | GET | `/api/v1/tools` | public | — | `ToolsController.getTools` |
 | GET | `/api/v1/tools/:slug` | public | — | `ToolsController.getToolBySlug` |
 | POST | `/api/v1/tools/:slug/execute` | dynamic, optional auth | `ToolPermissionResolver` | `ToolsController.executeAnonymousTool` |

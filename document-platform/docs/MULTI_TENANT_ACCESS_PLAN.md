@@ -1446,7 +1446,7 @@ All paths are under `/api/v1`. "Rule" is the access decorator.
 | PUT | `/tenant/members/:membershipId/overrides` `{ items: [{ permissionKey, effect, expiresAt?, reason? }] }` | `tenant.members.assign_roles` |
 | POST | `/tenant/members/:membershipId/suspend` · `/reactivate` | `tenant.members.suspend` |
 | DELETE | `/tenant/members/:membershipId` | `tenant.members.remove` |
-| POST | `/tenant/leave` | Authenticated |
+| POST | `/tenant/leave` | Authenticated (blocked during impersonation) |
 | GET / POST | `/tenant/invites` | `tenant.members.read` / `tenant.members.invite` |
 | DELETE | `/tenant/invites/:id` · POST `/tenant/invites/:id/resend` | `tenant.members.invite` |
 | GET | `/tenant/roles` | `tenant.roles.read` |

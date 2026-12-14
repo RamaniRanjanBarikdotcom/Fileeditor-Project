@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,6 +15,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma.service';
 import { StripeService } from './stripe.service';
+import { AccessService } from '../access/access.service';
 import { RazorpayService } from './razorpay.service';
 
 export const BLOG_STUDIO_ADDON_SLUG = 'blog-studio-addon';
@@ -27,6 +27,7 @@ export class SaasSubscriptionsService {
     private readonly stripe: StripeService,
     private readonly razorpay: RazorpayService,
     private readonly config: ConfigService,
+    private readonly access: AccessService,
   ) {}
 
   async createBlogStudioCheckout(
@@ -279,15 +280,8 @@ export class SaasSubscriptionsService {
     });
   }
 
-  private async assertBillingManager(userId: string, organizationId: string) {
-    const membership = await this.prisma.organizationMember.findUnique({
-      where: { organizationId_userId: { organizationId, userId } },
-      select: { role: true },
-    });
-    if (!membership) throw new NotFoundException('The requested workspace was not found.');
-    if (membership.role !== 'OWNER' && membership.role !== 'ADMIN') {
-      throw new ForbiddenException('Only workspace owners and admins can manage billing.');
-    }
+  private assertBillingManager(userId: string, organizationId: string) {
+    return this.access.assertForUser('tenant.billing.manage', userId, organizationId);
   }
 
   async syncProviderSubscription(input: {

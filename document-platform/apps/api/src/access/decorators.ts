@@ -4,6 +4,7 @@ import type { Request } from 'express';
 
 export const ACCESS_RULE = 'access:rule';
 export const ACCESS_AUDIT = 'access:audit';
+export const ACCESS_OTHER_MEMBER = 'access:other_member';
 
 export type AccessRule =
   | { kind: 'public'; optionalAuth?: boolean }
@@ -36,6 +37,8 @@ export const RequireAnyPermission = (...keys: PermissionKey[]) =>
 
 export const PermissionFrom = (resolver: Type<PermissionResolver>, options: { optionalAuth?: boolean } = {}) =>
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'dynamic', resolver, ...options });
+
+export const ForbidSelfMembershipChange = () => SetMetadata(ACCESS_OTHER_MEMBER, true);
 
 export interface AuditOptions {
   action: string;

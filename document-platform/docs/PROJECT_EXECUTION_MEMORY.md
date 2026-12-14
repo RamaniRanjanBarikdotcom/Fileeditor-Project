@@ -2011,3 +2011,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - Role removal, role edits and DENY changes can revoke dependent grants. Cascade follows real removals through chains and cycles and aborts at the configured safety bounds. Ceiling changes preserve grants, and removing or suspending the grantor preserves previously issued grants. Each change and its audit row commit together.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250): passed. The grant rule suite passed 7/7.
 - `corepack pnpm --filter @docconv/api exec node --test test/grant-service.e2e.test.cjs` passed 6/6 on the isolated local PostgreSQL fixture. Cases include role and override cascade, disabled cascade, tenant ceiling changes, invite rechecks, retaining grants from removed or suspended actors, last-owner checks and an injected rollback after the ACCESS audit write.
+
+### ACC-303 — Expose tenant administration and audit APIs
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§10.3, 10.5, 10.8, 12.6, 14.1–14.2, 18, and 19.2.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Added the tenant administration routes other than invitations, plus personal activity. Tenant scope comes from the authenticated workspace. Member reads keep identifiers scoped, grant mutations enforce the delegation rules, and ownership transfer verifies the current password inside the transaction. Deletion requests preserve the tenant and block its access.
+- The audit API supports filters, stable cursors, tenant and user scope, and streamed CSV. Billing management now uses the live permission so custom role grants work through its existing service.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. The generated route map covers 237 handlers.
+- The tenant administration and audit HTTP suites passed 7/7 on the enforce-mode loopback stack. They cover delegation errors, the last-owner conflict, membership lifecycle, scoped audit, transactional cascade, correct and incorrect ownership passwords, and the non-destructive deletion request.
