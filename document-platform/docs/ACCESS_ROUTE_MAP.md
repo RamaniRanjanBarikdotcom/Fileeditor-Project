@@ -198,6 +198,8 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | POST | `/api/v1/orders/checkout` | permission (all) | `store.orders.read`, `store.cart.use` | `OrdersController.createCheckout` |
 | POST | `/api/v1/orders/verify-razorpay` | permission (all) | `store.orders.read`, `store.cart.use` | `OrdersController.verifyRazorpayPayment` |
 | GET | `/api/v1/platform/apps` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.apps` |
+| GET | `/api/v1/platform/audit-logs` | permission (all) | `platform.audit.read` | `PlatformLogsController.audit` |
+| GET | `/api/v1/platform/audit-logs/export` | permission (all) | `platform.audit.export` | `PlatformLogsController.export` |
 | GET | `/api/v1/platform/feature-flags` | permission (all) | `platform.feature_flags.read` | `PlatformCatalogController.flagsSnapshot` |
 | GET | `/api/v1/platform/permissions` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.permissions` |
 | PATCH | `/api/v1/platform/role-templates/:key` | permission (all) | `platform.role_templates.manage` | `PlatformStaffController.template` |
@@ -207,6 +209,11 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/platform/roles/:id` | permission (all) | `platform.staff.read` | `PlatformStaffController.role` |
 | PATCH | `/api/v1/platform/roles/:id` | permission (all) | `platform.staff.manage` | `PlatformStaffController.update` |
 | PUT | `/api/v1/platform/staff/:userId/roles` | permission (all) | `platform.staff.manage` | `PlatformStaffController.assign` |
+| GET | `/api/v1/platform/system/blog-logs` | permission (all) | `platform.system_logs.read` | `PlatformLogsController.blog` |
+| GET | `/api/v1/platform/system/conversion-events` | permission (all) | `platform.system_logs.read` | `PlatformLogsController.conversions` |
+| GET | `/api/v1/platform/system/outbox` | permission (all) | `platform.system_logs.read` | `PlatformLogsController.outbox` |
+| GET | `/api/v1/platform/system/queues` | permission (all) | `platform.system_logs.read` | `PlatformLogsController.queues` |
+| GET | `/api/v1/platform/system/webhook-events` | permission (all) | `platform.system_logs.read` | `PlatformLogsController.webhooks` |
 | GET | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.list` |
 | POST | `/api/v1/platform/tenants` | permission (all) | `platform.tenants.create` | `PlatformTenantsController.create` |
 | GET | `/api/v1/platform/tenants/:id` | permission (all) | `platform.tenants.read` | `PlatformTenantsController.detail` |

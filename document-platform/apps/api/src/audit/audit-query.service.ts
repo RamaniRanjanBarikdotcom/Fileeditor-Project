@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, StreamableFile } from '@nestjs/common';
-import { AuditCategory, AuditOutcome, type Prisma } from '@prisma/client';
+import { AuditCategory, AuditOutcome } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { Readable } from 'node:stream';
 import { PrismaService } from '../common/prisma.service';
+import { safeAuditJson } from './redact';
 
 export class AuditQueryDto {
   @IsOptional() @IsISO8601() from?: string;
@@ -26,7 +27,7 @@ interface AuditScope {
   userId?: string;
 }
 
-function keyset(cursor?: string): Prisma.AuditLogWhereInput | undefined {
+export function auditKeyset(cursor?: string) {
   if (!cursor) return undefined;
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
@@ -62,7 +63,7 @@ export class AuditQueryService {
     if (filters.from && filters.until && new Date(filters.from) > new Date(filters.until)) {
       throw new BadRequestException('The audit date range is invalid.');
     }
-    const after = keyset(filters.cursor);
+    const after = auditKeyset(filters.cursor);
     const rows = await this.prisma.auditLog.findMany({
       where: {
         ...after,
@@ -83,7 +84,10 @@ export class AuditQueryService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
     });
-    const items = rows.slice(0, limit);
+    const items = rows.slice(0, limit).map((row) => ({
+      ...row, beforeJson: safeAuditJson(row.beforeJson), afterJson: safeAuditJson(row.afterJson),
+      metadataJson: safeAuditJson(row.metadataJson),
+    }));
     const last = items.at(-1);
     const nextCursor = rows.length > limit && last
       ? Buffer.from(JSON.stringify([last.createdAt, last.id])).toString('base64url')

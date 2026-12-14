@@ -264,3 +264,65 @@ test('role templates require super-admin access and preserve non-grantable keys'
   const response = await expect(superAdmin, path, 'PATCH', { permissionKeys: keys });
   assert.deepEqual([...response.data.permissionKeys].sort(), keys.sort());
 });
+
+test('platform audit read and export have distinct permissions and audit access', async () => {
+  const action = `fixture-audit-${randomUUID()}`;
+  const secret = `fixture-secret-${randomUUID()}`;
+  await prisma.auditLog.createMany({ data: [owner, other].map((actor) => ({
+    action, category: 'ACCESS', userId: actor.userId, organizationId: actor.organizationId,
+    metadataJson: { authorization: secret },
+  })) });
+  await expect(owner, '/platform/audit-logs', 'GET', undefined, 403);
+  const list = `/platform/audit-logs?actionPrefix=${action}`;
+  const { data: first } = await expect(support, `${list}&limit=1`);
+  assert.equal(first.items.length, 1);
+  assert.equal(JSON.stringify(first.items).includes(secret), false);
+  assert.ok(first.nextCursor);
+  const { data: second } = await expect(support, `${list}&limit=1&cursor=${encodeURIComponent(first.nextCursor)}`);
+  assert.equal(second.items.length, 1);
+  assert.notEqual(second.items[0].organizationId, first.items[0].organizationId);
+  const scoped = await expect(support, `${list}&organizationId=${owner.organizationId}`);
+  assert.deepEqual(scoped.data.items.map(({ organizationId }) => organizationId), [owner.organizationId]);
+  await expect(support, `/platform/audit-logs/export?actionPrefix=${action}`, 'GET', undefined, 403);
+  const csv = await fetch(`${api}/platform/audit-logs/export?actionPrefix=${action}`, {
+    headers: { Origin: origin, Authorization: `Bearer ${superAdmin.token}` },
+  });
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  const body = await csv.text();
+  assert.ok(body.includes(owner.organizationId) && body.includes(other.organizationId));
+  assert.equal(body.includes(secret), false);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const count = await prisma.auditLog.count({ where: { OR: [
+      { action: 'platform.audit.viewed', userId: support.userId },
+      { action: 'platform.audit.exported', userId: superAdmin.userId },
+    ] } });
+    if (count >= 4) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.fail('Audit viewing and export events were not flushed.');
+});
+
+test('system log views are read-only and omit provider and job secrets', async () => {
+  const fixtureId = randomUUID();
+  const secret = `fixture-secret-${randomUUID()}`;
+  await prisma.webhookEvent.create({ data: { provider: 'STRIPE', eventId: fixtureId, eventType: 'fixture.event',
+    payloadJson: { apiKey: secret, cardNumber: secret } } });
+  await prisma.outboxEvent.create({ data: { aggregateType: 'fixture', aggregateId: fixtureId, eventType: 'fixture.failed',
+    status: 'FAILED', payloadJson: { password: secret }, lastError: secret } });
+  await prisma.auditLog.create({ data: { organizationId: owner.organizationId, userId: owner.userId,
+    action: 'BLOG_FIXTURE_FAILED', resourceType: 'BlogGenerationJob', metadataJson: { prompt: secret } } });
+  const records = {};
+  for (const key of ['conversion-events', 'webhook-events', 'outbox', 'queues', 'blog-logs']) {
+    const path = `/platform/system/${key}`;
+    await expect(owner, path, 'GET', undefined, 403);
+    const response = await expect(support, path);
+    assert.equal(JSON.stringify(response.data).includes(secret), false);
+    records[key] = response.data;
+    await expect(support, path, 'POST', {}, 404);
+  }
+  assert.ok(records['webhook-events'].items.some(({ eventId }) => eventId === fixtureId));
+  assert.ok(records.outbox.items.some(({ aggregateId }) => aggregateId === fixtureId));
+  assert.ok(records['blog-logs'].items.some(({ organizationId }) => organizationId === owner.organizationId));
+  assert.equal(records.queues.enabled, process.env.REDIS_ENABLED !== 'false');
+});

@@ -31,7 +31,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | ACC-402 | Plan → `tenant_apps` sync (section 10.7). | 18 | ACC-402 | `tenant-apps.service.ts`, `saas-subscriptions.service.ts` | Synthetic Stripe and Razorpay PostgreSQL fixture and expiry suite 3/3; full suite 253/253 | VERIFIED |
 | ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
-| ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | — | — | PLANNED |
+| ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
 | ACC-405 | Impersonation (section 11.3). | 18 | ACC-405 | — | — | PLANNED |
 | ACC-501 | `AccessProvider`, `useCan`, `<Can>`, `X-Access-Version` handling, error-code messages. | 18 | ACC-501 | — | — | PLANNED |
 | ACC-502 | Menus from manifests; tenant switcher. | 18 | ACC-502 | — | — | PLANNED |
@@ -274,13 +274,13 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-3-24 | `PATCH /api/v1/platform/role-templates/:key` — `platform.role_templates.manage` | 14.3 | ACC-403 | `platform.e2e.test.cjs`, `platform-staff.service.ts` | Platform, auth, tenant-switch, and expiry suites 32/32; workspace tests 253/253 | VERIFIED |
 | API-3-25 | `GET /api/v1/platform/apps` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
 | API-3-26 | `GET /api/v1/platform/permissions` — `platform.catalog.read` | 14.3 | ACC-401 | `platform.e2e.test.cjs` | Platform, tenant and background HTTP integration 15/15; route coverage 2/2 | VERIFIED |
-| API-3-27 | `GET /api/v1/platform/audit-logs` — `platform.audit.read` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-28 | `GET /api/v1/platform/audit-logs/export` — `platform.audit.export` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-29 | `GET /api/v1/platform/system/conversion-events` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-30 | `GET /api/v1/platform/system/webhook-events` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-31 | `GET /api/v1/platform/system/outbox` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-32 | `GET /api/v1/platform/system/queues` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
-| API-3-33 | `GET /api/v1/platform/system/blog-logs` — `platform.system_logs.read` | 14.3 | ACC-404 | — | — | PLANNED |
+| API-3-27 | `GET /api/v1/platform/audit-logs` — `platform.audit.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-28 | `GET /api/v1/platform/audit-logs/export` — `platform.audit.export` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-29 | `GET /api/v1/platform/system/conversion-events` — `platform.system_logs.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-30 | `GET /api/v1/platform/system/webhook-events` — `platform.system_logs.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-31 | `GET /api/v1/platform/system/outbox` — `platform.system_logs.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-32 | `GET /api/v1/platform/system/queues` — `platform.system_logs.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
+| API-3-33 | `GET /api/v1/platform/system/blog-logs` — `platform.system_logs.read` | 14.3 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
 | API-3-34 | `GET /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
 | API-3-35 | `POST /api/v1/platform/impersonations` — `platform.impersonate` | 14.3 | ACC-405 | — | — | PLANNED |
 | API-3-36 | `POST /api/v1/platform/impersonations/:id/end` — `platform.impersonate` (or the session's own token) | 14.3 | ACC-405 | — | — | PLANNED |

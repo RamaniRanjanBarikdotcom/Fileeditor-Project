@@ -2104,3 +2104,13 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - Staff role CRUD and assignments enforce P1 and P2 and use the same lock as expiry. Permission removal cascades with ACCESS audit events. Staff receive only role permissions they can delegate. Super-admin edits of the member and viewer templates persist across future catalog syncs through a forward-only migration.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. The generated route map covers 273 handlers.
 - Platform, auth contracts, device switching, and grant expiry passed 32/32 on isolated loopback. Old access and refresh tokens failed immediately, fresh login worked, and the role cascade audit matched the affected user. `corepack pnpm test:migrations` passed the fresh, adopted, and legacy fixture paths.
+
+### ACC-404 — Expose audit and operational log explorers
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 4, plan §§11.2, 12.4, 12.6–12.7, 14.3, and 18.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Platform audit reads support existing filters and keyset pagination. CSV has an independent permission, streams results, and is audited. The read path also redacts historical JSON, including rows created before the central audit writer.
+- System views list safe identifiers and status for conversion events, webhooks, failed outbox entries, Blog Studio events and BullMQ. They omit provider and job payloads, free-form failure messages and stack traces. On a Redis-disabled deployment the queue view reports its disabled state.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. API tests passed 144/144, workspace tests 253/253, and route coverage 2/2 for 280 handlers. The platform, audit, and tenant API suites passed 18/18 on loopback. Redis-enabled queue reads are included in the Phase 4 hosted gate.

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 
 const sensitiveField = /pass|secret|token|key|authorization|cookie|signature|iban|card|content|prompt|embedding|messages|invoiceLines|lineItems|html|^(?:file|document|body|output|payload|lines)$/i;
+const catalogFields = new Set(['appKey', 'permissionKey', 'permissionKeys', 'roleKey', 'roleKeys', 'planKey']);
 
 export function sanitizeAuditString(value: string): string {
   return value
@@ -19,7 +20,7 @@ function sanitize(value: unknown, ancestors: Set<object>, depth = 0): Prisma.Inp
   const cleaned = Array.isArray(value)
     ? value.map((entry) => sanitize(entry, ancestors, depth + 1))
     : Object.fromEntries(Object.entries(value)
-        .filter(([key, entry]) => !sensitiveField.test(key) && entry !== undefined)
+        .filter(([key, entry]) => (!sensitiveField.test(key) || catalogFields.has(key)) && entry !== undefined)
         .map(([key, entry]) => [key, sanitize(entry, ancestors, depth + 1)]));
   ancestors.delete(value);
   return cleaned;
@@ -27,4 +28,8 @@ function sanitize(value: unknown, ancestors: Set<object>, depth = 0): Prisma.Inp
 
 export function redactAuditJson(value: unknown) {
   return value === undefined ? undefined : sanitize(value, new Set()) ?? Prisma.JsonNull;
+}
+
+export function safeAuditJson(value: unknown) {
+  return sanitize(value, new Set());
 }
