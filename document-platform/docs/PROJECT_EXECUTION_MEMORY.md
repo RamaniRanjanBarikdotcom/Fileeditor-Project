@@ -2166,3 +2166,22 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - The browser test found that invitation email targeted the old plural path. New email links now point to `/invite/[token]`, and the legacy path redirects. Next development logs omit invite paths, and the invite page sends no referrer.
 - Lint, typecheck, and production build passed. Web tests passed 41/41, API 144/144, and workspace 260/260. Tenant administration and invite HTTP fixtures passed 11/11 after confirming the canonical link and resetting the local request throttle window.
 - `corepack pnpm exec node /private/tmp/access-plan-tools/tenant-admin-browser.cjs` passed in Chromium across light, dark and 390 px layouts for all six screens. It created a custom role, saved a member override, sent an invitation through a local email capture, and registered the recipient into the invited workspace only.
+
+### ACC-504 — Build the platform console and impersonation banners
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 5, plan §§11, 14.3, 15.4, 18–21.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Moved the legacy Blog Studio dashboard and admin paths to the manifest-driven platform console. The console includes tenant administration, user and staff access, catalog, deployment settings, audit, operational logs and impersonation. Platform staff without an active tenant can still open authorized platform pages.
+- The fixed workspace banner identifies super-admin entry and impersonation. Acting mode uses a separate access token. Ending the session revokes the acting token and restores the original session in the same tab.
+- Lint, typecheck and build passed. Web tests passed 43/43, registry 5/5, API 144/144 and workspace 262/262.
+- `corepack pnpm exec node /private/tmp/access-plan-tools/platform-console-browser.cjs` verified 14 routes and the six tenant detail tabs in desktop light, desktop dark and 390 px mobile layouts. It verified support's read-only tenant view and denied staff-admin entry, started impersonation and checked the banner and target workspace, then ended the session using the keyboard and verified the original platform view. Early mobile runs exposed a control overlap. Right-aligning the action and sending the explicit JSON request body cleared the acceptance failure.
+
+### Phase 5 acceptance
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). Local Chromium covered all new tenant and platform screens in three layouts. Member navigation did not expose administration. A separate super-admin session disabled Invoice Studio, and the member's existing browser session removed the menu entry on its next API response. The browser also verified auth, switching, invited signup, custom roles, overrides and impersonation against PostgreSQL fixtures. The full hosted regression gate follows on the Phase 5 draft.
+
+### RELEASE-MFA — Platform staff TOTP
+
+Status: `PLANNED`. Plan §§20–21 Q6 explicitly require a separate TOTP release task. Production platform console access is gated until it has verification evidence.

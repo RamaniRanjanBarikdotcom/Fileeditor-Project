@@ -53,7 +53,7 @@ export class MeService {
       tenant,
       roles: context.roleKeys,
       apps: APP_MANIFESTS.filter((app) =>
-        context.apps.has(app.key) && (app.key !== 'platform' || context.platformPermissions.size > 0),
+        app.key === 'platform' ? context.platformPermissions.size > 0 : context.apps.has(app.key),
       ).map(({ key, name }) => ({ key, name })),
       permissions: permissions.sort(),
       platformPermissions: [...context.platformPermissions].sort(),

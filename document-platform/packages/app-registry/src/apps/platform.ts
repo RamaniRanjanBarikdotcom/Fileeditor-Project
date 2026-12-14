@@ -108,6 +108,8 @@ export const platformApp = {
     { label: 'Catalog', href: '/platform/catalog', icon: 'Layers', permission: 'platform.catalog.read', area: 'platform' },
     { label: 'Audit', href: '/platform/audit', icon: 'History', permission: 'platform.audit.read', area: 'platform' },
     { label: 'System logs', href: '/platform/system', icon: 'Activity', permission: 'platform.system_logs.read', area: 'platform' },
+    { label: 'Blog Studio', href: '/platform/blog-studio', icon: 'FileText', permission: 'platform.blog.overview', area: 'platform' },
+    { label: 'Deployment settings', href: '/platform/settings', icon: 'Settings', permission: 'platform.feature_flags.read', area: 'platform' },
     { label: 'Impersonation', href: '/platform/impersonations', icon: 'UserRound', permission: 'platform.impersonate', area: 'platform' },
   ],
 } as const satisfies AppManifest;

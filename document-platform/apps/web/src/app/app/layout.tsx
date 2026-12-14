@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Sparkles } from 'lucide-react';
@@ -12,7 +13,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { access, loading, error, refresh } = useAccess();
-  const { workspace, administration } = useAccessNavigation();
+  const { workspace, administration, platform } = useAccessNavigation();
   const blogWorkspace = pathname.startsWith('/app/blog-studio');
 
   useEffect(() => {
@@ -58,6 +59,8 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <div className="min-h-0 flex-1 lg:overflow-y-auto">
             <AccessNavigation items={workspace} label="Workspace" />
             <AccessNavigation items={administration} label="Workspace administration" />
+            {process.env.NODE_ENV !== 'production' && platform.length > 0 &&
+              <Link href="/platform" className="btn btn-ghost btn-sm mx-3">Platform console</Link>}
           </div>
           <div className="hidden items-center justify-between border-t border-slate-200 p-3 dark:border-slate-800 lg:flex">
             <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-200">{access.user.email}</span>

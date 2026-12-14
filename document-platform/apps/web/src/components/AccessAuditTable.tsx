@@ -24,14 +24,15 @@ interface AuditRow {
 
 const categories = ['ACTIVITY', 'ACCESS', 'SECURITY', 'DENIED', 'SYSTEM'];
 
-export function AccessAuditTable({ endpoint, scope, platform = false, canExport }: {
-  endpoint: string; scope?: string; platform?: boolean; canExport: boolean;
+export function AccessAuditTable({ endpoint, scope, platform = false, organizationId, canExport }: {
+  endpoint: string; scope?: string; platform?: boolean; organizationId?: string; canExport: boolean;
 }) {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [cursor, setCursor] = useState<string>();
   const [downloadError, setDownloadError] = useState<string>();
   const [downloading, setDownloading] = useState(false);
-  const results = useAccessResource<CursorPage<AuditRow>>(`${endpoint}${queryParameters({ ...filters, cursor })}`, scope);
+  const scopedFilters = organizationId ? { ...filters, organizationId } : filters;
+  const results = useAccessResource<CursorPage<AuditRow>>(`${endpoint}${queryParameters({ ...scopedFilters, cursor })}`, scope);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,7 +47,7 @@ export function AccessAuditTable({ endpoint, scope, platform = false, canExport 
     setDownloading(true);
     setDownloadError(undefined);
     try {
-      const response = await fetchWithAuth(`/api/v1${endpoint}/export${queryParameters(filters)}`);
+      const response = await fetchWithAuth(`/api/v1${endpoint}/export${queryParameters(scopedFilters)}`);
       if (!response.ok) throw new Error('The audit export could not be downloaded.');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');

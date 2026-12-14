@@ -31,7 +31,11 @@ const nextConfig: NextConfig = {
     incomingRequests: { ignore: [/^\/(?:invites?|api\/v1\/invites)\//] },
   },
   async redirects() {
-    return [{ source: '/invites/:token', destination: '/invite/:token', permanent: false }];
+    return [
+      { source: '/invites/:token', destination: '/invite/:token', permanent: false },
+      { source: '/admin', destination: '/platform', permanent: false },
+      { source: '/admin/:path*', destination: '/platform/:path*', permanent: false },
+    ];
   },
   transpilePackages: [
     '@docconv/app-registry',
