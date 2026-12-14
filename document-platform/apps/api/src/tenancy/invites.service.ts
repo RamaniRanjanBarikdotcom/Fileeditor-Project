@@ -1,6 +1,7 @@
 import {
   ConflictException, HttpException, HttpStatus, Injectable, NotFoundException, ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { OrganizationInvite, Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AccessContext } from '../access/access-context';
@@ -11,7 +12,7 @@ import { TransactionalEmailService } from '../auth/transactional-email.service';
 import { PrismaService } from '../common/prisma.service';
 import { GrantService } from './grant.service';
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 86_400_000;
 type Tx = Prisma.TransactionClient;
 const active = { acceptedAt: null, revokedAt: null };
 const summary = ({ id, email, expiresAt, roleIds, invitedByUserId, acceptedAt, revokedAt, createdAt }: OrganizationInvite) =>
@@ -27,13 +28,18 @@ export interface InviteAcceptance {
 
 @Injectable()
 export class InvitesService {
+  private readonly expiryDays: number;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
     private readonly grants: GrantService,
     private readonly audit: AuditService,
     private readonly email: TransactionalEmailService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.expiryDays = Number(config.get<string>('INVITE_EXPIRY_DAYS', '7'));
+  }
 
   async list(organizationId: string, cursor?: string) {
     const rows = await this.prisma.organizationInvite.findMany({
@@ -57,7 +63,7 @@ export class InvitesService {
       const row = await tx.organizationInvite.create({
         data: {
           organizationId, email, invitedByUserId: actor.userId, roleIds: roles.accepted,
-          expiresAt: new Date(now.getTime() + WEEK_MS), tokenHash: hash(token),
+          expiresAt: new Date(now.getTime() + this.expiryDays * DAY_MS), tokenHash: hash(token),
         },
         include: { organization: { select: { name: true } } },
       });
@@ -79,7 +85,7 @@ export class InvitesService {
       const roles = await this.grants.inviteRoleIds(tx, actor, organizationId, original.roleIds);
       const row = await tx.organizationInvite.update({
         where: { id },
-        data: { tokenHash: hash(token), expiresAt: new Date(now.getTime() + WEEK_MS), invitedByUserId: actor.userId,
+        data: { tokenHash: hash(token), expiresAt: new Date(now.getTime() + this.expiryDays * DAY_MS), invitedByUserId: actor.userId,
           roleIds: roles.accepted },
         include: { organization: { select: { name: true } } },
       });
@@ -226,7 +232,7 @@ export class InvitesService {
   private async deliver(email: string, tenantName: string, token: string) {
     try {
       await this.email.sendText(email, 'Your AppToolkitLab workspace invitation',
-        `You have been invited to join ${tenantName}. Open this link within 7 days:\n\n${this.email.webUrl()}/invite/${token}`);
+        `You have been invited to join ${tenantName}. Open this link within ${this.expiryDays} ${this.expiryDays === 1 ? 'day' : 'days'}:\n\n${this.email.webUrl()}/invite/${token}`);
     } catch {
       throw new ServiceUnavailableException('The invitation was saved. Resend it when email delivery is available.');
     }

@@ -2244,3 +2244,17 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - The new startup test failed before the change and passed after boot validation required enforce mode in every environment. An HTTP test proved that new tokens omit the legacy claim and a fixture-signed legacy ADMIN claim cannot elevate tool or blog quotas.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, affected API and web tests (189/189), `corepack pnpm test` (264/264), and `corepack pnpm test:migrations` passed. Fresh, adopted and legacy backfill data were covered.
 - Isolated RLS-backed authorization, delegation, platform, tenant switching and RLS suites passed 36/36 under the CI auth-throttle configuration. The local fixture has no conversion worker. The full conversion and enforce-mode acceptance runs in the Phase 7 hosted gate.
+
+### ACC-702 — Document the completed rollout and configure invite expiration
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 7, plan §§16, 18 and 22–23.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- The README documents migration sequencing, enforce mode, invite expiration and the route map. `INVITE_EXPIRY_DAYS` now defaults to 7 in the API and Compose, is documented in the example environment, and is validated at boot.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (147/147) and `corepack pnpm test` (265/265) passed. `UPDATE_ACCESS_ROUTE_MAP=true corepack pnpm --filter @docconv/api exec node --test test/access-route-coverage.test.cjs` passed 2/2 and produced no route map changes. The base and CI Compose files validated together.
+- `corepack pnpm --filter @docconv/api exec node --test test/invites.e2e.test.cjs` passed 6/6 on the loopback RLS fixture. It proved that three-day expiration applies to creation and resend and that mail uses the same configured lifetime.
+
+### Phase 7 acceptance
+
+Status: `IMPLEMENTED` (2026-12-14 Asia/Kolkata). The production source scan found zero legacy readers, forward migrations and native authorization gates passed, and the complete hosted suite is the remaining phase gate.

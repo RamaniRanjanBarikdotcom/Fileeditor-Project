@@ -297,6 +297,14 @@ corepack pnpm test:migrations
 corepack pnpm build
 ```
 
+### Workspace access
+
+Every API request uses the global access guards and the active organization from its signed session. `ACCESS_ENFORCEMENT=enforce` is required in every environment. The [route map](docs/ACCESS_ROUTE_MAP.md) lists each endpoint and its access rule. The [execution ledger](docs/PROJECT_EXECUTION_MEMORY.md) records migration and verification evidence.
+
+Set `INVITE_EXPIRY_DAYS` to a positive whole number to configure new and resent workspace invitations. The default is seven days, and existing invitations keep their recorded expiration. Resending rotates the invitation link.
+
+Deploy the Phase 7 API and its three legacy-removal migrations together. Stop older API processes before applying the migrations because those builds still read the removed columns. Use `corepack pnpm db:migrate` with the database owner connection. Validate authorization with the live suites before opening traffic.
+
 ### Tenant database roles
 
 Use separate PostgreSQL credentials for the API, migrations, and conversion workers:

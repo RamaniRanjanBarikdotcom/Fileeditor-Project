@@ -111,6 +111,15 @@ test('boot defaults to enforce and rejects non-enforce modes in every environmen
   }
 });
 
+test('boot rejects invalid invitation lifetimes', () => {
+  const env = { DATABASE_URL: 'postgresql://localhost/fixture', REDIS_ENABLED: 'false' };
+  for (const INVITE_EXPIRY_DAYS of ['-1', '0', '0.5', 'Infinity', '', '100000001']) {
+    assert.throws(() => validateEnvironment({ ...env, INVITE_EXPIRY_DAYS }), /INVITE_EXPIRY_DAYS/);
+  }
+  assert.doesNotThrow(() => validateEnvironment({ ...env, INVITE_EXPIRY_DAYS: '3' }));
+  assert.doesNotThrow(() => validateEnvironment(env));
+});
+
 test('authentication validation rejects a token issued before revocation', async () => {
   const { AuthService } = require('../dist/auth/auth.service');
   const user = {

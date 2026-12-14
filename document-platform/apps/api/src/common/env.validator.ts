@@ -115,6 +115,11 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
       Number(impersonationLimit) > Math.floor((8.64e15 - Date.now()) / 60_000))) {
     errors.push('IMPERSONATION_MAX_MINUTES must be a positive integer within the supported date range.');
   }
+  const inviteExpiry = env.INVITE_EXPIRY_DAYS;
+  if (inviteExpiry !== undefined && (!/^\d+$/.test(inviteExpiry) || !Number.isSafeInteger(Number(inviteExpiry)) ||
+      Number(inviteExpiry) < 1 || Number(inviteExpiry) > Math.floor((8.64e15 - Date.now()) / 86_400_000))) {
+    errors.push('INVITE_EXPIRY_DAYS must be a positive integer within the supported date range.');
+  }
   for (const name of ['AUDIT_RETENTION_DAYS', 'AUDIT_SECURITY_RETENTION_DAYS']) {
     const value = env[name];
     if (value !== undefined && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) ||

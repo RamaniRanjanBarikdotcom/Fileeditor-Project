@@ -24,7 +24,13 @@ const invites = new InvitesService(prisma, access, grants, audit, {
   assertConfigured() {},
   webUrl: () => 'http://127.0.0.1:5173',
   sendText: async (email, subject, text) => { messages.push({ email, subject, text }); },
-});
+}, config);
+
+const shortInvites = new InvitesService(prisma, access, grants, audit, {
+  assertConfigured() {},
+  webUrl: () => 'http://127.0.0.1:5173',
+  sendText: async (email, subject, text) => { messages.push({ email, subject, text }); },
+}, new ConfigService({ INVITE_EXPIRY_DAYS: '3' }));
 
 const api = process.env.E2E_API_URL || process.env.API_URL || 'http://localhost:4201/api/v1';
 const origin = process.env.E2E_ORIGIN || process.env.ORIGIN || 'http://localhost:5173';
@@ -78,6 +84,7 @@ test('invites store only a hash, expose a public preview, and rotate on resend o
   const raw = deliveredToken(email);
   const stored = await prisma.organizationInvite.findUniqueOrThrow({ where: { id: created.id } });
   assert.equal(stored.tokenHash, createHash('sha256').update(raw).digest('hex'));
+  assert.match(messages.findLast((entry) => entry.email === email).text, /within 7 days/);
   assert.ok(stored.expiresAt > new Date());
   assert.doesNotMatch(JSON.stringify(created), new RegExp(raw));
   const listing = await call('/tenant/invites', { token: ownerToken });
@@ -91,6 +98,21 @@ test('invites store only a hash, expose a public preview, and rotate on resend o
   assert.equal((await call(`/invites/${rotated}`)).status, 200);
   await invites.revoke(owner, created.id);
   assert.equal((await call(`/invites/${rotated}`)).status, 404);
+});
+
+test('configured lifetime applies to the stored link and email on creation and resend', async () => {
+  const email = `invite-expiry-${randomUUID()}@fixture.invalid`;
+  const lifetime = 3 * 86_400_000;
+  const createdAfter = Date.now();
+  const created = await shortInvites.create(owner, { email, roleIds: [memberRoleId] });
+  assert.ok(created.expiresAt.getTime() >= createdAfter + lifetime);
+  assert.ok(created.expiresAt.getTime() <= Date.now() + lifetime);
+  assert.match(messages.findLast((entry) => entry.email === email).text, /within 3 days/);
+  const resentAfter = Date.now();
+  const resent = await shortInvites.resend(owner, created.id);
+  assert.ok(resent.expiresAt.getTime() >= resentAfter + lifetime);
+  assert.ok(resent.expiresAt.getTime() <= Date.now() + lifetime);
+  assert.match(messages.findLast((entry) => entry.email === email).text, /within 3 days/);
 });
 
 test('accept requires the verified invited email and consumes a link only once', async () => {
