@@ -1,4 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import type { PermissionKey } from '@docconv/app-registry';
+import { RequestContext } from '../access/request-context';
+import { CREATOR_LOST_ACCESS, ScheduledAccessService } from '../access/scheduled-access.service';
 import { PrismaService } from '../common/prisma.service';
 import { CreateBlogScheduleDto, UpdateBlogScheduleDto } from './blog-studio.dto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -16,6 +19,7 @@ export class BlogSchedulerService {
     @InjectQueue(BLOG_STUDIO_QUEUE) private readonly blogQueue: Queue,
     private readonly studio: BlogStudioService,
     private readonly publishing: BlogPublishingService,
+    private readonly scheduledAccess: ScheduledAccessService,
   ) {}
 
   async listSchedules(organizationId: string) {
@@ -63,7 +67,8 @@ export class BlogSchedulerService {
     // Schedule the actual background job
     const job = await this.blogQueue.add(
       'process_schedule',
-      { scheduleId: schedule.id, organizationId },
+      { scheduleId: schedule.id, organizationId, actorUserId: schedule.createdByUserId,
+        requestId: RequestContext.get()?.requestId },
       { delay, jobId: `schedule-${schedule.id}` }
     );
 
@@ -138,7 +143,8 @@ export class BlogSchedulerService {
     });
     const queueJob = await this.blogQueue.add(
       'process_schedule',
-      { scheduleId: updated.id, organizationId },
+      { scheduleId: updated.id, organizationId, actorUserId: updated.createdByUserId,
+        requestId: RequestContext.get()?.requestId },
       {
         delay: Math.max(0, scheduledAt.getTime() - Date.now()),
         jobId: `schedule-${updated.id}`,
@@ -166,75 +172,103 @@ export class BlogSchedulerService {
     return { deleted: true };
   }
 
-  async processSchedule(scheduleId: string, organizationId: string) {
+  async processSchedule(scheduleId: string, organizationId: string, requestId?: string) {
     const schedule = await this.prisma.blogSchedule.findFirst({
       where: { id: scheduleId, organizationId, status: 'PENDING' },
     });
     if (!schedule) return { skipped: true };
-    const run = await this.prisma.blogScheduleRun.create({
-      data: { scheduleId, startedAt: new Date() },
-    });
-    await this.prisma.blogSchedule.update({
-      where: { id: scheduleId },
-      data: { status: 'RUNNING' },
-    });
-    try {
-      if (schedule.jobType === 'publish') {
-        if (!schedule.blogId || !schedule.destinationId) {
-          throw new BadRequestException('Publish schedules require a blog and destination.');
-        }
-        const publication = await this.publishing.publish(
-          organizationId,
-          schedule.createdByUserId,
-          schedule.blogId,
-          schedule.destinationId,
-          schedule.autoPublish ? 'live' : 'draft',
-        );
-        await this.finishSchedule(schedule.id, run.id, { publicationId: publication.id });
-        return { publicationId: publication.id };
-      }
-
-      const input = (schedule.inputJson || {}) as Record<string, any>;
-      if (!input.topic) throw new BadRequestException('Generation schedules require a topic.');
-      const generation = await this.studio.createGeneration(
-        schedule.createdByUserId,
-        organizationId,
-        {
-          topic: String(input.topic),
-          keywords: Array.isArray(input.keywords) ? input.keywords.map(String) : [],
-          focusKeyword: input.focusKeyword ? String(input.focusKeyword) : undefined,
-          language: String(input.language || 'English'),
-          writingStyle: String(input.writingStyle || 'Educational'),
-          tone: String(input.tone || 'Professional'),
-          targetLength: Number(input.targetLength || 1200),
-          brandContext: input.brandContext ? String(input.brandContext) : undefined,
-          brandWebsiteUrl: input.brandWebsiteUrl ? String(input.brandWebsiteUrl) : undefined,
-        },
-        {
-          __schedule: {
-            scheduleId: schedule.id,
-            runId: run.id,
-            destinationId: schedule.destinationId,
-            publish: schedule.jobType === 'generate_and_publish' || schedule.autoPublish,
-            publishedAs: schedule.autoPublish ? 'live' : 'draft',
-          },
-        },
-      );
-      return { generationJobId: generation.id };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Scheduled operation failed.';
-      await this.prisma.$transaction([
-        this.prisma.blogSchedule.update({
-          where: { id: schedule.id },
-          data: { status: 'FAILED' },
-        }),
-        this.prisma.blogScheduleRun.update({
-          where: { id: run.id },
-          data: { completedAt: new Date(), succeeded: false, errorMessage: message.slice(0, 1000) },
-        }),
-      ]);
-      throw error;
+    const permissions: PermissionKey[] = ['blog.generate'];
+    if (schedule.jobType === 'publish' || schedule.jobType === 'generate_and_publish' || schedule.autoPublish) {
+      permissions.push('blog.publish');
     }
+    const access = await this.scheduledAccess.authorize(schedule.createdByUserId, organizationId, permissions);
+    if (!access) {
+      await this.pauseForLostAccess(schedule.id, organizationId, schedule.createdByUserId);
+      return { skipped: true, reason: CREATOR_LOST_ACCESS };
+    }
+    const run = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.blogSchedule.updateMany({
+        where: { id: scheduleId, organizationId, status: 'PENDING' }, data: { status: 'RUNNING' },
+      });
+      if (!claimed.count) return undefined;
+      return tx.blogScheduleRun.create({ data: { scheduleId, startedAt: new Date() } });
+    });
+    if (!run) return { skipped: true };
+    return RequestContext.runAsSystem(organizationId, async () => {
+      try {
+        if (schedule.jobType === 'publish') {
+          if (!schedule.blogId || !schedule.destinationId) {
+            throw new BadRequestException('Publish schedules require a blog and destination.');
+          }
+          const publication = await this.publishing.publish(
+            organizationId,
+            schedule.createdByUserId,
+            schedule.blogId,
+            schedule.destinationId,
+            schedule.autoPublish ? 'live' : 'draft',
+          );
+          await this.finishSchedule(schedule.id, run.id, { publicationId: publication.id });
+          return { publicationId: publication.id };
+        }
+
+        const input = (schedule.inputJson || {}) as Record<string, any>;
+        if (!input.topic) throw new BadRequestException('Generation schedules require a topic.');
+        const generation = await this.studio.createGeneration(
+          schedule.createdByUserId,
+          organizationId,
+          {
+            topic: String(input.topic),
+            keywords: Array.isArray(input.keywords) ? input.keywords.map(String) : [],
+            focusKeyword: input.focusKeyword ? String(input.focusKeyword) : undefined,
+            language: String(input.language || 'English'),
+            writingStyle: String(input.writingStyle || 'Educational'),
+            tone: String(input.tone || 'Professional'),
+            targetLength: Number(input.targetLength || 1200),
+            brandContext: input.brandContext ? String(input.brandContext) : undefined,
+            brandWebsiteUrl: input.brandWebsiteUrl ? String(input.brandWebsiteUrl) : undefined,
+          },
+          {
+            __schedule: {
+              scheduleId: schedule.id,
+              runId: run.id,
+              destinationId: schedule.destinationId,
+              publish: schedule.jobType === 'generate_and_publish' || schedule.autoPublish,
+              publishedAs: schedule.autoPublish ? 'live' : 'draft',
+            },
+          },
+        );
+        return { generationJobId: generation.id };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Scheduled operation failed.';
+        await this.prisma.$transaction([
+          this.prisma.blogSchedule.update({
+            where: { id: schedule.id },
+            data: { status: 'FAILED' },
+          }),
+          this.prisma.blogScheduleRun.update({
+            where: { id: run.id },
+            data: { completedAt: new Date(), succeeded: false, errorMessage: message.slice(0, 1000) },
+          }),
+        ]);
+        throw error;
+      }
+    }, { access, requestId });
+  }
+
+  async pauseForLostAccess(scheduleId: string, organizationId: string, userId: string, runId?: string) {
+    const paused = await this.prisma.$transaction(async (tx) => {
+      const affected = await tx.blogSchedule.updateMany({
+        where: { id: scheduleId, organizationId, createdByUserId: userId, status: { in: ['PENDING', 'RUNNING'] } },
+        data: { status: 'FAILED' },
+      });
+      if (!affected.count) return false;
+      const ended = { completedAt: new Date(), succeeded: false, errorMessage: CREATOR_LOST_ACCESS };
+      if (runId) await tx.blogScheduleRun.updateMany({ where: { id: runId, scheduleId }, data: ended });
+      else await tx.blogScheduleRun.create({ data: { scheduleId, startedAt: new Date(), ...ended } });
+      await this.scheduledAccess.recordDenial(tx, organizationId, userId, 'BlogSchedule', scheduleId);
+      return true;
+    });
+    if (paused) await this.scheduledAccess.notifyAdmins(organizationId, 'A Blog Studio schedule');
   }
 
   private async finishSchedule(scheduleId: string, runId: string, result: Record<string, unknown>) {

@@ -402,6 +402,9 @@ export function normalizeConversionOptions(value: unknown): ConversionOptions {
 
 export interface ConversionJobData {
   conversionId: string;
+  organizationId: string;
+  actorUserId?: string;
+  requestId?: string;
   sourceFileId: string;
   sourceStorageKey: string;
   sourceFormat: InputFormat;

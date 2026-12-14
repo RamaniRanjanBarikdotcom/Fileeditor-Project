@@ -78,8 +78,8 @@ export class AiProjectsService {
 
   async refreshSummary(userId: string, organizationId: string | undefined, projectId: string) {
     await this.permissions.assertForUser('assistant.projects.manage', userId, organizationId ?? null);
-    await this.access.project(userId, organizationId, projectId);
-    await this.jobs.refreshProject(projectId);
+    const project = await this.access.project(userId, organizationId, projectId);
+    await this.jobs.refreshProject(projectId, project.organizationId, userId);
     return { queued: true };
   }
 

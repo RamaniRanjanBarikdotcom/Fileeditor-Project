@@ -1,7 +1,9 @@
 import { Worker, Job, UnrecoverableError } from 'bullmq';
 import { PrismaClient, JobStatus, FileStatus, ReservationStatus } from '@prisma/client';
 import { StorageClient, createStorageConfig } from '@docconv/storage';
-import { workerLogger as logger } from '@docconv/logging';
+import { workerLogger as logger, runWithLogContext, type LogContext } from '@docconv/logging';
+import { randomUUID } from 'node:crypto';
+import { deferInactiveConversion } from './tenant-job';
 import { GotenbergAdapter } from './adapters/gotenberg';
 import { PandocAdapter } from './adapters/pandoc';
 import { SheetJSAdapter } from './adapters/sheetjs';
@@ -13,6 +15,7 @@ import { styleMarkdownHtml } from './markdown-document';
 import {
   MIME_TYPES,
   ConversionEngine,
+  type ConversionJobData,
   InputFormat,
   OutputFormat,
   ErrorCode,
@@ -55,25 +58,35 @@ logger.info('Starting conversion worker...');
 
 import { QUEUE_NAMES } from '@docconv/shared-types';
 
-const processJob = async (job: Job) => {
+const processJob = (job: Job<ConversionJobData>, token?: string) => {
+  const scope: LogContext = { requestId: job.data.requestId ?? randomUUID() };
+  return runWithLogContext(() => scope, () => runConversion(job, token, scope));
+};
+
+const runConversion = async (job: Job<ConversionJobData>, token: string | undefined, scope: LogContext) => {
   const { conversionId: jobId } = job.data;
   const processingStartedAt = Date.now();
-  logger.info({ jobId }, 'Processing job');
 
   // 1. Fetch Job from DB
   const conversionJob = await prisma.conversionJob.findUnique({
     where: { id: jobId },
-    include: { sourceFile: true },
+    include: { sourceFile: true, organization: { select: { status: true } } },
   });
 
   if (!conversionJob || !conversionJob.sourceFile) {
     throw new Error(`Job ${jobId} or associated file not found in DB`);
   }
 
-  if (conversionJob.status === JobStatus.CANCELLED || conversionJob.status === JobStatus.COMPLETED) {
+  scope.organizationId = conversionJob.organizationId;
+  scope.userId = conversionJob.userId;
+  if (conversionJob.status === JobStatus.CANCELLED || conversionJob.status === JobStatus.COMPLETED ||
+      conversionJob.status === JobStatus.EXPIRED) {
     logger.info({ jobId, status: conversionJob.status }, 'Skipping terminal conversion job');
     return { success: conversionJob.status === JobStatus.COMPLETED, cancelled: conversionJob.status === JobStatus.CANCELLED };
   }
+
+  await deferInactiveConversion(conversionJob.organization.status, job, token);
+  logger.info({ jobId }, 'Processing job');
 
   const cancellationKey = `conversion:cancel:${jobId}`;
   // Out-of-band password for Protect/Unlock (see ConversionsService).

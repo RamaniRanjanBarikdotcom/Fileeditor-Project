@@ -66,3 +66,15 @@ test('system work uses its own context and restores its caller', async () => {
     assert.equal(RequestContext.get().requestId, id);
   });
 });
+
+test('the logging mixin follows actor changes and concurrent job scope', async () => {
+  const { getLogContext } = require('@docconv/logging');
+  const [first, second] = await Promise.all(['one', 'two'].map((label) =>
+    RequestContext.runAsSystem(`org-${label}`, async () => {
+      await Promise.resolve();
+      return getLogContext();
+    }, { userId: `actor-${label}`, requestId: `request-${label}` })));
+  assert.deepEqual(first, { organizationId: 'org-one', userId: 'actor-one', requestId: 'request-one' });
+  assert.deepEqual(second, { organizationId: 'org-two', userId: 'actor-two', requestId: 'request-two' });
+  assert.deepEqual(getLogContext(), { organizationId: null, userId: null, requestId: null });
+});

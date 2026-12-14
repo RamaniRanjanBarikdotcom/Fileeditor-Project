@@ -2044,3 +2044,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - A signed device-family identifier binds switching to the correct refresh session. Refresh and switch serialize within that family. Refresh preserves an authorized selection and falls back to the oldest active membership when the selection is lost. Staff entering without membership leave a tenant ACCESS audit event. The anonymous system tenant is excluded.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. The access map contains 244 handlers.
 - Device switching, API contracts, access discovery and invitation suites passed 35/35 on loopback. The first combined HTTP run overlapped the compilation that regenerates `dist`. Running it after the build completed passed without changing the assertions.
+
+### ACC-306 — Carry workspace context into jobs and recheck creator access
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§9.7, 10.5, 12.7, 18, and 19.2.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Conversion workers defer non-active tenants without running the conversion. Conversion, Blog Studio, and memory producers carry workspace and actor identity, and older payloads remain readable. Outbox handling and cleanup enter system context.
+- Recurring invoices and Blog Studio schedules recheck their creator before running, persist `CREATOR_LOST_ACCESS` on denial, and write SYSTEM denial audits. Admin notifications use the existing configured email transport. Old Blog Studio retries recheck generation access, and memory jobs check current membership before calling providers.
+- Pino's mixin carries request, workspace, and user IDs across asynchronous jobs. Lint, typecheck, and production build passed. Affected API and worker tests passed 163/163 and `corepack pnpm test` passed 253/253.
+- The background, memory and Blog Studio loopback HTTP suites passed 19/19. The fixture verified suspension, invoice issue revocation, audit and admin notification, schedule and old-retry checks, and membership removal during memory processing. The worker test verified BullMQ's delay signal and lock token.

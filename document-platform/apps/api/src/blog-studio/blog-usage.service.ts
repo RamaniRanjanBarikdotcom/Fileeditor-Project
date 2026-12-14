@@ -12,6 +12,7 @@ import {
   usageToCredits,
 } from '@docconv/blog-engine';
 import { PrismaService } from '../common/prisma.service';
+import { RequestContext } from '../access/request-context';
 import { AccessService } from '../access/access.service';
 
 export const BLOG_STUDIO_PRODUCT_SLUG = 'blog-studio-addon';
@@ -159,7 +160,9 @@ export class BlogUsageService {
               aggregateType: 'BlogGenerationJob',
               aggregateId: job.id,
               eventType: 'BLOG_GENERATION_REQUESTED',
-              payloadJson: { jobId: job.id },
+              payloadJson: {
+                jobId: job.id, organizationId, actorUserId: userId, requestId: RequestContext.get()?.requestId,
+              },
             },
           });
           return {
@@ -236,8 +239,8 @@ export class BlogUsageService {
     return transaction ? settleWith(transaction) : this.prisma.$transaction(settleWith);
   }
 
-  async release(jobId: string) {
-    await this.prisma.saasUsageReservation.updateMany({
+  async release(jobId: string, tx: Prisma.TransactionClient = this.prisma) {
+    await tx.saasUsageReservation.updateMany({
       where: { generationJobId: jobId, status: ReservationStatus.RESERVED },
       data: { status: ReservationStatus.RELEASED },
     });

@@ -3,6 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { OutboxStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { ConversionJobData, QUEUE_NAMES } from '@docconv/shared-types';
+import { RequestContext } from '../access/request-context';
 import { PrismaService } from '../common/prisma.service';
 
 type ConversionOutboxPayload = {
@@ -37,7 +38,11 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
     if (this.interval) clearInterval(this.interval);
   }
 
-  async publishPending(): Promise<void> {
+  publishPending(): Promise<void> {
+    return RequestContext.runAsSystem(null, () => this.publishPendingEvents());
+  }
+
+  private async publishPendingEvents(): Promise<void> {
     if (this.publishing) return;
     this.publishing = true;
     try {
@@ -67,7 +72,11 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async publish(id: string): Promise<boolean> {
+  publish(id: string): Promise<boolean> {
+    return RequestContext.runAsSystem(null, () => this.publishEvent(id));
+  }
+
+  private async publishEvent(id: string): Promise<boolean> {
     const claimed = await this.prisma.outboxEvent.updateMany({
       where: {
         id,
@@ -84,7 +93,15 @@ export class ConversionOutboxService implements OnModuleInit, OnModuleDestroy {
 
     try {
       const queue = this.queueForName(payload.queueName);
-      await queue.add('convert', payload.jobData, {
+      const prior = !payload.jobData.organizationId ? await this.prisma.conversionJob.findUnique({
+        where: { id: event.aggregateId },
+        select: { organizationId: true, userId: true, user: { select: { status: true } } },
+      }) : undefined;
+      await queue.add('convert', {
+        ...payload.jobData,
+        organizationId: payload.jobData.organizationId ?? prior?.organizationId,
+        actorUserId: payload.jobData.actorUserId ?? (prior?.user.status === 'ACTIVE' ? prior.userId : undefined),
+      }, {
         jobId: event.aggregateId,
         attempts: 3,
         backoff: { type: 'exponential', delay: 2_000 },

@@ -162,14 +162,18 @@ test('Blog Studio outbox uses a stable generation job id', async () => {
   const prisma = {
     outboxEvent: {
       updateMany: async () => ({ count: 1 }),
-      findUnique: async () => ({ id: 'event-1', aggregateId: 'generation-1', attemptCount: 1 }),
+      findUnique: async () => ({ id: 'event-1', aggregateId: 'generation-1', attemptCount: 1,
+        payloadJson: { jobId: 'generation-1' } }),
       update: async (value) => updates.push(value),
     },
   };
+  prisma.blogGenerationJob = { findUnique: async () => ({ organizationId: 'fixture-tenant', userId: 'fixture-user' }) };
   const queue = { add: async (...args) => calls.push(args) };
   const service = new BlogOutboxService(prisma, queue);
   assert.equal(await service.publish('event-1'), true);
   assert.equal(calls[0][0], 'generate-blog');
   assert.equal(calls[0][2].jobId, 'generation-1');
+  assert.equal(calls[0][1].organizationId, 'fixture-tenant');
+  assert.equal(calls[0][1].actorUserId, 'fixture-user');
   assert.equal(updates[0].data.status, 'PUBLISHED');
 });

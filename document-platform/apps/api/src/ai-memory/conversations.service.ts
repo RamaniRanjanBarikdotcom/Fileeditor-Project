@@ -100,7 +100,10 @@ export class ConversationsService {
       },
     });
     if (!this.provider.isConfigured()) {
-      await this.jobs.afterMessage(conversationId, userMessage.id, conversation.projectId);
+      await this.jobs.afterMessage({
+        conversationId, sourceMessageId: userMessage.id, projectId: conversation.projectId,
+        organizationId: conversation.organizationId, actorUserId: conversation.userId,
+      });
       throw new ServiceUnavailableException(
         'Your message was saved, but AI responses are disabled until the server AI provider is configured.',
       );
@@ -116,7 +119,10 @@ export class ConversationsService {
     try {
       response = await this.provider.generate(context.messages);
     } catch (error) {
-      await this.jobs.afterMessage(conversationId, userMessage.id, conversation.projectId);
+      await this.jobs.afterMessage({
+        conversationId, sourceMessageId: userMessage.id, projectId: conversation.projectId,
+        organizationId: conversation.organizationId, actorUserId: conversation.userId,
+      });
       apiLogger.warn(
         {
           conversationId,
@@ -152,7 +158,10 @@ export class ConversationsService {
           : {}),
       },
     });
-    await this.jobs.afterMessage(conversationId, userMessage.id, conversation.projectId);
+    await this.jobs.afterMessage({
+        conversationId, sourceMessageId: userMessage.id, projectId: conversation.projectId,
+        organizationId: conversation.organizationId, actorUserId: conversation.userId,
+      });
     apiLogger.info(
       {
         conversationId,

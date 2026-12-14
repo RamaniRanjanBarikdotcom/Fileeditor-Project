@@ -2,10 +2,11 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   BlogGenerationStatus,
+  type BlogGenerationJob,
   BlogDocumentStatus,
   Prisma,
 } from '@prisma/client';
-import { Job } from 'bullmq';
+import { DelayedError, Job } from 'bullmq';
 import {
   BlogEngine,
   BlogGenerationCancelledError,
@@ -13,6 +14,8 @@ import {
   type BlogCheckpoint,
   type BlogGenerationInput,
 } from '@docconv/blog-engine';
+import { RequestContext } from '../access/request-context';
+import { CREATOR_LOST_ACCESS, ScheduledAccessService } from '../access/scheduled-access.service';
 import { PrismaService } from '../common/prisma.service';
 import { BlogAiAdapter } from './blog-ai.adapter';
 import { BlogUsageService } from './blog-usage.service';
@@ -37,23 +40,56 @@ export class BlogStudioProcessor extends WorkerHost {
     private readonly publishing: BlogPublishingService,
     private readonly notifications: BlogNotificationsService,
     private readonly research: BlogResearchService,
+    private readonly scheduledAccess: ScheduledAccessService,
   ) {
     super();
   }
 
-  async process(queueJob: Job<{ jobId?: string; scheduleId?: string; organizationId?: string }>) {
+  async process(
+    queueJob: Job<{ jobId?: string; scheduleId?: string; organizationId?: string; actorUserId?: string; requestId?: string }>,
+    token?: string,
+  ) {
     if (queueJob.name === 'process_schedule') {
       if (!queueJob.data.scheduleId || !queueJob.data.organizationId) return;
-      return this.scheduler.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId);
+      return this.scheduler.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId, queueJob.data.requestId);
     }
     if (!queueJob.data.jobId) return;
     const record = await this.prisma.blogGenerationJob.findUnique({
       where: { id: queueJob.data.jobId },
+      include: { organization: { select: { status: true } } },
     });
     if (!record || record.status !== BlogGenerationStatus.QUEUED) return;
+    if (record.organization.status !== 'ACTIVE') {
+      await queueJob.moveToDelayed(Date.now() + 60_000, token);
+      throw new DelayedError();
+    }
+    return RequestContext.runAsSystem(record.organizationId, () => this.generate(queueJob, record), {
+      userId: record.userId, requestId: queueJob.data.requestId,
+    });
+  }
+
+  private async generate(queueJob: Job, record: BlogGenerationJob) {
     if (record.cancelRequestedAt) {
       await this.cancel(record.id);
       return;
+    }
+    if (queueJob.attemptsMade > 0 && Date.now() - record.createdAt.getTime() > 60 * 60_000) {
+      const allow = await this.scheduledAccess.authorize(record.userId, record.organizationId, ['blog.generate']);
+      if (!allow) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.blogGenerationJob.update({
+            where: { id: record.id }, data: {
+              status: BlogGenerationStatus.FAILED, completedAt: new Date(), errorCode: CREATOR_LOST_ACCESS,
+              errorMessage: 'The requester no longer has access to generate this blog.',
+            },
+          });
+          await this.usage.release(record.id, tx);
+          await this.scheduledAccess.recordDenial(tx, record.organizationId, record.userId, 'BlogGenerationJob', record.id);
+        });
+        const scheduled = readScheduleReference(record.inputJson);
+        if (scheduled) await this.scheduler.pauseForLostAccess(scheduled.scheduleId, record.organizationId, record.userId, scheduled.runId);
+        return { skipped: true, reason: CREATOR_LOST_ACCESS };
+      }
     }
     await this.prisma.blogGenerationJob.update({
       where: { id: record.id },
@@ -263,10 +299,15 @@ export class BlogStudioProcessor extends WorkerHost {
     record: { organizationId: string; userId: string; inputJson: Prisma.JsonValue },
     blogId: string,
   ) {
-    const schedule = (record.inputJson as any)?.__schedule;
+    const schedule = readScheduleReference(record.inputJson);
     if (!schedule?.scheduleId || !schedule?.runId) return;
     let publicationId: string | undefined;
     if (schedule.publish && schedule.destinationId) {
+      const access = await this.scheduledAccess.authorize(record.userId, record.organizationId, ['blog.generate', 'blog.publish']);
+      if (!access) {
+        await this.scheduler.pauseForLostAccess(schedule.scheduleId, record.organizationId, record.userId, schedule.runId);
+        return;
+      }
       const publication = await this.publishing.publish(
         record.organizationId,
         record.userId,
@@ -296,7 +337,7 @@ export class BlogStudioProcessor extends WorkerHost {
     record: { inputJson: Prisma.JsonValue },
     error: unknown,
   ) {
-    const schedule = (record.inputJson as any)?.__schedule;
+    const schedule = readScheduleReference(record.inputJson);
     if (!schedule?.scheduleId || !schedule?.runId) return;
     const message = error instanceof Error ? error.message : 'Generation failed.';
     await this.prisma.$transaction([
@@ -310,6 +351,18 @@ export class BlogStudioProcessor extends WorkerHost {
       }),
     ]);
   }
+}
+
+function readScheduleReference(input: Prisma.JsonValue) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const schedule = input.__schedule;
+  if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule) ||
+      typeof schedule.scheduleId !== 'string' || typeof schedule.runId !== 'string') return undefined;
+  return {
+    scheduleId: schedule.scheduleId, runId: schedule.runId, publish: schedule.publish === true,
+    destinationId: typeof schedule.destinationId === 'string' ? schedule.destinationId : undefined,
+    publishedAs: schedule.publishedAs === 'live' ? 'live' : 'draft',
+  };
 }
 
 async function uniqueSlug(tx: Prisma.TransactionClient, organizationId: string, base: string) {

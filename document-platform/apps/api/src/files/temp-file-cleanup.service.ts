@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { FileStatus, JobStatus } from '@prisma/client';
 import { apiLogger } from '@docconv/logging';
 import { StorageClient, BucketType, createStorageConfig } from '@docconv/storage';
+import { RequestContext } from '../access/request-context';
 import { PrismaService } from '../common/prisma.service';
 
 @Injectable()
@@ -31,7 +32,11 @@ export class TempFileCleanupService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  async cleanupExpired(now = new Date()): Promise<{ files: number; jobs: number }> {
+  cleanupExpired(now = new Date()): Promise<{ files: number; jobs: number }> {
+    return RequestContext.runAsSystem(null, () => this.cleanup(now));
+  }
+
+  private async cleanup(now: Date): Promise<{ files: number; jobs: number }> {
     const files = await this.prisma.storedFile.findMany({
       where: {
         expiresAt: { lte: now },

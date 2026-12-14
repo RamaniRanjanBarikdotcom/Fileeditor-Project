@@ -2,6 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { OutboxStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { RequestContext } from '../access/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { BLOG_STUDIO_QUEUE } from './blog-studio.constants';
 
@@ -26,7 +27,11 @@ export class BlogOutboxService implements OnModuleInit, OnModuleDestroy {
     if (this.interval) clearInterval(this.interval);
   }
 
-  async publishPending() {
+  publishPending(): Promise<void> {
+    return RequestContext.runAsSystem(null, () => this.publishPendingEvents());
+  }
+
+  private async publishPendingEvents(): Promise<void> {
     if (this.publishing) return;
     this.publishing = true;
     try {
@@ -59,7 +64,11 @@ export class BlogOutboxService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async publish(id: string) {
+  publish(id: string): Promise<boolean> {
+    return RequestContext.runAsSystem(null, () => this.publishEvent(id));
+  }
+
+  private async publishEvent(id: string): Promise<boolean> {
     const claimed = await this.prisma.outboxEvent.updateMany({
       where: {
         id,
@@ -73,9 +82,14 @@ export class BlogOutboxService implements OnModuleInit, OnModuleDestroy {
     const event = await this.prisma.outboxEvent.findUnique({ where: { id } });
     if (!event) return false;
     try {
+      const payload = (event.payloadJson ?? {}) as { organizationId?: string; actorUserId?: string; requestId?: string };
+      const previous = !payload.organizationId || !payload.actorUserId ? await this.prisma.blogGenerationJob.findUnique({
+        where: { id: event.aggregateId }, select: { organizationId: true, userId: true },
+      }) : undefined;
       await this.queue.add(
         'generate-blog',
-        { jobId: event.aggregateId },
+        { jobId: event.aggregateId, organizationId: payload.organizationId ?? previous?.organizationId,
+          actorUserId: payload.actorUserId ?? previous?.userId, requestId: payload.requestId },
         {
           jobId: event.aggregateId,
           attempts: 3,

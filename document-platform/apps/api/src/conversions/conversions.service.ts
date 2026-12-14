@@ -42,6 +42,7 @@ import {
 import { ConversionOutboxService } from './conversion-outbox.service';
 import { RedisService } from '../common/redis.service';
 import { AccessService } from '../access/access.service';
+import { RequestContext } from '../access/request-context';
 
 @Injectable()
 export class ConversionsService implements OnModuleInit {
@@ -328,6 +329,9 @@ export class ConversionsService implements OnModuleInit {
       const queueName = conversionRouter.getQueueName(resolvedAdapter.engine as any);
       const jobData: ConversionJobData = {
         conversionId: newJob.id,
+        organizationId: orgId,
+        actorUserId: account.status === UserStatus.ACTIVE ? userId : undefined,
+        requestId: RequestContext.get()?.requestId,
         sourceFileId: sourceFile.id,
         sourceStorageKey: sourceFile.storageKey,
         sourceFormat: inputFormat,

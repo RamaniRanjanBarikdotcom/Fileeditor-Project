@@ -1,3 +1,6 @@
+import type { PermissionKey } from '@docconv/app-registry';
+import { RequestContext } from '../access/request-context';
+import { CREATOR_LOST_ACCESS, ScheduledAccessService } from '../access/scheduled-access.service';
 import { AccessService } from '../access/access.service';
 import {
   BadRequestException,
@@ -121,12 +124,13 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
     private readonly documents: DocumentsService,
     private readonly inventory: InventoryService,
     private readonly email: TransactionalEmailService,
+    private readonly scheduledAccess: ScheduledAccessService,
   ) {}
 
   onModuleInit() {
     if (process.env.INVOICING_AUTOMATION === 'false') return;
     const interval = Math.max(60_000, Number(process.env.INVOICING_AUTOMATION_INTERVAL_MS) || 15 * 60_000);
-    this.timer = setInterval(() => void this.tick(), interval);
+    this.timer = setInterval(() => void RequestContext.runAsSystem(null, () => this.tick()), interval);
     this.timer.unref();
   }
 
@@ -164,10 +168,12 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
         ? await tx.$queryRaw<Array<{ id: string }>>`
             SELECT id FROM inv_recurring_profiles
             WHERE id = ${only.profileId} AND organization_id = ${only.organizationId} AND active
+              AND EXISTS (SELECT 1 FROM organizations WHERE id = inv_recurring_profiles.organization_id AND status = 'ACTIVE')
             FOR UPDATE SKIP LOCKED`
         : await tx.$queryRaw<Array<{ id: string }>>`
             SELECT id FROM inv_recurring_profiles
             WHERE active AND next_run_on <= ${today} AND (end_on IS NULL OR next_run_on <= end_on)
+              AND EXISTS (SELECT 1 FROM organizations WHERE id = inv_recurring_profiles.organization_id AND status = 'ACTIVE')
             ORDER BY next_run_on LIMIT 25 FOR UPDATE SKIP LOCKED`;
       const profiles = [];
       for (const { id } of due) {
@@ -188,33 +194,53 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
       return profiles;
     });
 
+    let created = 0;
     for (const profile of claimed) {
-      try {
-        const draft = await this.documents.duplicate(profile.createdByUserId, profile.organizationId, profile.sourceDocumentId);
-        let documentId = draft.id;
-        if (profile.autoIssue) {
-          const issued = await this.documents.issue(profile.createdByUserId, profile.organizationId, draft.id, `recurring-${profile.id}-${profile.runCount}`);
-          documentId = issued.document.id;
-          if (profile.emailTo && this.email.isConfigured()) {
-            await this.documents.emailDocument(profile.createdByUserId, profile.organizationId, documentId, { to: profile.emailTo }, this.email.webUrl());
-          }
-        }
-        await this.prisma.invRecurringProfile.update({ where: { id: profile.id }, data: { lastDocumentId: documentId, lastError: null } });
-      } catch (error) {
-        const message = (error as Error).message.slice(0, 500);
-        this.logger.warn(`Recurring invoice ${profile.id} failed: ${message}`);
-        // Pause on failure so a broken profile is noticed rather than retried forever.
-        await this.prisma.invRecurringProfile.update({ where: { id: profile.id }, data: { lastError: message, active: false } });
+      const required: PermissionKey[] = ['invoice.documents.create'];
+      if (profile.autoIssue) required.push('invoice.documents.issue');
+      if (profile.emailTo) required.push('invoice.documents.email');
+      const access = await this.scheduledAccess.authorize(profile.createdByUserId, profile.organizationId, required);
+      if (!access) {
+        const paused = await this.prisma.$transaction(async (tx) => {
+          const changed = await tx.invRecurringProfile.updateMany({
+            where: { id: profile.id, runCount: profile.runCount },
+            data: { active: false, lastError: CREATOR_LOST_ACCESS },
+          });
+          if (!changed.count) return false;
+          await this.scheduledAccess.recordDenial(tx, profile.organizationId, profile.createdByUserId, 'InvRecurringProfile', profile.id);
+          return true;
+        });
+        if (paused) await this.scheduledAccess.notifyAdmins(profile.organizationId, 'A recurring invoice');
+        continue;
       }
+      await RequestContext.runAsSystem(profile.organizationId, async () => {
+        try {
+          const draft = await this.documents.duplicate(profile.createdByUserId, profile.organizationId, profile.sourceDocumentId);
+          let documentId = draft.id;
+          if (profile.autoIssue) {
+            const issued = await this.documents.issue(profile.createdByUserId, profile.organizationId, draft.id, `recurring-${profile.id}-${profile.runCount}`);
+            documentId = issued.document.id;
+            if (profile.emailTo && this.email.isConfigured()) {
+              await this.documents.emailDocument(profile.createdByUserId, profile.organizationId, documentId, { to: profile.emailTo }, this.email.webUrl());
+            }
+          }
+          await this.prisma.invRecurringProfile.update({ where: { id: profile.id }, data: { lastDocumentId: documentId, lastError: null } });
+          created += 1;
+        } catch (error) {
+          const message = (error as Error).message.slice(0, 500);
+          this.logger.warn(`Recurring invoice ${profile.id} failed: ${message}`);
+          await this.prisma.invRecurringProfile.update({ where: { id: profile.id }, data: { lastError: message, active: false } });
+        }
+      }, { access });
     }
-    return claimed.length;
+    return created;
   }
 
   /** Emails overdue customers on the business's reminder days (e.g. 3 and 10 days overdue). */
   async runReminders(now = new Date()) {
     const today = dateOnly(now.toISOString());
     const overdue = await this.prisma.invDocument.findMany({
-      where: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today }, documentType: { in: [...RECURRING_TYPES, 'DEBIT_NOTE'] } },
+      where: { organization: { status: 'ACTIVE' }, status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today }, documentType: { in: [...RECURRING_TYPES, 'DEBIT_NOTE'] } },
       include: { business: { select: { reminderDaysJson: true, organization: { select: { ownerUserId: true } } } } },
       orderBy: { dueDate: 'asc' },
       take: 200,
@@ -255,7 +281,7 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
   async runLowStock(now = new Date()) {
     const today = dateOnly(now.toISOString());
     const businesses = await this.prisma.invBusiness.findMany({
-      where: { archivedAt: null, lowStockAlerts: true, OR: [{ lowStockAlertedOn: null }, { lowStockAlertedOn: { lt: today } }] },
+      where: { organization: { status: 'ACTIVE' }, archivedAt: null, lowStockAlerts: true, OR: [{ lowStockAlertedOn: null }, { lowStockAlertedOn: { lt: today } }] },
       include: { organization: { select: { owner: { select: { email: true } } } } },
       take: 100,
     });

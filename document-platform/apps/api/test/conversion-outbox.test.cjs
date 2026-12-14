@@ -28,6 +28,9 @@ test('outbox publishes with a stable queue id and records success', async () => 
       },
     },
   };
+  prisma.conversionJob = { findUnique: async () => ({
+    organizationId: 'fixture-tenant', userId: 'fixture-user', user: { status: 'ACTIVE' },
+  }) };
   const service = new ConversionOutboxService(
     prisma,
     queue,
@@ -43,6 +46,8 @@ test('outbox publishes with a stable queue id and records success', async () => 
   assert.equal(queueCalls.length, 1);
   assert.equal(queueCalls[0][0], 'convert');
   assert.equal(queueCalls[0][2].jobId, 'conversion-1');
+  assert.equal(queueCalls[0][1].organizationId, 'fixture-tenant');
+  assert.equal(queueCalls[0][1].actorUserId, 'fixture-user');
   assert.equal(updates[0].data.status, 'PUBLISHED');
 });
 
@@ -66,6 +71,9 @@ test('outbox keeps failed delivery retryable', async () => {
       },
     },
   };
+  prisma.conversionJob = { findUnique: async () => ({
+    organizationId: 'fixture-tenant', userId: 'fixture-user', user: { status: 'ACTIVE' },
+  }) };
   const service = new ConversionOutboxService(
     prisma,
     queue,

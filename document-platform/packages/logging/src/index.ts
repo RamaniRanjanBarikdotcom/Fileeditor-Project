@@ -3,6 +3,23 @@
 // ═══════════════════════════════════════════════════════════════
 
 import pino from 'pino';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export interface LogContext {
+  requestId?: string | null;
+  organizationId?: string | null;
+  userId?: string | null;
+}
+
+const logScope = new AsyncLocalStorage<() => LogContext>();
+
+export function runWithLogContext<T>(context: () => LogContext, work: () => T): T {
+  return logScope.run(context, work);
+}
+
+export function getLogContext() {
+  return { requestId: null, organizationId: null, userId: null, ...logScope.getStore()?.() };
+}
 
 // ─── Configuration ───────────────────────────────────────────
 
@@ -24,6 +41,7 @@ export function createLogger(config: LoggerConfig): pino.Logger {
   const options: pino.LoggerOptions = {
     level,
     name: serviceName,
+    mixin: getLogContext,
     // Redact sensitive fields — never log file contents or secrets
     redact: {
       paths: [
