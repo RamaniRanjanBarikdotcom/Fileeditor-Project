@@ -34,7 +34,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-404 | Audit explorer and export; system log endpoints. | 18 | ACC-404 | `platform-logs.controller.ts`, `platform.e2e.test.cjs` | Platform audit, export, system logs and tenant audit integration 18/18; route coverage 2/2 | VERIFIED |
 | ACC-405 | Impersonation (section 11.3). | 18 | ACC-405 | `platform-impersonation.controller.ts`, `platform.e2e.test.cjs` | Platform Phase 4 loopback acceptance 43/43 and full suite 253/253 | VERIFIED |
 | ACC-501 | `AccessProvider`, `useCan`, `<Can>`, `X-Access-Version` handling, error-code messages. | 18 | ACC-501 | `apps/web/src/lib/access.tsx`, `api.ts`, `access-state.ts` | Access state cases 2/2, real Chromium sign-in and version-change acceptance, web 36/36 and workspace 255/255 | VERIFIED |
-| ACC-502 | Menus from manifests; tenant switcher. | 18 | ACC-502 | — | — | PLANNED |
+| ACC-502 | Menus from manifests; tenant switcher. | 18 | ACC-502 | `access-navigation.ts`, `AccessNavigation.tsx`, `TenantSwitcher.tsx` | Navigation fixtures 2/2, 390px Chromium with live app disable/switch, workspace 257/257 | VERIFIED |
 | ACC-503 | Tenant admin screens (section 15.3) and the invite accept page. | 18 | ACC-503 | — | — | PLANNED |
 | ACC-504 | Platform console (section 15.4) and banners. | 18 | ACC-504 | — | — | PLANNED |
 | ACC-601 | Audit retention job. | 18 | ACC-601 | — | — | PLANNED |

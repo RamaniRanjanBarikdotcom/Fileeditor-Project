@@ -60,8 +60,10 @@ export const coreApp = {
   nav: [
     { label: 'Workspace', href: '/app', icon: 'LayoutDashboard', permission: 'tenant.settings.read', area: 'app' },
     { label: 'Settings', href: '/app/settings', icon: 'Settings', permission: 'tenant.settings.read', area: 'app' },
-    { label: 'Billing', href: '/app/billing', icon: 'CreditCard', permission: 'tenant.billing.read', area: 'app' },
-    { label: 'Team', href: '/app/settings/team', icon: 'Users', permission: 'tenant.members.read', area: 'tenant-admin' },
+    { label: 'Billing', href: '/app/billing', icon: 'CreditCard', permission: 'tenant.billing.read', area: 'app',
+      deploymentFlagsAny: ['subscriptionsEnabled', 'blogStudio', 'invoicing'] },
+    { label: 'Team', href: '/app/settings/team', icon: 'Users', permission: 'tenant.members.read', area: 'tenant-admin',
+      discoverWithAny: ['tenant.members.invite', 'tenant.members.assign_roles', 'tenant.members.suspend', 'tenant.members.remove'] },
     { label: 'Roles', href: '/app/settings/roles', icon: 'Shield', permission: 'tenant.roles.read', area: 'tenant-admin' },
     { label: 'Audit', href: '/app/settings/audit', icon: 'History', permission: 'tenant.audit.read', area: 'tenant-admin' },
   ],

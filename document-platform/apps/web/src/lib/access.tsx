@@ -63,6 +63,17 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     });
   }), [refresh, version]);
 
+  useEffect(() => {
+    if (!isWorkspace || !token) return;
+    const recheck = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const interval = window.setInterval(recheck, 30_000);
+    window.addEventListener('focus', recheck);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', recheck);
+    };
+  }, [isWorkspace, refresh, token]);
+
   const state = useMemo(() => ({
     access, refresh,
     loading: token ? loaded?.token !== token : isWorkspace && !attemptedRestore,

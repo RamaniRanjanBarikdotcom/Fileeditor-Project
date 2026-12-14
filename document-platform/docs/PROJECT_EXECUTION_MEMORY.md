@@ -2142,3 +2142,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - Browser error mapping keeps actionable explanations and missing grant keys. The upgrade action is available only when checkout is enabled. Concurrent refreshes share a request, and impersonation tokens never trigger automatic refresh.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter web test` passed 36/36 and `corepack pnpm test` passed 255/255. Both new access-state assertions passed.
 - `corepack pnpm exec node /private/tmp/access-plan-tools/access-provider-browser.cjs` passed in local Chromium. It registered a fixture user through the browser, checked the server-provided permissions, incremented the fixture tenant version, and verified that navigation fetched the new version with the same user session.
+
+### ACC-502 — Build manifest-driven menus and workspace switching
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 5, plan §§5.2, 10.4, 14.1, 15.2–15.3, and 18.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Workspace, tenant administration and platform menus derive from manifests, currently enabled apps, server permissions and deployment flags. Default members retain member-read access but see no administrative menu. The existing Document Studio and Software Store links are represented in the manifests.
+- Added an accessible tenant switcher to the workspace and Blog Studio headers. Switching uses the signed-device endpoint and reloads permissions for the new tenant. Focus and visible workspace polling refresh access during an idle session.
+- `corepack pnpm install --frozen-lockfile` passed with supply-chain verification. The offline attempt could not read a package mirror entry. Lint, typecheck, and production build passed. Web tests passed 38/38, registry 5/5, and workspace 257/257.
+- `corepack pnpm exec node /private/tmp/access-plan-tools/access-navigation-browser.cjs` passed at 390 px in Chromium. It verified a real member's menu, disabled Invoice Studio through the platform API in a separate session, observed the link disappear without signing out, and switched to another tenant with Invoice Studio enabled.

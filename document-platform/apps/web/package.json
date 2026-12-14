@@ -15,6 +15,7 @@
     "preview": "next start -p 5173"
   },
   "dependencies": {
+    "@docconv/app-registry": "workspace:*",
     "@docconv/invoice-engine": "workspace:*",
     "@docconv/invoice-templates": "workspace:*",
     "@docconv/processing-core": "workspace:*",

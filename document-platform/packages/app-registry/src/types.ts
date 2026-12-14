@@ -19,6 +19,8 @@ export interface NavItem {
   icon?: string;
   permission: string;
   area: 'app' | 'tenant-admin' | 'platform';
+  discoverWithAny?: readonly string[];
+  deploymentFlagsAny?: readonly string[];
 }
 
 export interface AppManifest {

@@ -28,6 +28,7 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: [
+    '@docconv/app-registry',
     '@docconv/shared-types',
     '@docconv/tool-registry',
     '@docconv/processing-core',

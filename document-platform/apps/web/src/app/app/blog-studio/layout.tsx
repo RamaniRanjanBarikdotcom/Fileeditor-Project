@@ -17,6 +17,8 @@ import {
   Settings,
   ArrowLeft,
 } from 'lucide-react';
+import { TenantSwitcher } from '../../../components/TenantSwitcher';
+import { useAccess } from '../../../lib/access';
 import { useFeatureFlags } from '../../../lib/use-feature-flags';
 import {
   BlogStudioThemeButton,
@@ -42,8 +44,9 @@ function ThemedShell({ children }: { children: React.ReactNode }) {
 export default function BlogStudioLayout({ children }: { children: React.ReactNode }) {
   const flags = useFeatureFlags();
   const pathname = usePathname();
+  const { access } = useAccess();
 
-  if (!flags.blogStudio) {
+  if (!flags.blogStudio || !access?.apps.some(({ key }) => key === 'blog')) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
         <div className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -134,7 +137,7 @@ export default function BlogStudioLayout({ children }: { children: React.ReactNo
               <PenTool className="w-5 h-5 text-indigo-600" />
               Blog Studio
             </h2>
-            <p className="text-xs text-slate-500 mt-1">Research, write & publish</p>
+            <TenantSwitcher />
           </div>
 
           <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-y-auto">

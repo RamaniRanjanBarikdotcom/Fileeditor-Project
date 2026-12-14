@@ -26,6 +26,9 @@ export const storeApp = {
     },
   ],
   nav: [
-    { label: 'Library', href: '/app/library', icon: 'Library', permission: 'store.downloads.use', area: 'app' },
+    { label: 'Library', href: '/app/library', icon: 'Library', permission: 'store.downloads.use', area: 'app',
+      deploymentFlagsAny: ['storeCheckout'] },
+    { label: 'Software Store', href: '/software', icon: 'ShoppingBag', permission: 'store.cart.use', area: 'app',
+      deploymentFlagsAny: ['storeCheckout'] },
   ],
 } as const satisfies AppManifest;

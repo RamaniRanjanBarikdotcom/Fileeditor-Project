@@ -36,6 +36,7 @@ export const toolsApp = {
   ],
   nav: [
     { label: 'Tools', href: '/app/tools', icon: 'Wrench', permission: 'tools.files.read', area: 'app' },
+    { label: 'Document Studio', href: '/app/editor', icon: 'PenTool', permission: 'tools.files.read', area: 'app' },
     { label: 'History', href: '/app/history', icon: 'History', permission: 'tools.conversions.read', area: 'app' },
   ],
 } as const satisfies AppManifest;
