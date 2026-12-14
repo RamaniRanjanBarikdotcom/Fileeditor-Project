@@ -2258,3 +2258,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 ### Phase 7 acceptance
 
 Status: `IMPLEMENTED` (2026-12-14 Asia/Kolkata). The production source scan found zero legacy readers, forward migrations and native authorization gates passed, and the complete hosted suite is the remaining phase gate.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The [Phase 7 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/8) passed the complete [hosted acceptance tests](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49254396863), including fresh and adopted migrations, conversion and memory contracts, restricted database roles and smoke tests. Native restricted-role proof passed 2/2. Chromium confirmed that account settings follow the active workspace and effective quota permission.
+
+### ACC-801 — Document how to add an app
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 8, plan §§5.1, 17–18.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- `docs/ADDING_AN_APP.md` reproduces the eight plan steps and the complete example manifest. It includes the registry export, default-off enablement, route-map generation and exact test commands.
+- Lint, typecheck, build, the registry tests (5/5) and the full workspace tests (265/265) passed. The Phase 8 proof app exercises the guide in ACC-802.
