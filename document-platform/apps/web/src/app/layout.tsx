@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { THEME_BOOTSTRAP_SCRIPT, ThemeProvider } from '../lib/ThemeContext';
+import { AccessProvider } from '../lib/access';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import '../index.css';
@@ -71,10 +72,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {THEME_BOOTSTRAP_SCRIPT}
         </Script>
         <ThemeProvider>
-          <a className="skip-link" href="#main-content">Skip to main content</a>
-          <Navbar />
-          <main id="main-content" className="site-main w-full flex-1">{children}</main>
-          <Footer />
+          <AccessProvider>
+            <a className="skip-link" href="#main-content">Skip to main content</a>
+            <Navbar />
+            <main id="main-content" className="site-main w-full flex-1">{children}</main>
+            <Footer />
+          </AccessProvider>
         </ThemeProvider>
       </body>
     </html>

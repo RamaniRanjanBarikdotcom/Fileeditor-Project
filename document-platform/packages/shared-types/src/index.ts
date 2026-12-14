@@ -486,12 +486,28 @@ export enum ErrorCode {
   INSUFFICIENT_STORAGE = 'INSUFFICIENT_STORAGE',
   RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+  NETWORK_ERROR = 'NETWORK_ERROR',
 
   // Auth errors
   UNAUTHORIZED = 'UNAUTHORIZED',
   FORBIDDEN = 'FORBIDDEN',
   INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
   TOKEN_EXPIRED = 'TOKEN_EXPIRED',
+  AUTH_REQUIRED = 'AUTH_REQUIRED',
+  SESSION_REVOKED = 'SESSION_REVOKED',
+  TENANT_REQUIRED = 'TENANT_REQUIRED',
+  PERMISSION_DENIED = 'PERMISSION_DENIED',
+  APP_DISABLED = 'APP_DISABLED',
+  NOT_IN_TENANT_PLAN = 'NOT_IN_TENANT_PLAN',
+  TENANT_SUSPENDED = 'TENANT_SUSPENDED',
+  MEMBERSHIP_SUSPENDED = 'MEMBERSHIP_SUSPENDED',
+  IMPERSONATION_BLOCKED = 'IMPERSONATION_BLOCKED',
+  PERMISSION_DELEGATION_EXCEEDED = 'PERMISSION_DELEGATION_EXCEEDED',
+  SELF_ASSIGNMENT_FORBIDDEN = 'SELF_ASSIGNMENT_FORBIDDEN',
+  TARGET_OUTRANKS_ACTOR = 'TARGET_OUTRANKS_ACTOR',
+  SYSTEM_ROLE_READ_ONLY = 'SYSTEM_ROLE_READ_ONLY',
+  LAST_OWNER = 'LAST_OWNER',
+  CASCADE_TOO_LARGE = 'CASCADE_TOO_LARGE',
 
   // Validation errors
   VALIDATION_ERROR = 'VALIDATION_ERROR',
@@ -500,7 +516,27 @@ export enum ErrorCode {
 
 // ─── User-Friendly Error Messages ────────────────────────────
 
+export const ACCESS_ERROR_MESSAGES = {
+  AUTH_REQUIRED: 'Sign in to continue.',
+  SESSION_REVOKED: 'Your session ended. Sign in again.',
+  TENANT_REQUIRED: 'Select a workspace to continue.',
+  PERMISSION_DENIED: "You don't have permission to do this.",
+  APP_DISABLED: "Your organization doesn't have this app. Ask your administrator.",
+  NOT_IN_TENANT_PLAN: "Your workspace plan doesn't include this action.",
+  TENANT_SUSPENDED: 'This workspace is suspended. Billing is still available.',
+  MEMBERSHIP_SUSPENDED: 'Your workspace membership is inactive. Contact an administrator.',
+  IMPERSONATION_BLOCKED: 'End impersonation before using this action.',
+  PERMISSION_DELEGATION_EXCEEDED: 'You can only grant permissions you already hold.',
+  SELF_ASSIGNMENT_FORBIDDEN: "You can't change your own roles or permissions.",
+  TARGET_OUTRANKS_ACTOR: 'This member has permissions beyond yours.',
+  SYSTEM_ROLE_READ_ONLY: 'System roles are read-only.',
+  LAST_OWNER: 'Assign another active owner before making this change.',
+  CASCADE_TOO_LARGE: 'This change affects too many dependent grants. Review the grants in smaller groups.',
+} as const;
+
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
+  ...ACCESS_ERROR_MESSAGES,
+  [ErrorCode.NETWORK_ERROR]: 'The server is unavailable. Check your connection and try again.',
   [ErrorCode.UNSUPPORTED_FORMAT]: 'This file format is not supported.',
   [ErrorCode.UNSUPPORTED_CONVERSION]: 'This conversion is not available.',
   [ErrorCode.FILE_TOO_LARGE]: 'The file exceeds the maximum allowed size.',
@@ -590,6 +626,7 @@ export interface ApiResponse<T> {
   error?: {
     code: ErrorCode;
     message: string;
+    missing?: string[];
   };
 }
 

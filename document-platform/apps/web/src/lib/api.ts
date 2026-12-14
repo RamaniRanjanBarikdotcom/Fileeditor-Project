@@ -1,4 +1,5 @@
-import { ApiResponse } from '@docconv/shared-types';
+import { ErrorCode, type ApiResponse } from '@docconv/shared-types';
+import { accessError } from './access-state';
 
 const ACCESS_TOKEN_KEY = 'atk';
 /** First-paint hint of the signed-in user's Blog Studio theme (cleared on sign-out). */
@@ -6,9 +7,41 @@ export const BLOG_STUDIO_THEME_CACHE_KEY = 'apptoolkitlab-blog-studio-theme';
 
 let inMemoryAccessToken: string | null = null;
 let restorePromise: Promise<string | null> | null = null;
+let sessionChange = 0;
+const sessionListeners = new Set<() => void>();
+const versionListeners = new Set<(version: string | null) => void>();
+
+export function subscribeAuthSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+
+export function subscribeAccessVersion(listener: (version: string | null) => void): () => void {
+  versionListeners.add(listener);
+  return () => { versionListeners.delete(listener); };
+}
+
+function observeAccess(response: Response, url: string, requestedToken: string | null) {
+  if (requestedToken && requestedToken === getAccessToken() && !url.endsWith('/me/access')) {
+    const version = response.headers.get('X-Access-Version');
+    versionListeners.forEach((listener) => listener(version));
+  }
+}
+
+export function isImpersonationToken(token: string | null): boolean {
+  if (!token) return false;
+  try {
+    const raw = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+    return Object.hasOwn(JSON.parse(atob(raw)), 'imp');
+  } catch {
+    return false;
+  }
+}
 
 export function setAccessToken(token: string | null) {
+  const changed = inMemoryAccessToken !== token;
   inMemoryAccessToken = token;
+  sessionChange += 1;
   // Persist to sessionStorage so the token survives page refreshes and new
   // tabs opened from the same origin (sessionStorage is tab-specific but
   // we copy it via the storage event — see below).
@@ -23,6 +56,7 @@ export function setAccessToken(token: string | null) {
   } catch {
     // sessionStorage may be unavailable in some private-browsing modes.
   }
+  if (changed) sessionListeners.forEach((listener) => listener());
 }
 
 export function getAccessToken(): string | null {
@@ -52,7 +86,12 @@ export function getAccessToken(): string | null {
 export function restoreAccessToken(): Promise<string | null> {
   const cached = getAccessToken();
   if (cached) return Promise.resolve(cached);
+  return restoreAccessTokenAfterUnauthorized();
+}
+
+function restoreAccessTokenAfterUnauthorized(): Promise<string | null> {
   if (restorePromise) return restorePromise;
+  const initialSession = sessionChange;
 
   restorePromise = fetch('/api/v1/auth/refresh', {
     method: 'POST',
@@ -66,6 +105,7 @@ export function restoreAccessToken(): Promise<string | null> {
       if (!response.ok) return null;
       const payload = await response.json();
       const token: string | null = payload.data?.accessToken || null;
+      if (initialSession !== sessionChange) return null;
       if (token) setAccessToken(token);
       return token;
     })
@@ -111,7 +151,7 @@ export async function fetchApi<T = any>(
     return {
       success: false,
       error: {
-        code: 'NETWORK_ERROR' as any,
+        code: ErrorCode.NETWORK_ERROR,
         message: 'The server is unavailable. Check your connection and try again.',
       },
     };
@@ -128,36 +168,29 @@ export async function fetchApi<T = any>(
     endpoint.includes('/auth/forgot-password') ||
     endpoint.includes('/auth/reset-password');
 
-  if (response.status === 401 && !isAnonymousEndpoint) {
+  const requestedToken = headers.get('Authorization')?.replace(/^Bearer /i, '') ?? null;
+  if (response.status === 401 && !isAnonymousEndpoint && !isImpersonationToken(requestedToken) &&
+      (!requestedToken || requestedToken === getAccessToken())) {
+    const initialSession = sessionChange;
     try {
-      const refreshRes = await fetch('/api/v1/auth/refresh', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'AppToolkitLabApp',
-        },
-        credentials: 'include',
-      });
-
-      if (refreshRes.ok) {
-        const refreshData = await refreshRes.json();
-        if (refreshData.data?.accessToken) {
-          setAccessToken(refreshData.data.accessToken);
-          headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
-          response = await fetch(url, { ...fetchOptions, headers });
-        }
-      } else {
-        // Refresh cookie is expired — clear everything and force re-login.
+      const token = await restoreAccessTokenAfterUnauthorized();
+      if (token && token === getAccessToken()) {
+        headers.set('Authorization', `Bearer ${token}`);
+        response = await fetch(url, { ...fetchOptions, headers });
+      } else if (initialSession === sessionChange) {
         setAccessToken(null);
       }
     } catch {
-      setAccessToken(null);
+      if (initialSession === sessionChange) setAccessToken(null);
     }
   }
+  observeAccess(response, url, headers.get('Authorization')?.replace(/^Bearer /i, '') ?? null);
 
   try {
     const data = await response.json();
-    return data;
+    if (response.ok) return data;
+    const error = accessError(typeof data?.error === 'object' && data.error ? data.error : data ?? {});
+    return { success: false, error: { ...error, code: error.code as ErrorCode } };
   } catch {
     const message =
       response.status >= 500
@@ -168,7 +201,7 @@ export async function fetchApi<T = any>(
       error: response.ok
         ? undefined
         : {
-            code: 'INTERNAL_ERROR' as any,
+            code: ErrorCode.INTERNAL_ERROR,
             message,
           },
     };
@@ -185,5 +218,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
   }
 
-  return fetch(url, { ...options, headers, credentials: 'include' });
+  const response = await fetch(url, { ...options, headers, credentials: 'include' });
+  observeAccess(response, url, headers.get('Authorization')?.replace(/^Bearer /i, '') ?? null);
+  return response;
 }

@@ -2131,3 +2131,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 Status: `VERIFIED` (2026-12-14 Asia/Kolkata) against the isolated API and PostgreSQL. `corepack pnpm --filter @docconv/api exec node --test test/platform.e2e.test.cjs test/api-contracts.test.cjs test/audit.e2e.test.cjs test/access-control.e2e.test.cjs test/access-expiry.e2e.test.cjs test/background-access.e2e.test.cjs test/saas-app-sync.e2e.test.cjs` passed 43/43. It proves endpoint permissions, support read-only access, next-request suspension, billing availability, impersonation safety and audit attribution. The Redis-enabled queue read and complete regression stack follow in the hosted gate.
 
 The platform console remains subject to the separate TOTP release gate in §§20–21. No production deployment has been performed.
+
+### ACC-501 — Resolve browser access state and version changes
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 5, plan §§14.4, 15.1, 18, and 19.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- The root access provider follows signed-in session changes and loads `/me/access`. Permission hooks and the `Can` component use server-provided data. The HTTP client observes access versions on authenticated responses and coalesces reloads, avoiding stale responses from a previous session.
+- Browser error mapping keeps actionable explanations and missing grant keys. The upgrade action is available only when checkout is enabled. Concurrent refreshes share a request, and impersonation tokens never trigger automatic refresh.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter web test` passed 36/36 and `corepack pnpm test` passed 255/255. Both new access-state assertions passed.
+- `corepack pnpm exec node /private/tmp/access-plan-tools/access-provider-browser.cjs` passed in local Chromium. It registered a fixture user through the browser, checked the server-provided permissions, incremented the fixture tenant version, and verified that navigation fetched the new version with the same user session.
