@@ -2022,3 +2022,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - The audit API supports filters, stable cursors, tenant and user scope, and streamed CSV. Billing management now uses the live permission so custom role grants work through its existing service.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. The generated route map covers 237 handlers.
 - The tenant administration and audit HTTP suites passed 7/7 on the enforce-mode loopback stack. They cover delegation errors, the last-owner conflict, membership lifecycle, scoped audit, transactional cascade, correct and incorrect ownership passwords, and the non-destructive deletion request.
+
+### ACC-304 — Create and redeem hashed tenant invitations
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§8.2, 10.2, 14.1–14.2, 18, 19.2, and 20.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Tenant invitations use seven-day, single-use, SHA-256 token hashes. Acceptance requires the verified invited email and rechecks the inviter's current grants. Resending rotates the token and revalidates roles. Named HTTP throttles and a 50-per-tenant UTC daily limit apply to invitation delivery.
+- For registration, possession of the matching private invitation link verifies the invited email. The account gains only the invited workspace, and the response reports roles the inviter lost. The live HTTP fixture captured email locally and sent no external mail.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. Route coverage includes 243 handlers.
+- `corepack pnpm --filter @docconv/api exec node --test test/invites.e2e.test.cjs` passed 5/5 on loopback. Running it with `test/api-contracts.test.cjs` passed 23/23. A second loopback API with fixture mail capture verified successful HTTP create, resend and revoke, token rotation, and HTTP 429 from the named throttle.

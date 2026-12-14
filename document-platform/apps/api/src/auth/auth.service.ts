@@ -15,10 +15,11 @@ import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { TenantAppsService } from '../access/tenant-apps.service';
 import { AccessError } from '../access/errors';
+import { InvitesService, type InviteAcceptance } from '../tenancy/invites.service';
 import { AuditService } from '../audit/audit.service';
 import { PlatformRole, SubscriptionStatus, UserStatus, type Prisma } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export const REFRESH_COOKIE_NAME = 'toolsuite_refresh';
 
@@ -52,6 +53,11 @@ export class RegisterDto {
   @IsString()
   @MaxLength(120)
   organizationName?: string;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  inviteToken?: string;
 }
 
 export class LoginDto {
@@ -87,6 +93,7 @@ export class VerifyEmailDto {
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
+  invitation?: InviteAcceptance;
   user: {
     id: string;
     email: string;
@@ -119,6 +126,7 @@ export class AuthService {
     private readonly redis: RedisService,
     private readonly tenantApps: TenantAppsService,
     private readonly audit: AuditService,
+    private readonly invites: InvitesService,
   ) {}
 
   /**
@@ -149,6 +157,11 @@ export class AuthService {
         },
       });
 
+      if (dto.inviteToken) {
+        const invitation = await this.invites.acceptRegistration(tx, dto.inviteToken, newUser.id);
+        return { ...newUser, emailVerifiedAt: new Date(), orgId: invitation.organizationId, invitation };
+      }
+
       // Default organization
       const slug = `org-${newUser.id.slice(0, 8)}`;
       const org = await tx.organization.create({
@@ -176,7 +189,8 @@ export class AuthService {
       return { ...newUser, orgId: org.id };
     });
 
-    return this.createAuthSession(user, user.orgId, meta);
+    const tokens = await this.createAuthSession(user, user.orgId, meta);
+    return { ...tokens, ...('invitation' in user && { invitation: user.invitation }) };
   }
 
   /**

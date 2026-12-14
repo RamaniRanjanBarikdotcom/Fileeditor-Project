@@ -234,6 +234,11 @@ export class GrantService {
     });
   }
 
+  async assertInviteReactivation(tx: Tx, actor: AccessContext, organizationId: string, membershipId: string) {
+    const member = await this.member(tx, organizationId, membershipId);
+    assertTargetWithinAccess(actor, this.effective(actor.ceiling, member));
+  }
+
   async inviteRoleIds(tx: Tx, actor: AccessContext, organizationId: string, requested: readonly string[], recheck = false) {
     const roleIds = [...new Set(requested)];
     if (actor.organizationId !== organizationId) throw new AccessError('TENANT_REQUIRED');

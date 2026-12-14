@@ -1429,7 +1429,7 @@ All paths are under `/api/v1`. "Rule" is the access decorator.
 | GET | `/me/tenants` | Authenticated | Active memberships |
 | GET | `/me/activity` | Authenticated | Own audit events |
 | POST | `/auth/switch-tenant` | Authenticated (blocked during impersonation) | Section 10.4 |
-| POST | `/invites/:token/accept` | Authenticated | Section 10.2 |
+| POST | `/invites/:token/accept` | Authenticated (blocked during impersonation) | Section 10.2 |
 | GET | `/invites/:token` | Public | Shows tenant name and inviter for the accept page; 404 if invalid or expired |
 
 ### 14.2 Tenant administration (active tenant from the JWT)

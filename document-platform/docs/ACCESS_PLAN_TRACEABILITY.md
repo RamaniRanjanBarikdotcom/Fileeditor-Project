@@ -24,7 +24,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-301 | Migration M2 (audit v2 + append-only trigger); `AuditService`, `AuditInterceptor`, buffered writer, redaction; move existing auth audit calls. | 18 | ACC-301 | Audit module, M2 migration, auth and guard audit writers | Audit unit 6/6, loopback HTTP 27/27, migration and rollback checks, full suite 243/243 | VERIFIED |
 | ACC-302 | `GrantService` with rules T1–T9 (section 8.2) and cascade (section 8.4). | 18 | ACC-302 | Tenant grant service, cascade rules and env validation | Grant rules 7/7, PostgreSQL grant integration 6/6 and 250/250 full tests | VERIFIED |
 | ACC-303 | Tenant admin API (section 14.2) except invites. | 18 | ACC-303 | Tenant and audit services, controllers, route map | Loopback tenant and audit suites 7/7, 237-route coverage, full suite 250/250 | VERIFIED |
-| ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | — | — | PLANNED |
+| ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | Invitation service, controllers, and registration | Invitation and auth contracts 23/23, loopback mail write routes and 429, full suite 250/250 | VERIFIED |
 | ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | — | — | PLANNED |
 | ACC-306 | Background work rules (section 9.7); worker skips non-ACTIVE tenants; logging mixin. | 18 | ACC-306 | — | — | PLANNED |
 | ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | — | — | PLANNED |
@@ -219,8 +219,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | API `me/` | `me-access.e2e.test.cjs` 6/6 on loopback stack | VERIFIED |
 | API-1-03 | `GET /api/v1/me/activity` — Authenticated | 14.1 | ACC-303 | Me controller and audit query service | HTTP activity query verifies audit user scope | VERIFIED |
 | API-1-04 | `POST /api/v1/auth/switch-tenant` — Authenticated (blocked during impersonation) | 14.1 | ACC-305 | — | — | PLANNED |
-| API-1-05 | `POST /api/v1/invites/:token/accept` — Authenticated | 14.1 | ACC-304 | — | — | PLANNED |
-| API-1-06 | `GET /api/v1/invites/:token` — Public | 14.1 | ACC-304 | — | — | PLANNED |
+| API-1-05 | `POST /api/v1/invites/:token/accept` — Authenticated | 14.1 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
+| API-1-06 | `GET /api/v1/invites/:token` — Public | 14.1 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
 | API-2-01 | `GET /api/v1/tenant` — `tenant.settings.read` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-02 | `PATCH /api/v1/tenant` — `tenant.settings.update` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-03 | `GET /api/v1/tenant/apps` — `tenant.apps.read` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
@@ -234,10 +234,10 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-2-11 | `POST /api/v1/tenant/members/:membershipId/reactivate` — `tenant.members.suspend` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-12 | `DELETE /api/v1/tenant/members/:membershipId` — `tenant.members.remove` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-13 | `POST /api/v1/tenant/leave` — Authenticated | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
-| API-2-14 | `GET /api/v1/tenant/invites` — `tenant.members.read` | 14.2 | ACC-304 | — | — | PLANNED |
-| API-2-15 | `POST /api/v1/tenant/invites` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
-| API-2-16 | `DELETE /api/v1/tenant/invites/:id` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
-| API-2-17 | `POST /api/v1/tenant/invites/:id/resend` — `tenant.members.invite` | 14.2 | ACC-304 | — | — | PLANNED |
+| API-2-14 | `GET /api/v1/tenant/invites` — `tenant.members.read` | 14.2 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
+| API-2-15 | `POST /api/v1/tenant/invites` — `tenant.members.invite` | 14.2 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
+| API-2-16 | `DELETE /api/v1/tenant/invites/:id` — `tenant.members.invite` | 14.2 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
+| API-2-17 | `POST /api/v1/tenant/invites/:id/resend` — `tenant.members.invite` | 14.2 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
 | API-2-18 | `GET /api/v1/tenant/roles` — `tenant.roles.read` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-19 | `POST /api/v1/tenant/roles` — `tenant.roles.manage` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
 | API-2-20 | `PATCH /api/v1/tenant/roles/:id` — `tenant.roles.manage` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
@@ -306,7 +306,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | E2E-06 | Switching to a tenant without membership → 403; the super admin switching → 200 plus an ACCESS audit row. | 19.2 | ACC-305 | — | — | PLANNED |
 | E2E-07 | The super admin disables `invoice` for tenant A → the next request from a tenant A member gets `APP_DISABLED`; re-enabling restores the previous access with no role changes. | 19.2 | ACC-401 | — | — | PLANNED |
 | E2E-08 | Removing `invoice.documents.issue` from an admin's custom role → users that admin granted it to lose it; cascade audit rows exist. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
-| E2E-09 | An invite created by an admin who loses a permission before the invite is accepted → the accepted membership does not get that permission. | 19.2 | ACC-304 | — | — | PLANNED |
+| E2E-09 | An invite created by an admin who loses a permission before the invite is accepted → the accepted membership does not get that permission. | 19.2 | ACC-304 | `invites.e2e.test.cjs` | Verified hashed, expiring, single-use invitations and invited registration with dropped roles | VERIFIED |
 | E2E-10 | Impersonation: the target's permissions apply; `tenant.billing.manage` and password change are blocked; every audit row has `impersonator_user_id`; the token stops working after expiry; there is no refresh. | 19.2 | ACC-405 | — | — | PLANNED |
 | E2E-11 | A suspended tenant → 403 `TENANT_SUSPENDED` on tenant routes, billing still readable, recurring invoices do not run. | 19.2 | ACC-401 | — | — | PLANNED |
 | E2E-12 | A user loses `invoice.documents.issue` → their auto-issuing recurring profile is paused with `CREATOR_LOST_ACCESS`. | 19.2 | ACC-306 | — | — | PLANNED |
@@ -323,8 +323,8 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | SEC-07 | Delegation rules T1–T9 and P1–P5 have tests for both outcomes. | 20 | ACC-302 / ACC-403 | — | — | PLANNED |
 | SEC-08 | Impersonation is time-limited, needs a reason, has no refresh token, blocks sensitive actions and is visible in the tenant's audit log. | 20 | ACC-405 | — | — | PLANNED |
 | SEC-09 | Audit logs are append-only and contain no secrets (redaction tests). | 20 | ACC-301 | Audit redaction, writer and M2 trigger | Redaction tests and PostgreSQL append-only tests passed. Database role isolation is covered by ACC-603. | VERIFIED |
-| SEC-10 | Invite tokens are stored hashed, expire, are single-use and rate-limited. | 20 | ACC-304 | — | — | PLANNED |
-| SEC-11 | Admin and invite endpoints are rate-limited (existing `ThrottlerModule`; add a stricter named throttler for `/tenant/invites` and `/platform/*` writes). | 20 | ACC-304 / ACC-401 | — | — | PLANNED |
+| SEC-10 | Invite tokens are stored hashed, expire, are single-use and rate-limited. | 20 | ACC-304 | `invites.e2e.test.cjs` | Verified hashed, expiring, single-use invitations and invited registration with dropped roles | VERIFIED |
+| SEC-11 | Admin and invite endpoints are rate-limited (existing `ThrottlerModule`; add a stricter named throttler for `/tenant/invites` and `/platform/*` writes). | 20 | ACC-304 / ACC-401 | Tenant invite route throttles and delivery cap | Local named 429 and daily limit proof. Platform writes follow ACC-401. | IMPLEMENTED |
 | SEC-12 | Ownership transfer requires the current password. | 20 | ACC-303 | Tenant ownership transfer | HTTP rejects a wrong password and succeeds with the current password | VERIFIED |
 | SEC-13 | **Release gate:** multi-factor authentication (TOTP) for super admin and platform staff accounts before the platform console is enabled in production. There is no MFA in the code today; track it as its own task (section 21, Q6). | 20 | release gate (Q6) | — | — | PLANNED |
 | SEC-14 | `ACCESS_ENFORCEMENT=off` and `RLS_ENABLED=false` are rejected or flagged in production by `env.validator.ts` once those phases are complete. | 20 | ACC-201 / ACC-603 | — | — | PLANNED |

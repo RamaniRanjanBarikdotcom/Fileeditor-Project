@@ -131,6 +131,8 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | POST | `/api/v1/inventory/warehouses` | permission (all) | `inventory.warehouses.manage` | `InventoryController.createWarehouse` |
 | DELETE | `/api/v1/inventory/warehouses/:id` | permission (all) | `inventory.warehouses.manage` | `InventoryController.archiveWarehouse` |
 | PATCH | `/api/v1/inventory/warehouses/:id` | permission (all) | `inventory.warehouses.manage` | `InventoryController.updateWarehouse` |
+| GET | `/api/v1/invites/:token` | public | — | `PublicInvitesController.preview` |
+| POST | `/api/v1/invites/:token/accept` | authenticated, impersonation blocked | — | `PublicInvitesController.accept` |
 | GET | `/api/v1/invoicing/businesses` | permission (all) | `invoice.businesses.read` | `InvoicingController.listBusinesses` |
 | POST | `/api/v1/invoicing/businesses` | permission (all) | `invoice.businesses.manage` | `InvoicingController.createBusiness` |
 | DELETE | `/api/v1/invoicing/businesses/:id` | permission (all) | `invoice.businesses.manage` | `InvoicingController.archiveBusiness` |
@@ -211,6 +213,10 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/tenant/audit-logs` | permission (all) | `tenant.audit.read` | `TenantController.auditLogs` |
 | GET | `/api/v1/tenant/audit-logs/export` | permission (all) | `tenant.audit.export` | `TenantController.exportLogs` |
 | POST | `/api/v1/tenant/delete-request` | permission (all) | `tenant.delete` | `TenantController.requestDeletion` |
+| GET | `/api/v1/tenant/invites` | permission (all) | `tenant.members.read` | `TenantInvitesController.list` |
+| POST | `/api/v1/tenant/invites` | permission (all) | `tenant.members.invite` | `TenantInvitesController.create` |
+| DELETE | `/api/v1/tenant/invites/:id` | permission (all) | `tenant.members.invite` | `TenantInvitesController.revoke` |
+| POST | `/api/v1/tenant/invites/:id/resend` | permission (all) | `tenant.members.invite` | `TenantInvitesController.resend` |
 | POST | `/api/v1/tenant/leave` | authenticated, impersonation blocked | — | `TenantController.leave` |
 | GET | `/api/v1/tenant/members` | permission (all) | `tenant.members.read` | `TenantController.members` |
 | DELETE | `/api/v1/tenant/members/:membershipId` | permission (all) | `tenant.members.remove` | `TenantController.remove` |

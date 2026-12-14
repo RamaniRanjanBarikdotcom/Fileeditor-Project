@@ -65,6 +65,7 @@ export class AuthController {
       data: {
         accessToken: result.accessToken,
         user: result.user,
+        ...(result.invitation && { invitation: result.invitation }),
       },
     };
   }
