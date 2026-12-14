@@ -2055,3 +2055,13 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - Recurring invoices and Blog Studio schedules recheck their creator before running, persist `CREATOR_LOST_ACCESS` on denial, and write SYSTEM denial audits. Admin notifications use the existing configured email transport. Old Blog Studio retries recheck generation access, and memory jobs check current membership before calling providers.
 - Pino's mixin carries request, workspace, and user IDs across asynchronous jobs. Lint, typecheck, and production build passed. Affected API and worker tests passed 163/163 and `corepack pnpm test` passed 253/253.
 - The background, memory and Blog Studio loopback HTTP suites passed 19/19. The fixture verified suspension, invoice issue revocation, audit and admin notification, schedule and old-retry checks, and membership removal during memory processing. The worker test verified BullMQ's delay signal and lock token.
+
+### ACC-307 — Expire grants, impersonation and app access
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§8.4, 9.7, 10.6, and 18.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- A five-minute BullMQ schedule or Redis-disabled timer runs in system context. A PostgreSQL advisory lock coordinates replicas. Due roles, overrides and platform grants are removed with their audit rows and cascades in the same transaction. Expired impersonation sessions are ended, and app expiry increments the workspace version once for each recorded expiry.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144, and `corepack pnpm test` passed 253/253.
+- `corepack pnpm --filter @docconv/api exec node --test test/access-expiry.e2e.test.cjs test/grant-service.e2e.test.cjs` passed 7/7 against isolated PostgreSQL. It proves exclusive execution, tenant and platform cascade, future-grant preservation, impersonation expiry, and idempotent app invalidation.

@@ -27,7 +27,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | Invitation service, controllers, and registration | Invitation and auth contracts 23/23, loopback mail write routes and 429, full suite 250/250 | VERIFIED |
 | ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | Provisioning, auth and me services | Tenant switching/provisioning 4/4, affected loopback HTTP 35/35, full workspace 250/250 | VERIFIED |
 | ACC-306 | Background work rules (section 9.7); worker skips non-ACTIVE tenants; logging mixin. | 18 | ACC-306 | Conversion, invoice, blog and memory workers, outboxes and logging mixin | Worker and API 163/163, loopback background regressions 19/19, full suite 253/253 | VERIFIED |
-| ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | — | — | PLANNED |
+| ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | `apps/api/src/tenancy/access-expiry.service.ts`, `access-expiry.processor.ts`, `grant.service.ts` | Loopback PostgreSQL expiry and cascade integration 7/7, API tests 144/144, full suite 253/253 | VERIFIED |
 | ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | — | — | PLANNED |
 | ACC-402 | Plan → `tenant_apps` sync (section 10.7). | 18 | ACC-402 | — | — | PLANNED |
 | ACC-403 | Platform users (suspend, force sign-out with `tokens_valid_after`) and staff roles (P1–P2). | 18 | ACC-403 | — | — | PLANNED |

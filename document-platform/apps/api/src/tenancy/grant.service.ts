@@ -271,6 +271,41 @@ export class GrantService {
     return revoked;
   }
 
+  async cascadePlatformFrom(userId: string, tx: Tx): Promise<number> {
+    if (this.config.get<string>('ACCESS_GRANT_CASCADE', 'true') === 'false') return 0;
+    return runGrantCascade([userId], async (grantorUserId, remaining) => {
+      const grantor = await tx.user.findUnique({
+        where: { id: grantorUserId }, select: { status: true, isSuperAdmin: true },
+      });
+      if (grantor?.status !== 'ACTIVE' || grantor.isSuperAdmin) return { checked: 0, affected: [] };
+      const actor = await this.access.resolveUncached(grantorUserId, null, tx);
+      const assignments = await tx.platformRoleAssignment.findMany({
+        where: { grantedByUserId: grantorUserId, ...liveGrant(new Date()),
+          role: { scope: 'PLATFORM', organizationId: null, deletedAt: null } },
+        include: { role: { include: roleDetails } },
+        take: remaining + 1,
+      });
+      if (assignments.length > remaining) throw new AccessError('CASCADE_TOO_LARGE');
+      const affected: string[] = [];
+      for (const { id, roleId, userId: recipient, role } of assignments) {
+        const exceeds = role.permissions.some(({ permissionKey }) => {
+          const definition = ALL_PERMISSIONS.get(permissionKey);
+          return definition?.scope === 'PLATFORM' && !definition.deprecated && !actor.platformPermissions.has(permissionKey);
+        });
+        if (!exceeds) continue;
+        await tx.platformRoleAssignment.delete({ where: { id } });
+        await tx.user.update({ where: { id: recipient }, data: { accessVersion: { increment: 1 } } });
+        await this.audit.record({
+          category: 'ACCESS', action: 'access.platform_role.revoked_by_cascade', organizationId: null,
+          resourceType: 'PlatformRoleAssignment', resourceId: id,
+          beforeJson: { roleId, recipientUserId: recipient, grantorUserId }, afterJson: null,
+        }, tx);
+        affected.push(recipient);
+      }
+      return { checked: assignments.length, affected };
+    });
+  }
+
   private async cascadeRoleHolders(tx: Tx, organizationId: string, roleId: string): Promise<void> {
     const holders = await tx.memberRole.findMany({
       where: { roleId, ...liveGrant(new Date()), membership: { organizationId, status: 'ACTIVE' } },
@@ -294,7 +329,7 @@ export class GrantService {
         select: { status: true, user: { select: { status: true } } },
       });
       if (member?.status !== 'ACTIVE' || member.user.status !== 'ACTIVE') return { checked: 0, affected: [] };
-      const actor = await this.access.resolveUncached(userId, organizationId, tx);
+      const actor = await this.access.resolve(userId, organizationId, { tx, allowInactiveTenant: true });
       if (actor.isSuperAdmin) return { checked: 0, affected: [] };
       const active = liveGrant(new Date());
       const [roles, overrides] = await Promise.all([
