@@ -2065,3 +2065,10 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - A five-minute BullMQ schedule or Redis-disabled timer runs in system context. A PostgreSQL advisory lock coordinates replicas. Due roles, overrides and platform grants are removed with their audit rows and cascades in the same transaction. Expired impersonation sessions are ended, and app expiry increments the workspace version once for each recorded expiry.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144, and `corepack pnpm test` passed 253/253.
 - `corepack pnpm --filter @docconv/api exec node --test test/access-expiry.e2e.test.cjs test/grant-service.e2e.test.cjs` passed 7/7 against isolated PostgreSQL. It proves exclusive execution, tenant and platform cascade, future-grant preservation, impersonation expiry, and idempotent app invalidation.
+
+### Phase 3 acceptance
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The [Phase 3 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/4) uses the passing Phase 2 snapshot as its base. The hosted full-stack CI run is tracked separately. The local Docker daemon was unavailable.
+
+- `corepack pnpm --filter @docconv/api exec node --test test/audit.e2e.test.cjs test/grant-service.e2e.test.cjs test/access-control.e2e.test.cjs test/invites.e2e.test.cjs test/tenant-switch.e2e.test.cjs test/background-access.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 26/26 on the committed enforce-mode loopback API and isolated PostgreSQL.
+- The escalation suite verifies T1–T9, owner protection, signed workspace scope, and delegation cascade. The cascade fixture forces transaction failure after the ACCESS audit write and verifies both the grant and audit change roll back. HTTP integration verifies before/after in tenant audits. Full workspace unit coverage was 253/253 and the previous complete hosted gate covered conversion access, cross-tenant resource isolation, and the existing product regressions.
