@@ -38,7 +38,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-503 | Tenant admin screens (section 15.3) and the invite accept page. | 18 | ACC-503 | `apps/web/src/app/app/settings/`, `apps/web/src/app/invite/` | Browser checks: six screens × three layouts plus role, override and invitation flows; HTTP 11/11; full 260/260 | VERIFIED |
 | ACC-504 | Platform console (section 15.4) and banners. | 18 | ACC-504 | `apps/web/src/app/platform/`, `ImpersonationBanner.tsx` | Browser checks on 14 pages and six tenant detail tabs in three layouts; impersonation and support proof; test suite 262/262 | VERIFIED |
 | ACC-601 | Audit retention job. | 18 | ACC-601 | `audit-retention.service.ts`, forward migration, `.env.example` and Compose | PostgreSQL retention and expiry 2/2; fresh/adopted migration fixture; full suite 262/262 | VERIFIED |
-| ACC-602 | RLS spike (section 13.3) and written decision. | 18 | ACC-602 | — | — | PLANNED |
+| ACC-602 | RLS spike (section 13.3) and written decision. | 18 | ACC-602 | `scoped-prisma.ts`, `rls-spike.e2e.test.cjs`, `ACCESS_RLS_DECISION.md` | Three-table PostgreSQL pilot 1/1, p95 added 0.290 ms, workspace 262/262 | VERIFIED |
 | ACC-603 | RLS rollout per the decision; database roles; Compose, env and README updates. | 18 | ACC-603 | — | — | PLANNED |
 | ACC-604 | Performance benchmark (section 7.5). | 18 | ACC-604 | — | — | PLANNED |
 | ACC-701 | Remove the legacy items listed at the end of section 16, each with its own migration. | 18 | ACC-701 | — | — | PLANNED |

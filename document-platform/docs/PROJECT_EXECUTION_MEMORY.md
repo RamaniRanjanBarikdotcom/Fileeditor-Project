@@ -2196,3 +2196,13 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. API tests passed 144/144 and workspace tests 262/262. `corepack pnpm test:migrations` passed fresh, adopted and legacy database fixtures.
 - `corepack pnpm --filter @docconv/api exec node --test test/audit-retention.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 2/2 on isolated PostgreSQL. It proved two deletion batches, advisory lock exclusivity, preservation of newer and security rows, append-only enforcement and idempotent app expiry.
 - Revisit partitioning near 50 million audit rows.
+
+### ACC-602 — Measure transaction-local tenant isolation
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 6, plan §§13.1–13.3, 18, and 19.5.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata) for the Prisma prototype and decision.
+
+- `corepack pnpm test:rls:spike` passed 1/1 on the isolated PostgreSQL fixture with the three actual pilot tables. The restricted role got 0 rows without context and a same-tenant result with context. Wrong-tenant inserts failed. Mixed concurrent, raw, batch and interactive queries kept their own context.
+- Over 100 indexed reads each, baseline p95 was 0.203 ms and scoped p95 0.493 ms, adding 0.290 ms. The decision is to retain the transaction-local scope approach and test the complete live pilot with explicit application credentials before broad activation in ACC-603. Local Docker was unavailable, so this result measures the native PostgreSQL fixture.
+- Lint, typecheck, production build, API tests (144/144) and `corepack pnpm test` (262/262) passed. See `docs/ACCESS_RLS_DECISION.md` for the test scope and measured threshold.
