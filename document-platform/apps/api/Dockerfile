@@ -21,6 +21,7 @@ RUN --mount=type=cache,id=toolsuite-pnpm-store,target=/root/.local/share/pnpm/st
     corepack pnpm install --frozen-lockfile --filter @docconv/api...
 
 COPY apps/api ./apps/api
+COPY scripts/database-roles.mjs ./scripts/database-roles.mjs
 RUN corepack pnpm db:generate \
     && corepack pnpm --filter @docconv/api... run build
 

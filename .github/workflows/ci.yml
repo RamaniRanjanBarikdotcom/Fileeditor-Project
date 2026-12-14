@@ -74,6 +74,15 @@ jobs:
       - name: Run live contracts, conversions, and memory
         run: pnpm test:live:e2e
 
+      - name: Verify the restricted database login and tenant policies
+        env:
+          RLS_ENABLED: 'true'
+          DATABASE_URL: postgresql://docconv_app:docconv_app_local@127.0.0.1:5432/docconv?schema=public
+          DATABASE_MIGRATION_URL: postgresql://docconv_owner:docconv_owner_local@127.0.0.1:5432/docconv?schema=public
+        run: |
+          corepack pnpm test:rls
+          corepack pnpm --filter @docconv/api run test:queue-disabled:e2e
+
       - name: Run authenticated and anonymous conversion smoke tests
         run: pnpm test:smoke
 

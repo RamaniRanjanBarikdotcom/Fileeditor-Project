@@ -2180,7 +2180,7 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 
 ### Phase 5 acceptance
 
-Status: `VERIFIED` (2026-12-14 Asia/Kolkata). Local Chromium covered all new tenant and platform screens in three layouts. Member navigation did not expose administration. A separate super-admin session disabled Invoice Studio, and the member's existing browser session removed the menu entry on its next API response. The browser also verified auth, switching, invited signup, custom roles, overrides and impersonation against PostgreSQL fixtures. The full hosted regression gate follows on the [Phase 5 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/6).
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). Local Chromium covered all new tenant and platform screens in three layouts. Member navigation did not expose administration. A separate super-admin session disabled Invoice Studio, and the member's existing browser session removed the menu entry on its next API response. The browser also verified auth, switching, invited signup, custom roles, overrides and impersonation against PostgreSQL fixtures. The [Phase 5 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/6) also passed the [full hosted regression gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49243454878).
 
 ### RELEASE-MFA — Platform staff TOTP
 
@@ -2206,3 +2206,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata) for the Prisma prototype and decisi
 - `corepack pnpm test:rls:spike` passed 1/1 on the isolated PostgreSQL fixture with the three actual pilot tables. The restricted role got 0 rows without context and a same-tenant result with context. Wrong-tenant inserts failed. Mixed concurrent, raw, batch and interactive queries kept their own context.
 - Over 100 indexed reads each, baseline p95 was 0.203 ms and scoped p95 0.493 ms, adding 0.290 ms. The decision is to retain the transaction-local scope approach and test the complete live pilot with explicit application credentials before broad activation in ACC-603. Local Docker was unavailable, so this result measures the native PostgreSQL fixture.
 - Lint, typecheck, production build, API tests (144/144) and `corepack pnpm test` (262/262) passed. See `docs/ACCESS_RLS_DECISION.md` for the test scope and measured threshold.
+
+### ACC-603 — Roll out database roles and tenant row-level security
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 6, plan §§13.1–13.3, 18–20, and 22.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The native pilot passed 51/51 live contracts under the dedicated app login before M3 was applied. The full policy inventory passed 74/74 live contracts, plus the restricted-role and raw-query verification (2/2), and RLS-enabled queue-disabled startup (1/1).
+
+- M3 forces tenant policies on all 53 tables with direct organization IDs, excluding the audit table. System-role reads are separated from mutations. The API authenticates with `docconv_app`, the worker uses its restricted trusted role, and migration and reference-data tasks use the owner. Audit retention executes through its bounded database function.
+- Signed workspace selection, explicit cross-workspace account lookups, authorized platform routes, anonymous tools and trusted background jobs supply scoped settings. The rollout proof exposed a lazy Prisma promise escaping its scope. The scope now awaits the operation before exiting, so matching requests can read their own rows while a context-free query returns none.
+- `corepack pnpm lint`, typecheck, production build, affected API tests (144/144), tiny Compose validation, full tests (262/262), and fresh/adopted/legacy migrations passed. The pilot reran at 0.266 ms p95 added overhead with a positive result assertion for every timed query.
+- Child tables without organization IDs remain subject to their application parent-resource checks. The reviewed list is in `docs/ACCESS_RLS_DECISION.md`. The hosted Phase 6 workflow uses the restricted API and worker credentials.

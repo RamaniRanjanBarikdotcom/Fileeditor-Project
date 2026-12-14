@@ -61,6 +61,9 @@ export class PermissionGuard implements CanActivate {
     const results = keys.map((permission) => ({ permission, allowed: this.access.can(permission, context) }));
     const failed = results.filter((result) => !result.allowed).map((result) => result.permission);
     if (rule.kind === 'permission' && rule.mode === 'any' ? failed.length < keys.length : failed.length === 0) {
+      if (keys.every((key) => getPermission(key).scope === 'PLATFORM')) {
+        RequestContext.setDatabaseScope({ tenantId: context.organizationId, bypass: true });
+      }
       return true;
     }
     if (failed.some((permission) => getPermission(permission).scope === 'TENANT') && !context.organizationId) {

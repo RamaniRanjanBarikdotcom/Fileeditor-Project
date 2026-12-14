@@ -1,4 +1,4 @@
-import { Audit, AuthenticatedOnly } from '../access/decorators';
+import { Audit, AuthenticatedOnly, CrossWorkspaceLookup } from '../access/decorators';
 import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuditQueryDto, AuditQueryService } from '../audit/audit-query.service';
@@ -24,6 +24,7 @@ export class MeController {
 
   @AuthenticatedOnly()
   @Get('tenants')
+  @CrossWorkspaceLookup()
   async listTenants(@Req() req: Request & { user: MePrincipal }) {
     return { success: true, data: await this.me.listTenants(req.user.userId) };
   }

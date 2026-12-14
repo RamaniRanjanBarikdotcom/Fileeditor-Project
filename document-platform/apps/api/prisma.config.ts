@@ -12,6 +12,8 @@ try {
   if (code !== 'ENOENT') throw error;
 }
 
+if (process.env.DATABASE_MIGRATION_URL) process.env.DATABASE_URL = process.env.DATABASE_MIGRATION_URL;
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {

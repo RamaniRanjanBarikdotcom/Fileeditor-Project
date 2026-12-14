@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { RequestContext } from '../access/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { FilesService } from '../files/files.service';
@@ -219,6 +220,7 @@ export class AnonymousToolsService {
         'Anonymous tools are not initialized. Run the AppToolkitLab database seed.',
       );
     }
+    RequestContext.setDatabaseScope({ tenantId: organization.id });
     return { userId: user.id, organizationId: organization.id };
   }
 }

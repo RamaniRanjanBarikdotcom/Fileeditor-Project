@@ -125,13 +125,20 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      RLS_ENABLED: ${RLS_ENABLED:-false}
+      DATABASE_BOOTSTRAP_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      DATABASE_ROLE_OWNER_URL: ${COMPOSE_DATABASE_OWNER_URL:-postgresql://docconv_owner:docconv_owner_local@postgres:5432/docconv?schema=public}
+      DATABASE_APP_URL: ${COMPOSE_DATABASE_APP_URL:-postgresql://docconv_app:docconv_app_local@postgres:5432/docconv?schema=public}
+      DATABASE_WORKER_URL: ${COMPOSE_DATABASE_WORKER_URL:-postgresql://docconv_worker:docconv_worker_local@postgres:5432/docconv?schema=public}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       ALLOW_ADMIN_SEED_IN_PRODUCTION: ${ALLOW_ADMIN_SEED_IN_PRODUCTION:-false}
     command:
       - /bin/sh
       - -c
-      - corepack pnpm --filter @docconv/api exec prisma migrate deploy && corepack pnpm --filter @docconv/api exec prisma db seed
+      - |
+        corepack pnpm db:migrate && corepack pnpm db:seed &&
+        if [ "$$RLS_ENABLED" = true ]; then corepack pnpm db:roles; fi
     depends_on:
       postgres:
         condition: service_healthy
@@ -156,7 +163,8 @@ services:
       APP_URL: http://localhost:5173
       PUBLIC_WEB_URL: http://localhost:5173
       COOKIE_SECURE: 'false'
-      DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      DATABASE_URL: ${COMPOSE_DATABASE_APP_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
+      RLS_ENABLED: ${RLS_ENABLED:-false}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
@@ -292,7 +300,7 @@ services:
       PROCESSING_NODE_ENABLED: 'true'
       PROCESSING_NATIVE_ENABLED: 'true'
       TEMP_FILE_MAX_TTL_SECONDS: 600
-      DATABASE_URL: postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public
+      DATABASE_URL: ${COMPOSE_DATABASE_WORKER_URL:-postgresql://docconv:docconv_secret@postgres:5432/docconv?schema=public}
       REDIS_URL: redis://redis:6379
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_ACCESS_KEY: minioadmin

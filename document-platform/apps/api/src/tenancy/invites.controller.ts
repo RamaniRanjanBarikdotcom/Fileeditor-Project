@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ArrayMaxSize, ArrayUnique, IsArray, IsEmail, IsOptional, IsUUID, MaxLength } from 'class-validator';
-import { AuthenticatedOnly, Public, RequirePermission } from '../access/decorators';
+import { CrossWorkspaceLookup, AuthenticatedOnly, Public, RequirePermission } from '../access/decorators';
 import { AccessError } from '../access/errors';
 import { RequestContext } from '../access/request-context';
 import { InvitesService } from './invites.service';
@@ -52,6 +52,7 @@ export class TenantInvitesController {
 }
 
 @Controller('invites')
+@CrossWorkspaceLookup()
 export class PublicInvitesController {
   constructor(private readonly invites: InvitesService) {}
 

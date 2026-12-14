@@ -1,4 +1,4 @@
-import { AuthenticatedOnly, Public } from '../access/decorators';
+import { CrossWorkspaceLookup, AuthenticatedOnly, Public } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -44,6 +44,7 @@ const TOKEN_THROTTLE = {
 
 @ApiTags('auth')
 @Controller('auth')
+@CrossWorkspaceLookup()
 export class AuthController {
   constructor(private readonly authService: AuthService, private readonly meService: MeService) {}
 

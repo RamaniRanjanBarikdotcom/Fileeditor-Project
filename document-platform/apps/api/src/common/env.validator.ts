@@ -124,6 +124,14 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
       errors.push(`${name} must be a positive integer within the supported retention range.`);
     }
   }
+  if (env.RLS_ENABLED !== undefined && !['true', 'false'].includes(env.RLS_ENABLED)) {
+    errors.push('RLS_ENABLED must be true or false.');
+  } else if (isProduction && env.RLS_ENABLED !== 'true') {
+    warnings.push('Tenant database RLS is disabled. Use RLS_ENABLED=true with the docconv_app login before release.');
+  }
+  if (env.DATABASE_MIGRATION_URL && !/^postgres(?:ql)?:\/\//.test(env.DATABASE_MIGRATION_URL)) {
+    errors.push('DATABASE_MIGRATION_URL must be a PostgreSQL connection string.');
+  }
 
   // Topology-aware Trust Proxy validation
   let trustProxy: string | number | boolean = 'loopback, linklocal, uniquelocal';

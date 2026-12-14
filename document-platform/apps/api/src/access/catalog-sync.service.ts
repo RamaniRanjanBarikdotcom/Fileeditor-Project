@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { ALL_PERMISSIONS, APP_MANIFESTS, MANIFEST_HASH, type PermissionKey } from '@docconv/app-registry';
 import { PrismaService } from '../common/prisma.service';
 import { TenantAppsService } from './tenant-apps.service';
+import { RequestContext } from './request-context';
 
 const SYSTEM_TEMPLATES = [
   { key: 'owner', name: 'Owner', scope: 'TENANT', bundle: 'ALL_IN_CEILING', isSystem: true },
@@ -31,7 +32,7 @@ export class CatalogSyncService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    await this.sync();
+    await RequestContext.runAsSystem(null, () => this.sync());
   }
 
   async sync(): Promise<void> {

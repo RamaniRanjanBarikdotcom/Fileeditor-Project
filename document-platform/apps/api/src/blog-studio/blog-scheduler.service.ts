@@ -172,7 +172,12 @@ export class BlogSchedulerService {
     return { deleted: true };
   }
 
-  async processSchedule(scheduleId: string, organizationId: string, requestId?: string) {
+  processSchedule(scheduleId: string, organizationId: string, requestId?: string) {
+    return RequestContext.runWithDatabaseScope({ tenantId: organizationId },
+      () => this.runScopedSchedule(scheduleId, organizationId, requestId));
+  }
+
+  private async runScopedSchedule(scheduleId: string, organizationId: string, requestId?: string) {
     const schedule = await this.prisma.blogSchedule.findFirst({
       where: { id: scheduleId, organizationId, status: 'PENDING' },
     });

@@ -1,3 +1,4 @@
+import { RequestContext } from '../access/request-context';
 import {
   Injectable,
   UnauthorizedException,
@@ -636,7 +637,9 @@ export class AuthService {
       (payload.issuedAtMs ?? (payload.iat ?? 0) * 1000) < user.tokensValidAfter.getTime()) {
       throw new AccessError('SESSION_REVOKED');
     }
-    const impersonation = payload.imp ? await this.validateImpersonation(payload, user.isSuperAdmin) : undefined;
+    const impersonation = payload.imp ? await RequestContext.runWithDatabaseScope(
+      { tenantId: payload.orgId }, () => this.validateImpersonation(payload, user.isSuperAdmin),
+    ) : undefined;
     return {
       userId: user.id,
       email: user.email,

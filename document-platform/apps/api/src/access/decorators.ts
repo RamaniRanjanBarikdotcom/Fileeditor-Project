@@ -5,6 +5,7 @@ import type { Request } from 'express';
 export const ACCESS_RULE = 'access:rule';
 export const ACCESS_AUDIT = 'access:audit';
 export const ACCESS_OTHER_MEMBER = 'access:other_member';
+export const ACCESS_CROSS_WORKSPACE_LOOKUP = 'access:cross_workspace_lookup';
 
 export type AccessRule =
   | { kind: 'public'; optionalAuth?: boolean }
@@ -43,6 +44,7 @@ export const PermissionFrom = (resolver: Type<PermissionResolver>, options: { op
   SetMetadata<string, AccessRule>(ACCESS_RULE, { kind: 'dynamic', resolver, ...options });
 
 export const ForbidSelfMembershipChange = () => SetMetadata(ACCESS_OTHER_MEMBER, true);
+export const CrossWorkspaceLookup = () => SetMetadata(ACCESS_CROSS_WORKSPACE_LOOKUP, true);
 
 export interface AuditOptions {
   action: string;

@@ -82,7 +82,8 @@ test('pilot RLS isolates three real tables through standalone and transactional 
       await base.invDocument.findMany(query);
       ordinary.push(performance.now() - at);
       at = performance.now();
-      await scope.run({ tenantId: a.organizationId }, () => client.invDocument.findMany(query));
+      const rows = await scope.run({ tenantId: a.organizationId }, async () => await client.invDocument.findMany(query));
+      assert.equal(rows.length, 1);
       isolated.push(performance.now() - at);
     }
     const standard = percentile(ordinary);

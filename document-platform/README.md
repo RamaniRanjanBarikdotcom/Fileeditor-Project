@@ -296,3 +296,19 @@ corepack pnpm test:integration
 corepack pnpm test:migrations
 corepack pnpm build
 ```
+
+### Tenant database roles
+
+Use separate PostgreSQL credentials for the API, migrations, and conversion workers:
+
+| Connection | Required role |
+|---|---|
+| `DATABASE_URL` for the API | `docconv_app` with `NOBYPASSRLS` |
+| `DATABASE_MIGRATION_URL` for migrations and reference-data seed | `docconv_owner` |
+| `DATABASE_WORKER_URL` for Compose, or `DATABASE_URL` in the worker process | `docconv_worker` |
+
+For a new environment, migrate and seed with the database bootstrap login, then run `corepack pnpm db:roles` with `DATABASE_BOOTSTRAP_URL` set to that initial login and the three target URLs configured. The bootstrap command grants the operational roles and transfers public table ownership. Keep the bootstrap and migration credentials out of the API runtime. Later `corepack pnpm db:migrate` and `corepack pnpm db:seed` use `DATABASE_MIGRATION_URL` when supplied.
+
+Set `RLS_ENABLED=true` for the API. With Compose, set `COMPOSE_DATABASE_APP_URL`, `COMPOSE_DATABASE_OWNER_URL`, and `COMPOSE_DATABASE_WORKER_URL` using the internal Postgres hostname. The API verifies its restricted login on startup. The worker's cross-workspace role has DML only on its conversion, storage and quota tables. Audit retention uses a bounded database function, while the API's ordinary audit rights are read and insert.
+
+Use `corepack pnpm test:rls` after loading fixture data. The suite checks the application role, protected table inventory and a context-free invoice query. Review the pilot results in [the RLS decision](docs/ACCESS_RLS_DECISION.md).

@@ -5,8 +5,9 @@ import { AuthGuard } from '@nestjs/passport';
 import { AuditService } from '../../audit/audit.service';
 import { auditDenial } from '../../audit/audit-request';
 import { AuthService, REFRESH_COOKIE_NAME } from '../../auth/auth.service';
-import { ACCESS_RULE, type AccessRule } from '../decorators';
+import { ACCESS_CROSS_WORKSPACE_LOOKUP, ACCESS_RULE, type AccessRule } from '../decorators';
 import { AccessError } from '../errors';
+import { RequestContext } from '../request-context';
 import { ACCESS_DENIAL, AUTHENTICATED_PRINCIPAL, getEnforcement, type AccessRequest } from './access-request';
 
 @Injectable()
@@ -25,6 +26,8 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
     if (enforcement === 'off') return true;
 
     const rule = this.reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, [host.getHandler(), host.getClass()]);
+    const lookup = this.reflector.getAllAndOverride<boolean>(ACCESS_CROSS_WORKSPACE_LOOKUP, [host.getHandler(), host.getClass()]);
+    if (lookup) RequestContext.setDatabaseScope({ bypass: true });
     const request = host.switchToHttp().getRequest<AccessRequest>();
     if (rule?.kind === 'public' && !rule.optionalAuth) return true;
     const optional = rule && 'optionalAuth' in rule && rule.optionalAuth;
@@ -33,6 +36,7 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
       const principal = typeof cookie === 'string' ? await this.auth.validateRefreshSession(cookie) : null;
       if (principal) {
         request[AUTHENTICATED_PRINCIPAL] = principal;
+        if (!lookup) RequestContext.setDatabaseScope({ tenantId: principal.orgId });
         if (enforcement === 'enforce') request.user = principal;
         return true;
       }
@@ -43,6 +47,7 @@ export class AuthenticationGuard extends AuthGuard('jwt') {
     try {
       await super.canActivate(host);
       request[AUTHENTICATED_PRINCIPAL] = request.user;
+      if (!lookup) RequestContext.setDatabaseScope({ tenantId: request.user?.orgId });
       return true;
     } catch (error) {
       const denied = error instanceof AccessError ? error : new AccessError('AUTH_REQUIRED');

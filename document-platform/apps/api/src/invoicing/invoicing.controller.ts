@@ -1,4 +1,5 @@
-import { Audit, Public, RequirePermission } from '../access/decorators';
+import { RequestContext } from '../access/request-context';
+import { CrossWorkspaceLookup, Audit, Public, RequirePermission } from '../access/decorators';
 import {
   BadRequestException,
   Body,
@@ -468,6 +469,7 @@ export class DocumentsController {
 /** Customers open shared documents without an account. */
 @Controller('public/invoices')
 @RequireFeatures('invoicing')
+@CrossWorkspaceLookup()
 export class PublicInvoicesController {
   constructor(private readonly documents: DocumentsService) {}
 
@@ -476,6 +478,7 @@ export class PublicInvoicesController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async view(@Param('token') token: string) {
     const { organizationId, documentId } = await this.documents.byShareToken(token);
+    RequestContext.setDatabaseScope({ tenantId: organizationId });
     const document = await this.documents.get(organizationId, documentId);
     return ok({
       html: await this.documents.html(organizationId, documentId),
@@ -491,6 +494,7 @@ export class PublicInvoicesController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async pdf(@Param('token') token: string, @Res({ passthrough: true }) res: Response) {
     const { organizationId, documentId } = await this.documents.byShareToken(token);
+    RequestContext.setDatabaseScope({ tenantId: organizationId });
     const { pdf, filename } = await this.documents.pdf(organizationId, documentId);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store' });
     return new StreamableFile(pdf);

@@ -1,6 +1,19 @@
 # The public MinIO images are unavailable on clean CI runners.
 # Use a dedicated volume for the S3-compatible integration-test fixture.
 services:
+  db-init:
+    environment:
+      RLS_ENABLED: 'true'
+
+  api:
+    environment:
+      RLS_ENABLED: 'true'
+      DATABASE_URL: postgresql://docconv_app:docconv_app_local@postgres:5432/docconv?schema=public
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql://docconv_worker:docconv_worker_local@postgres:5432/docconv?schema=public
+
   minio:
     image: rustfs/rustfs:1.0.7
     command: ['/data']

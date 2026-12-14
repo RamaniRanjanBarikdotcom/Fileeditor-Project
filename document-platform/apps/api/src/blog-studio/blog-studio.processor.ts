@@ -55,10 +55,13 @@ export class BlogStudioProcessor extends WorkerHost {
       return this.scheduler.processSchedule(queueJob.data.scheduleId, queueJob.data.organizationId, queueJob.data.requestId);
     }
     if (!queueJob.data.jobId) return;
-    const record = await this.prisma.blogGenerationJob.findUnique({
+    const record = await RequestContext.runWithDatabaseScope(
+      queueJob.data.organizationId ? { tenantId: queueJob.data.organizationId } : { bypass: true },
+      () => this.prisma.blogGenerationJob.findUnique({
       where: { id: queueJob.data.jobId },
       include: { organization: { select: { status: true } } },
-    });
+      }),
+    );
     if (!record || record.status !== BlogGenerationStatus.QUEUED) return;
     if (record.organization.status !== 'ACTIVE') {
       await queueJob.moveToDelayed(Date.now() + 60_000, token);

@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import net from 'node:net';
+import { loadEnvFile } from 'node:process';
 
 const checks = [];
 const hostingerMode = process.argv.includes('--hostinger');
@@ -42,6 +43,7 @@ for (const [command, args] of nativeCommands) {
 
 try {
   await access('.env', constants.R_OK);
+  loadEnvFile('.env');
   checks.push({ name: 'Root .env file', ok: true, hint: '' });
 } catch {
   checks.push({
@@ -49,6 +51,23 @@ try {
     ok: false,
     hint: 'Copy .env.example to .env and review its secrets.',
   });
+}
+
+if (process.env.RLS_ENABLED === 'true') {
+  for (const [variable, expected] of [
+    ['DATABASE_URL', 'docconv_app'],
+    ['DATABASE_MIGRATION_URL', 'docconv_owner'],
+    ['DATABASE_WORKER_URL', 'docconv_worker'],
+  ]) {
+    let ok = false;
+    try {
+      const url = new URL(process.env[variable] ?? '');
+      ok = ['postgresql:', 'postgres:'].includes(url.protocol) && decodeURIComponent(url.username) === expected;
+    } catch {
+      ok = false;
+    }
+    checks.push({ name: `${variable} uses ${expected}`, ok, hint: 'Configure the dedicated PostgreSQL login without sharing its credentials.' });
+  }
 }
 
 const services = hostingerMode

@@ -84,7 +84,11 @@ export class MemoryJobsService {
     void this.summarizeProject(data).catch(() => apiLogger.warn({ projectId }, 'memory_summary_inline_failed'));
   }
 
-  async maintainConversation(task: MemoryConversationTask) {
+  maintainConversation(task: MemoryConversationTask) {
+    return RequestContext.runWithDatabaseScope({ tenantId: task.organizationId }, () => this.maintainScopedConversation(task));
+  }
+
+  private async maintainScopedConversation(task: MemoryConversationTask) {
     const conversation = await this.prisma.aiConversation.findFirst({
       where: { id: task.conversationId, organizationId: task.organizationId, userId: task.actorUserId, projectId: task.projectId },
       select: { id: true, organizationId: true, userId: true, projectId: true },
@@ -107,7 +111,11 @@ export class MemoryJobsService {
     }, { userId: conversation.userId, requestId: task.requestId });
   }
 
-  async summarizeProject(task: MemorySummaryTask) {
+  summarizeProject(task: MemorySummaryTask) {
+    return RequestContext.runWithDatabaseScope({ tenantId: task.organizationId }, () => this.summarizeScopedProject(task));
+  }
+
+  private async summarizeScopedProject(task: MemorySummaryTask) {
     const project = await this.prisma.aiProject.findFirst({
       where: { id: task.projectId, organizationId: task.organizationId },
       select: { id: true, organizationId: true, createdByUserId: true },

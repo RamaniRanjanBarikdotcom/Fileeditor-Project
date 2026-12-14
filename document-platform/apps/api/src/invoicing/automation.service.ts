@@ -130,7 +130,7 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
   onModuleInit() {
     if (process.env.INVOICING_AUTOMATION === 'false') return;
     const interval = Math.max(60_000, Number(process.env.INVOICING_AUTOMATION_INTERVAL_MS) || 15 * 60_000);
-    this.timer = setInterval(() => void RequestContext.runAsSystem(null, () => this.tick()), interval);
+    this.timer = setInterval(() => void this.tick(), interval);
     this.timer.unref();
   }
 
@@ -142,14 +142,16 @@ export class InvoicingAutomationService implements OnModuleInit, OnModuleDestroy
   async tick(now = new Date()) {
     if (this.running) return { recurring: 0, reminders: 0, lowStock: 0 };
     this.running = true;
-    try {
-      const recurring = await this.runRecurring(now).catch((error) => this.failed('recurring', error));
-      const reminders = this.email.isConfigured() ? await this.runReminders(now).catch((error) => this.failed('reminders', error)) : 0;
-      const lowStock = this.email.isConfigured() ? await this.runLowStock(now).catch((error) => this.failed('low stock', error)) : 0;
-      return { recurring, reminders, lowStock };
-    } finally {
-      this.running = false;
-    }
+    return RequestContext.runAsSystem(null, async () => {
+      try {
+        const recurring = await this.runRecurring(now).catch((error) => this.failed('recurring', error));
+        const reminders = this.email.isConfigured() ? await this.runReminders(now).catch((error) => this.failed('reminders', error)) : 0;
+        const lowStock = this.email.isConfigured() ? await this.runLowStock(now).catch((error) => this.failed('low stock', error)) : 0;
+        return { recurring, reminders, lowStock };
+      } finally {
+        this.running = false;
+      }
+    });
   }
 
   private failed(job: string, error: unknown) {

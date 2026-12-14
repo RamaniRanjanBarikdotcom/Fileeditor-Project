@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { runWithLogContext } from '@docconv/logging';
 import type { NextFunction, Request, Response } from 'express';
 import type { AccessContext } from './access-context';
+import type { DatabaseScope } from '../common/scoped-prisma';
 
 interface RequestStore {
   requestId: string;
@@ -12,6 +13,7 @@ interface RequestStore {
   actorType?: 'SYSTEM';
   organizationId?: string | null;
   userId?: string;
+  databaseScope?: DatabaseScope;
 }
 
 const storage = new AsyncLocalStorage<RequestStore>();
@@ -34,6 +36,24 @@ export class RequestContext {
     return storage.getStore()?.access;
   }
 
+  static databaseScope(): DatabaseScope {
+    const store = storage.getStore();
+    return store?.databaseScope ?? {
+      tenantId: store?.access?.organizationId ?? store?.organizationId,
+      bypass: store?.actorType === 'SYSTEM',
+    };
+  }
+
+  static setDatabaseScope(scope: DatabaseScope): void {
+    const store = storage.getStore();
+    if (store) store.databaseScope = scope;
+  }
+
+  static runWithDatabaseScope<T>(scope: DatabaseScope, work: () => T | PromiseLike<T>): Promise<T> {
+    const store = storage.getStore();
+    return runInScope({ ...store, requestId: store?.requestId ?? randomUUID(), databaseScope: scope }, async () => await work());
+  }
+
   static middleware(req: Request, res: Response, next: NextFunction): void {
     const incomingId = req.get('X-Request-Id');
     const requestId = incomingId && uuid.test(incomingId) ? incomingId : randomUUID();
@@ -48,6 +68,6 @@ export class RequestContext {
   ): Promise<T> {
     return runInScope({
       ...details, requestId: details.requestId ?? randomUUID(), actorType: 'SYSTEM', organizationId,
-    }, fn);
+    }, async () => await fn());
   }
 }

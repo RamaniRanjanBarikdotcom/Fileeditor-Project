@@ -1,4 +1,4 @@
-import { Public } from '../access/decorators';
+import { CrossWorkspaceLookup, Public } from '../access/decorators';
 import {
   Controller,
   Post,
@@ -20,6 +20,7 @@ import { RequireFeatures } from '../feature-flags/require-features.decorator';
 import { SaasSubscriptionsService } from './saas-subscriptions.service';
 
 @Controller('webhooks')
+@CrossWorkspaceLookup()
 export class WebhooksController {
   private readonly logger = new Logger(WebhooksController.name);
 

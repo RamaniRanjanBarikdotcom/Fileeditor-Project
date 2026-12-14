@@ -19,3 +19,9 @@ Reference documentation
 
 - [PostgreSQL row security policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
 - [Prisma 6 query extensions and batch transactions](https://www.prisma.io/docs/orm/v6/prisma-client/client-extensions/query)
+
+The full rollout uses the reviewed set of 53 tables with direct organization IDs and one audit exception. Audit rows remain globally queryable by authorized platform endpoints and are protected by database privileges and the append-only trigger. Global role templates are readable but the ordinary tenant policy cannot delete or change them.
+
+Child tables without a direct organization ID, including `blog_category_mappings`, `blog_products`, `blog_schedule_runs`, `conversion_events`, `inv_document_lines`, `member_permission_overrides`, `member_roles`, `platform_role_assignments`, `role_permissions`, and `subscription_events`, rely on parent-resource checks in this rollout.
+
+The targeted live pilot passed 51/51 using the restricted login, before installing M3 on that database. A later benchmark confirmed 0.266 ms p95 overhead while also asserting that each measured scoped query returned its actual fixture row. The full inventory passed 74 live contracts in the native loopback stack.
