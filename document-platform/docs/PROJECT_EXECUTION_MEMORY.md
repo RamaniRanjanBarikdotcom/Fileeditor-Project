@@ -2000,3 +2000,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - `corepack pnpm test:migrations` passed for fresh, adopted, and legacy backfill databases. It proved historical denial migration, append-only errors, the limited retention exception, and rollback of an ACCESS event in its caller's transaction.
 - Applied M2 only to the isolated loopback database, then ran the audit, API contracts, and access HTTP suites (27/27). Grouped audit counts confirmed login and refresh replay in SECURITY and authorization refusal in DENIED.
 - Retention is addressed by ACC-601 and database role isolation by ACC-603. Revisit range partitioning around 50 million audit rows.
+
+### ACC-302 — Enforce tenant grant delegation and cascade
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§8.1–8.4, 10.2–10.3, 18, and 19.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Tenant grant changes refresh the actor's access inside a tenant-locked transaction. Role and override delegation checks the ceiling, grantability and the actor's own access. Ownership cannot be left without an active permanent owner. Invite role validation returns dropped roles when rechecked.
+- Role removal, role edits and DENY changes can revoke dependent grants. Cascade follows real removals through chains and cycles and aborts at the configured safety bounds. Ceiling changes preserve grants, and removing or suspending the grantor preserves previously issued grants. Each change and its audit row commit together.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250): passed. The grant rule suite passed 7/7.
+- `corepack pnpm --filter @docconv/api exec node --test test/grant-service.e2e.test.cjs` passed 6/6 on the isolated local PostgreSQL fixture. Cases include role and override cascade, disabled cascade, tenant ceiling changes, invite rechecks, retaining grants from removed or suspended actors, last-owner checks and an injected rollback after the ACCESS audit write.

@@ -41,7 +41,7 @@ const roleSelection = {
   permissions: { select: { permissionKey: true } },
 } satisfies Prisma.RoleSelect;
 
-function liveGrant(now: Date) {
+export function liveGrant(now: Date) {
   return { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
 }
 

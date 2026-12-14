@@ -101,6 +101,10 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     errors.push('ACCESS_ENFORCEMENT must be enforce in production.');
   }
 
+  if (env.ACCESS_GRANT_CASCADE !== undefined && !['true', 'false'].includes(env.ACCESS_GRANT_CASCADE)) {
+    errors.push('ACCESS_GRANT_CASCADE must be true or false.');
+  }
+
   const accessCacheTtl = env.ACCESS_CACHE_TTL_SECONDS;
   if (accessCacheTtl !== undefined && (!/^\d+$/.test(accessCacheTtl) ||
       !Number.isSafeInteger(Number(accessCacheTtl)) || Number(accessCacheTtl) < 1)) {
