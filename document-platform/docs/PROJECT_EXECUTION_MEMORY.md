@@ -2033,3 +2033,14 @@ Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
 - For registration, possession of the matching private invitation link verifies the invited email. The account gains only the invited workspace, and the response reports roles the inviter lost. The live HTTP fixture captured email locally and sent no external mail.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. Route coverage includes 243 handlers.
 - `corepack pnpm --filter @docconv/api exec node --test test/invites.e2e.test.cjs` passed 5/5 on loopback. Running it with `test/api-contracts.test.cjs` passed 23/23. A second loopback API with fixture mail capture verified successful HTTP create, resend and revoke, token rotation, and HTTP 429 from the named throttle.
+
+### ACC-305 — Provision workspaces and switch the active device tenant
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 3, plan §§9.2, 10.1, 10.4, 14.1, 18, and 19.2.
+
+Status: `IMPLEMENTED → VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Normal registration provisions the tenant, owner role, apps and ACCESS audit together. Explicit app selections persist a manual state even when only core apps are selected.
+- A signed device-family identifier binds switching to the correct refresh session. Refresh and switch serialize within that family. Refresh preserves an authorized selection and falls back to the oldest active membership when the selection is lost. Staff entering without membership leave a tenant ACCESS audit event. The anonymous system tenant is excluded.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, API tests (143/143), and `corepack pnpm test` (250/250) passed. The access map contains 244 handlers.
+- Device switching, API contracts, access discovery and invitation suites passed 35/35 on loopback. The first combined HTTP run overlapped the compilation that regenerates `dist`. Running it after the build completed passed without changing the assertions.

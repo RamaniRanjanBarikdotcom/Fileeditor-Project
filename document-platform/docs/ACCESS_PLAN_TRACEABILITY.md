@@ -25,7 +25,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-302 | `GrantService` with rules T1–T9 (section 8.2) and cascade (section 8.4). | 18 | ACC-302 | Tenant grant service, cascade rules and env validation | Grant rules 7/7, PostgreSQL grant integration 6/6 and 250/250 full tests | VERIFIED |
 | ACC-303 | Tenant admin API (section 14.2) except invites. | 18 | ACC-303 | Tenant and audit services, controllers, route map | Loopback tenant and audit suites 7/7, 237-route coverage, full suite 250/250 | VERIFIED |
 | ACC-304 | Invites (section 10.2), including registration from an invite. | 18 | ACC-304 | Invitation service, controllers, and registration | Invitation and auth contracts 23/23, loopback mail write routes and 429, full suite 250/250 | VERIFIED |
-| ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | — | — | PLANNED |
+| ACC-305 | `TenantProvisioningService`; registration uses it; tenant switching and `active_organization_id`. | 18 | ACC-305 | Provisioning, auth and me services | Tenant switching/provisioning 4/4, affected loopback HTTP 35/35, full workspace 250/250 | VERIFIED |
 | ACC-306 | Background work rules (section 9.7); worker skips non-ACTIVE tenants; logging mixin. | 18 | ACC-306 | — | — | PLANNED |
 | ACC-307 | Expiry job (section 10.6). | 18 | ACC-307 | — | — | PLANNED |
 | ACC-401 | Platform tenant, tenant-app and override APIs; suspension and delete request. | 18 | ACC-401 | — | — | PLANNED |
@@ -218,7 +218,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | API-1-01 | `GET /api/v1/me/access` — Authenticated | 14.1 | ACC-106 | API `me/` | `me-access.e2e.test.cjs` 6/6 on loopback stack | VERIFIED |
 | API-1-02 | `GET /api/v1/me/tenants` — Authenticated | 14.1 | ACC-106 | API `me/` | `me-access.e2e.test.cjs` 6/6 on loopback stack | VERIFIED |
 | API-1-03 | `GET /api/v1/me/activity` — Authenticated | 14.1 | ACC-303 | Me controller and audit query service | HTTP activity query verifies audit user scope | VERIFIED |
-| API-1-04 | `POST /api/v1/auth/switch-tenant` — Authenticated (blocked during impersonation) | 14.1 | ACC-305 | — | — | PLANNED |
+| API-1-04 | `POST /api/v1/auth/switch-tenant` — Authenticated (blocked during impersonation) | 14.1 | ACC-305 | Auth switch endpoint and device refresh selection | `tenant-switch.e2e.test.cjs` passed on loopback | VERIFIED |
 | API-1-05 | `POST /api/v1/invites/:token/accept` — Authenticated | 14.1 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
 | API-1-06 | `GET /api/v1/invites/:token` — Public | 14.1 | ACC-304 | Invitation service and controllers | Loopback invitation suite and mail capture exercise the route with the generated access map | VERIFIED |
 | API-2-01 | `GET /api/v1/tenant` — `tenant.settings.read` | 14.2 | ACC-303 | Tenant controller, access and audit services | `access-control.e2e.test.cjs` passed on loopback with generated access route coverage | VERIFIED |
@@ -303,7 +303,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | E2E-03 | An admin changes the owner's roles → 403 `TARGET_OUTRANKS_ACTOR`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-04 | Removing the last owner → 409 `LAST_OWNER`. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-05 | A tenant A user reads a tenant B invoice, file, blog post and AI memory by id → 404 for each. | 19.2 | ACC-206 | `access-enforcement.e2e.test.cjs` | [Hosted enforce gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49186961000) verifies the named enforce-mode case | VERIFIED |
-| E2E-06 | Switching to a tenant without membership → 403; the super admin switching → 200 plus an ACCESS audit row. | 19.2 | ACC-305 | — | — | PLANNED |
+| E2E-06 | Switching to a tenant without membership → 403; the super admin switching → 200 plus an ACCESS audit row. | 19.2 | ACC-305 | `tenant-switch.e2e.test.cjs` | 403 for no membership, 200 and an ACCESS audit for super admin, plus system-tenant denial | VERIFIED |
 | E2E-07 | The super admin disables `invoice` for tenant A → the next request from a tenant A member gets `APP_DISABLED`; re-enabling restores the previous access with no role changes. | 19.2 | ACC-401 | — | — | PLANNED |
 | E2E-08 | Removing `invoice.documents.issue` from an admin's custom role → users that admin granted it to lose it; cascade audit rows exist. | 19.2 | ACC-302 | `access-control.e2e.test.cjs` | Named enforce-mode HTTP assertions passed locally | VERIFIED |
 | E2E-09 | An invite created by an admin who loses a permission before the invite is accepted → the accepted membership does not get that permission. | 19.2 | ACC-304 | `invites.e2e.test.cjs` | Verified hashed, expiring, single-use invitations and invited registration with dropped roles | VERIFIED |

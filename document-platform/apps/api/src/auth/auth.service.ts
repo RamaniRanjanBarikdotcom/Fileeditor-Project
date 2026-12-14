@@ -13,13 +13,15 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
-import { TenantAppsService } from '../access/tenant-apps.service';
+import {
+  ANONYMOUS_ACCOUNT_EMAIL, ANONYMOUS_WORKSPACE_SLUG, TenantProvisioningService,
+} from '../tenancy/tenant-provisioning.service';
 import { AccessError } from '../access/errors';
 import { InvitesService, type InviteAcceptance } from '../tenancy/invites.service';
 import { AuditService } from '../audit/audit.service';
 import { PlatformRole, SubscriptionStatus, UserStatus, type Prisma } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export const REFRESH_COOKIE_NAME = 'toolsuite_refresh';
 
@@ -58,6 +60,11 @@ export class RegisterDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{43}$/)
   inviteToken?: string;
+}
+
+export class SwitchTenantDto {
+  @IsUUID()
+  organizationId!: string;
 }
 
 export class LoginDto {
@@ -110,6 +117,7 @@ export interface JwtPayload {
   email: string;
   platformRole: PlatformRole;
   orgId?: string; // active organization
+  sid?: string; // device refresh family
   iat?: number;
   imp?: { sid: string; act: string };
 }
@@ -124,7 +132,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly email: TransactionalEmailService,
     private readonly redis: RedisService,
-    private readonly tenantApps: TenantAppsService,
+    private readonly provisioning: TenantProvisioningService,
     private readonly audit: AuditService,
     private readonly invites: InvitesService,
   ) {}
@@ -162,31 +170,10 @@ export class AuthService {
         return { ...newUser, emailVerifiedAt: new Date(), orgId: invitation.organizationId, invitation };
       }
 
-      // Default organization
-      const slug = `org-${newUser.id.slice(0, 8)}`;
-      const org = await tx.organization.create({
-        data: {
-          name: dto.organizationName?.trim() || 'Personal Workspace',
-          slug,
-          ownerUserId: newUser.id,
-        },
+      const { organization } = await this.provisioning.provision(tx, {
+        name: dto.organizationName?.trim() || 'Personal Workspace', ownerUserId: newUser.id,
       });
-
-      const ownerRole = await tx.role.findFirstOrThrow({
-        where: { organizationId: null, scope: 'TENANT', key: 'owner', isSystem: true, deletedAt: null },
-        select: { id: true },
-      });
-      await tx.organizationMember.create({
-        data: {
-          organizationId: org.id,
-          userId: newUser.id,
-          role: 'OWNER',
-          memberRoles: { create: { roleId: ownerRole.id } },
-        },
-      });
-      await this.tenantApps.provisionDefaults(tx, org.id);
-
-      return { ...newUser, orgId: org.id };
+      return { ...newUser, orgId: organization.id };
     });
 
     const tokens = await this.createAuthSession(user, user.orgId, meta);
@@ -217,12 +204,7 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
       include: {
-        memberships: {
-          // Deterministic default workspace: the oldest membership.
-          orderBy: { createdAt: 'asc' },
-          take: 1,
-          select: { organizationId: true },
-        },
+        memberships: this.oldestMembership(),
       },
     });
 
@@ -230,7 +212,7 @@ export class AuthService {
       dto.password,
       user?.passwordHash || TIMING_EQUALIZER_HASH,
     );
-    if (!user || user.status !== UserStatus.ACTIVE || !isPasswordValid) {
+    if (!user || user.status !== UserStatus.ACTIVE || normalizedEmail === ANONYMOUS_ACCOUNT_EMAIL || !isPasswordValid) {
       await this.redis.incrWithTtl(failureKey, LOGIN_LOCKOUT_SECONDS).catch(() => undefined);
       await this.audit.record({
         category: 'SECURITY', action: 'auth.login.failed', outcome: 'DENIED', statusCode: 401, userId: user?.id,
@@ -262,19 +244,11 @@ export class AuthService {
     const tokenHash = this.hashToken(rawRefreshToken);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
+      const lookup = await tx.refreshSession.findUnique({ where: { tokenHash }, select: { familyId: true } });
+      if (!lookup) throw new UnauthorizedException('Invalid or expired refresh token.');
+      await this.lockFamily(tx, lookup.familyId);
       const session = await tx.refreshSession.findUnique({
-        where: { tokenHash },
-        include: {
-          user: {
-            include: {
-              memberships: {
-                orderBy: { createdAt: 'asc' },
-                take: 1,
-                select: { organizationId: true },
-              },
-            },
-          },
-        },
+        where: { tokenHash }, include: { user: { include: { memberships: this.oldestMembership() } } },
       });
 
       if (!session) {
@@ -291,8 +265,11 @@ export class AuthService {
         throw new UnauthorizedException('Invalid or expired refresh token.');
       }
 
-      if (session.user.status !== UserStatus.ACTIVE) {
+      if (session.user.status !== UserStatus.ACTIVE || session.user.email === ANONYMOUS_ACCOUNT_EMAIL) {
         throw new UnauthorizedException('Account is not active.');
+      }
+      if (session.user.tokensValidAfter && session.createdAt < session.user.tokensValidAfter) {
+        throw new AccessError('SESSION_REVOKED');
       }
 
       // Compare-and-set claim. Concurrent refreshes cannot both rotate the
@@ -305,7 +282,10 @@ export class AuthService {
         return this.terminateReplayedFamily(tx, session);
       }
 
-      const orgId = session.user.memberships[0]?.organizationId;
+      const selected = session.activeOrganizationId
+        ? await this.getSwitchTarget(tx, session.user.id, session.user.isSuperAdmin, session.activeOrganizationId)
+        : null;
+      const orgId = selected?.id ?? session.user.memberships[0]?.organizationId;
       const tokens = await this.createAuthSessionInTx(
         tx,
         session.user,
@@ -322,6 +302,73 @@ export class AuthService {
       );
     }
     return outcome.tokens;
+  }
+
+  async switchTenant(
+    principal: { userId: string; sessionFamilyId?: string; impersonation?: unknown },
+    organizationId: string,
+    legacyRefreshToken?: string,
+  ) {
+    if (principal.impersonation) throw new AccessError('IMPERSONATION_BLOCKED');
+    return this.prisma.$transaction(async (tx) => {
+      const where = { userId: principal.userId, revokedAt: null };
+      const legacy = !principal.sessionFamilyId && legacyRefreshToken
+        ? await tx.refreshSession.findFirst({ where: {
+            ...where, expiresAt: { gt: new Date() }, tokenHash: this.hashToken(legacyRefreshToken),
+          } })
+        : undefined;
+      const familyId = principal.sessionFamilyId ?? legacy?.familyId;
+      if (!familyId) throw new AccessError('SESSION_REVOKED');
+      await this.lockFamily(tx, familyId);
+      const session = await tx.refreshSession.findFirst({
+        where: { ...where, familyId, expiresAt: { gt: new Date() } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { user: true },
+      });
+      if (!session || session.user.status !== 'ACTIVE' || session.user.email === ANONYMOUS_ACCOUNT_EMAIL ||
+          (session.user.tokensValidAfter && session.createdAt < session.user.tokensValidAfter)) {
+        throw new AccessError('SESSION_REVOKED');
+      }
+      const target = await this.getSwitchTarget(tx, session.userId, session.user.isSuperAdmin, organizationId);
+      if (!target || (!session.user.isSuperAdmin && !target.members.length)) throw new AccessError('PERMISSION_DENIED');
+      await tx.refreshSession.update({ where: { id: session.id }, data: { activeOrganizationId: organizationId } });
+      await this.audit.record({
+        category: 'ACCESS', action: target.members.length ? 'auth.tenant.switched' : 'platform.tenant.entered',
+        organizationId, userId: session.userId,
+        ...(session.user.isSuperAdmin && { actorType: 'SUPER_ADMIN' }),
+        resourceType: 'Organization', resourceId: organizationId,
+        beforeJson: { organizationId: session.activeOrganizationId }, afterJson: { organizationId },
+      }, tx);
+      const payload: JwtPayload = {
+        sub: session.userId, email: session.user.email, platformRole: session.user.platformRole, orgId: organizationId, sid: familyId,
+      };
+      return {
+        accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
+        principal: { userId: session.userId, orgId: organizationId, accessVersion: session.user.accessVersion,
+          isSuperAdmin: session.user.isSuperAdmin },
+      };
+    });
+  }
+
+  private oldestMembership() {
+    return {
+      where: { status: 'ACTIVE', organization: { slug: { not: ANONYMOUS_WORKSPACE_SLUG } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 1,
+      select: { organizationId: true },
+    } satisfies Prisma.OrganizationMemberFindManyArgs;
+  }
+
+  private getSwitchTarget(tx: Prisma.TransactionClient, userId: string, superAdmin: boolean, organizationId: string) {
+    const membership = { userId, status: 'ACTIVE' } as const;
+    return tx.organization.findFirst({
+      where: { id: organizationId, slug: { not: ANONYMOUS_WORKSPACE_SLUG },
+        ...(!superAdmin && { members: { some: membership } }) },
+      select: { id: true, members: { where: membership, select: { id: true }, take: 1 } },
+    });
+  }
+
+  private async lockFamily(tx: Prisma.TransactionClient, familyId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(2232, hashtext(${familyId}))`;
   }
 
   private async terminateReplayedFamily(
@@ -344,7 +391,7 @@ export class AuthService {
     const session = await this.prisma.refreshSession.findUnique({
       where: { tokenHash },
       select: {
-        createdAt: true, revokedAt: true, expiresAt: true,
+        createdAt: true, revokedAt: true, expiresAt: true, familyId: true,
         user: { select: {
           id: true, email: true, status: true, platformRole: true,
           accessVersion: true, isSuperAdmin: true, tokensValidAfter: true,
@@ -360,6 +407,7 @@ export class AuthService {
       userId: session.user.id,
       email: session.user.email,
       orgId: undefined,
+      sessionFamilyId: session.familyId,
       platformRole: session.user.platformRole,
       accessVersion: session.user.accessVersion,
       isSuperAdmin: session.user.isSuperAdmin,
@@ -576,7 +624,7 @@ export class AuthService {
         isSuperAdmin: true, accessVersion: true, tokensValidAfter: true },
     });
 
-    if (!user || user.status !== UserStatus.ACTIVE) {
+    if (!user || user.status !== UserStatus.ACTIVE || user.email === ANONYMOUS_ACCOUNT_EMAIL) {
       return null;
     }
 
@@ -590,6 +638,7 @@ export class AuthService {
       email: user.email,
       platformRole: user.platformRole,
       orgId: payload.orgId,
+      sessionFamilyId: payload.sid,
       isSuperAdmin: user.isSuperAdmin,
       accessVersion: user.accessVersion,
       tokensValidAfter: user.tokensValidAfter,
@@ -654,7 +703,7 @@ export class AuthService {
   }
 
   private async createAuthSessionInTx(
-    tx: any,
+    tx: Prisma.TransactionClient,
     user: {
       id: string;
       email: string;
@@ -672,6 +721,7 @@ export class AuthService {
       email: user.email,
       platformRole: user.platformRole,
       orgId,
+      sid: familyId,
     };
 
     // Short-lived access token: 15 minutes
@@ -690,6 +740,7 @@ export class AuthService {
       data: {
         userId: user.id,
         familyId,
+        activeOrganizationId: orgId,
         tokenHash,
         ipAddress: meta?.ipAddress,
         userAgent: meta?.userAgent,

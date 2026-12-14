@@ -29,19 +29,25 @@ export class TenantContextGuard implements CanActivate {
     if (!user) return true;
     const rule = this.reflector.getAllAndOverride<AccessRule>(ACCESS_RULE, [host.getHandler(), host.getClass()]);
     const controller = this.reflector.get<string>(PATH_METADATA, host.getClass());
-    const allowInactiveTenant = controller === 'me' || controller === 'auth' ||
+    const accountRoute = controller === 'me' || controller === 'auth';
+    const allowInactiveTenant = accountRoute ||
       (rule?.kind === 'permission' && rule.keys.length > 0 &&
         rule.keys.every((key) => key === 'tenant.billing.manage' || key === 'tenant.billing.read'));
     try {
-      const context = await this.access.resolve(user.userId, user.orgId ?? null, {
+      const options = {
         allowInactiveTenant,
         principal: {
           id: user.userId,
-          status: 'ACTIVE',
+          status: 'ACTIVE' as const,
           accessVersion: user.accessVersion,
           isSuperAdmin: user.isSuperAdmin,
         },
         impersonation: user.impersonation,
+      };
+      const context = await this.access.resolve(user.userId, user.orgId ?? null, options).catch((error: unknown) => {
+        if (!accountRoute || user.impersonation || !(error instanceof AccessError) ||
+            error.accessCode !== 'PERMISSION_DENIED') throw error;
+        return this.access.resolve(user.userId, null, options);
       });
       const store = RequestContext.get();
       if (store) store.access = context;

@@ -3,6 +3,7 @@ import { APP_MANIFESTS, PERMISSION_KEYS, getPermission } from '@docconv/app-regi
 import { AccessService } from '../access/access.service';
 import type { AccessContext } from '../access/access-context';
 import { AccessError } from '../access/errors';
+import { ANONYMOUS_WORKSPACE_SLUG } from '../tenancy/tenant-provisioning.service';
 import { PrismaService } from '../common/prisma.service';
 
 export interface MePrincipal {
@@ -19,26 +20,27 @@ export class MeService {
 
   async getAccess(principal: MePrincipal) {
     const organizationId = principal.orgId ?? null;
-    const [context, user, tenant] = await Promise.all([
-      this.access.resolve(principal.userId, organizationId, {
-        allowInactiveTenant: true,
-        impersonation: principal.impersonation,
-        principal: {
-          id: principal.userId,
-          status: 'ACTIVE',
-          accessVersion: principal.accessVersion,
-          isSuperAdmin: principal.isSuperAdmin,
-        },
+    const options = {
+      allowInactiveTenant: true,
+      impersonation: principal.impersonation,
+      principal: {
+        id: principal.userId, status: 'ACTIVE' as const,
+        accessVersion: principal.accessVersion, isSuperAdmin: principal.isSuperAdmin,
+      },
+    };
+    const [context, user] = await Promise.all([
+      this.access.resolve(principal.userId, organizationId, options).catch((error: unknown) => {
+        if (!(error instanceof AccessError) || error.accessCode !== 'PERMISSION_DENIED' || principal.impersonation) throw error;
+        return this.access.resolve(principal.userId, null, options);
       }),
       this.prisma.user.findUnique({
         where: { id: principal.userId },
         select: { id: true, email: true, firstName: true, lastName: true, emailVerifiedAt: true },
       }),
-      organizationId ? this.prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: { id: true, name: true, status: true },
-      }) : null,
     ]);
+    const tenant = context.organizationId ? await this.prisma.organization.findUnique({
+      where: { id: context.organizationId }, select: { id: true, name: true, status: true },
+    }) : null;
     if (!user) throw new AccessError('AUTH_REQUIRED');
     const { emailVerifiedAt, ...profile } = user;
     const permissions = PERMISSION_KEYS.filter((key) =>
@@ -61,7 +63,7 @@ export class MeService {
 
   async listTenants(userId: string) {
     const memberships = await this.prisma.organizationMember.findMany({
-      where: { userId, status: 'ACTIVE', organization: { slug: { not: 'internal-anonymous-tools' } } },
+      where: { userId, status: 'ACTIVE', organization: { slug: { not: ANONYMOUS_WORKSPACE_SLUG } } },
       select: { organization: { select: { id: true, name: true, status: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });

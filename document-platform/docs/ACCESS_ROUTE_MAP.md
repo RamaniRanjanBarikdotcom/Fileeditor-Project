@@ -29,6 +29,7 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | POST | `/api/v1/auth/refresh` | public | — | `AuthController.refresh` |
 | POST | `/api/v1/auth/register` | public | — | `AuthController.register` |
 | POST | `/api/v1/auth/reset-password` | public | — | `AuthController.resetPassword` |
+| POST | `/api/v1/auth/switch-tenant` | authenticated, impersonation blocked | — | `AuthController.switchTenant` |
 | POST | `/api/v1/auth/verify-email/confirm` | public | — | `AuthController.confirmEmailVerification` |
 | POST | `/api/v1/auth/verify-email/request` | authenticated, impersonation blocked | — | `AuthController.requestEmailVerification` |
 | GET | `/api/v1/blog-studio/admin/overview` | permission (all) | `platform.blog.overview` | `BlogStudioController.adminOverview` |

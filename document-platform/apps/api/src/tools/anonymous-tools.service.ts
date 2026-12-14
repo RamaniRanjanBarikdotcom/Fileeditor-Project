@@ -8,9 +8,8 @@ import { AnonymousQuotaService } from './anonymous-quota.service';
 import { OutputFormat, isServerPdfOperation } from '@docconv/shared-types';
 import { getExtension } from '@docconv/file-validation';
 import { getToolDefinition } from '@docconv/tool-registry';
+import { ANONYMOUS_ACCOUNT_EMAIL, ANONYMOUS_WORKSPACE_SLUG } from '../tenancy/tenant-provisioning.service';
 
-const ANONYMOUS_EMAIL = 'anonymous@internal.toolsuite.local';
-const ANONYMOUS_ORG_SLUG = 'internal-anonymous-tools';
 const JOB_TTL_SECONDS = 60 * 60;
 
 /**
@@ -212,8 +211,8 @@ export class AnonymousToolsService {
 
   private async getAnonymousPrincipal() {
     const [user, organization] = await Promise.all([
-      this.prisma.user.findUnique({ where: { email: ANONYMOUS_EMAIL } }),
-      this.prisma.organization.findUnique({ where: { slug: ANONYMOUS_ORG_SLUG } }),
+      this.prisma.user.findUnique({ where: { email: ANONYMOUS_ACCOUNT_EMAIL } }),
+      this.prisma.organization.findUnique({ where: { slug: ANONYMOUS_WORKSPACE_SLUG } }),
     ]);
     if (!user || !organization) {
       throw new NotFoundException(

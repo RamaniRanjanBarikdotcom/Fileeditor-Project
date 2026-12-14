@@ -20,7 +20,11 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
   VerifyEmailDto,
+  SwitchTenantDto,
 } from './auth.service';
+import { AUTHENTICATED_PRINCIPAL, type AccessRequest } from '../access/guards/access-request';
+import { AccessError } from '../access/errors';
+import { MeService } from '../me/me.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -41,7 +45,7 @@ const TOKEN_THROTTLE = {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService, private readonly meService: MeService) {}
 
   @Public()
   @Post('register')
@@ -95,6 +99,21 @@ export class AuthController {
         user: result.user,
       },
     };
+  }
+
+  @AuthenticatedOnly({ allowDuringImpersonation: false })
+  @Post('switch-tenant')
+  @Throttle(TOKEN_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  async switchTenant(@Body() dto: SwitchTenantDto, @Req() req: AccessRequest, @Res({ passthrough: true }) res: ExpressResponse) {
+    const principal = req[AUTHENTICATED_PRINCIPAL];
+    if (!principal) throw new AccessError('AUTH_REQUIRED');
+    const cookie: unknown = req.cookies?.[REFRESH_COOKIE_NAME];
+    const result = await this.authService.switchTenant(principal, dto.organizationId,
+      typeof cookie === 'string' ? cookie : undefined);
+    const access = await this.meService.getAccess(result.principal);
+    res.setHeader('X-Access-Version', `${access.versions.user}.${access.versions.tenant}`);
+    return { success: true, data: { accessToken: result.accessToken, access } };
   }
 
   @Public()
