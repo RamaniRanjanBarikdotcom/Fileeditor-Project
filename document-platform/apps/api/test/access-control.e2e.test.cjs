@@ -52,7 +52,7 @@ async function makeMember(roleName) {
     data: { email, passwordHash: await bcrypt.hash(password, 4), emailVerifiedAt: new Date() },
   });
   const membership = await prisma.organizationMember.create({
-    data: { organizationId: owner.organizationId, userId: user.id, role: roleName.toUpperCase(),
+    data: { organizationId: owner.organizationId, userId: user.id,
       memberRoles: { create: { roleId: role.id } } },
   });
   const result = await call(null, '/auth/login', { body: { email, password } });

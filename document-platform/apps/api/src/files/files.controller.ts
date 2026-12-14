@@ -7,14 +7,12 @@ import {
   Param,
   Query,
   Body,
-  UseGuards,
   Request,
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { FilesService } from './files.service';
 import { BadRequestException } from '@nestjs/common';
 import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -42,7 +40,6 @@ class PasteContentDto {
 
 @ApiTags('files')
 @Controller('files')
-@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}

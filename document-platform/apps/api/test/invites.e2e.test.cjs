@@ -121,7 +121,7 @@ test('registration from a link creates only the invited membership and drops rol
     data: { email: `inviter-${randomUUID()}@fixture.invalid`, passwordHash: 'no-login-fixture' },
   });
   const membership = await prisma.organizationMember.create({
-    data: { organizationId: owner.organizationId, userId: inviter.id, role: 'MEMBER',
+    data: { organizationId: owner.organizationId, userId: inviter.id,
       memberRoles: { create: { roleId: inviterRole.id } } },
   });
   const email = `invite-register-${randomUUID()}@fixture.invalid`;

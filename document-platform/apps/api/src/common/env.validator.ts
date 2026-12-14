@@ -95,10 +95,8 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
   }
 
   const enforcement = env.ACCESS_ENFORCEMENT ?? 'enforce';
-  if (!['off', 'shadow', 'enforce'].includes(enforcement)) {
-    errors.push('ACCESS_ENFORCEMENT must be off, shadow, or enforce.');
-  } else if (isProduction && enforcement !== 'enforce') {
-    errors.push('ACCESS_ENFORCEMENT must be enforce in production.');
+  if (enforcement !== 'enforce') {
+    errors.push('ACCESS_ENFORCEMENT must be enforce.');
   }
 
   if (env.ACCESS_GRANT_CASCADE !== undefined && !['true', 'false'].includes(env.ACCESS_GRANT_CASCADE)) {

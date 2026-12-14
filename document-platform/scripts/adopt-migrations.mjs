@@ -115,9 +115,16 @@ try {
   );
   // Prisma's schema comparison cannot see triggers, policies, or functions.
   // Apply the idempotent SQL marked for adoption before recording the history.
+  // M3 predates the forward removal of the legacy Blog Studio permission table.
+  // The schema comparison above has already proved that an adopted schema omits it.
+  const legacyBlogPermissionsRemoved = migrationNames.includes('20261214100200_remove_blog_studio_permissions');
   const unmanagedSql = (await Promise.all(migrationNames.map(async (name) => {
     const sql = await readFile(join(migrationsDirectory, name, 'migration.sql'), 'utf8');
-    return [...sql.matchAll(/^-- BEGIN ADOPTION SQL\r?\n([\s\S]*?)^-- END ADOPTION SQL\r?$/gm)].map((match) => match[1]);
+    const blocks = [...sql.matchAll(/^-- BEGIN ADOPTION SQL\r?\n([\s\S]*?)^-- END ADOPTION SQL\r?$/gm)].map((match) => match[1]);
+    if (legacyBlogPermissionsRemoved && name === '20261214093000_tenant_row_level_security') {
+      return blocks.map((block) => block.replace("'blog_studio_permissions',", ''));
+    }
+    return blocks;
   }))).flat();
   if (!dryRun && unmanagedSql.length) {
     runPrisma(['db', 'execute', '--stdin', '--schema', schemaPath], {

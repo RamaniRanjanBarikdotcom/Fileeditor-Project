@@ -7,16 +7,13 @@ import {
   Patch,
   Post,
   Request,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AiProjectsService } from './ai-projects.service';
 import { CreateAiProjectDto, UpdateAiProjectDto } from './memory.dto';
 
 @ApiTags('ai-memory')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('ai/projects')
 export class AiProjectsController {
   constructor(private readonly projects: AiProjectsService) {}

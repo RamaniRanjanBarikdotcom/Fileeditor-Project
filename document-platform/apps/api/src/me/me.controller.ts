@@ -1,13 +1,11 @@
 import { Audit, AuthenticatedOnly, CrossWorkspaceLookup } from '../access/decorators';
-import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuditQueryDto, AuditQueryService } from '../audit/audit-query.service';
 import { currentTenant } from '../tenancy/tenant.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { MeService, type MePrincipal } from './me.service';
 
 @Controller('me')
-@UseGuards(JwtAuthGuard)
 export class MeController {
   constructor(private readonly me: MeService, private readonly audit: AuditQueryService) {}
 

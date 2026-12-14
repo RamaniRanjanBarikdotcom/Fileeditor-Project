@@ -10,9 +10,7 @@ import {
   Post,
   Query,
   Request,
-  UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 import { GoodsReceiptDto, StockAdjustmentDto, StockTransferDto, WarehouseDto } from '../invoicing/invoicing.dto';
 import { InventoryService } from './inventory.service';
@@ -20,7 +18,6 @@ import { InventoryService } from './inventory.service';
 const ok = <T>(data: T) => ({ success: true, data });
 
 @Controller('inventory')
-@UseGuards(JwtAuthGuard)
 @RequireFeatures('invoicing', 'inventory')
 export class InventoryController {
   constructor(private readonly inventory: InventoryService) {}

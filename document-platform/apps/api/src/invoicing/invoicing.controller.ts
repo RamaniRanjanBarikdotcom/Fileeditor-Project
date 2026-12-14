@@ -16,7 +16,6 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -29,7 +28,6 @@ import {
   INDIA_STATES,
 } from '@docconv/invoice-engine';
 import { LANGUAGES, TEMPLATES } from '@docconv/invoice-templates';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TransactionalEmailService } from '../auth/transactional-email.service';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 import { SaasEntitlementsService } from '../saas-plans/saas-entitlements.service';
@@ -72,7 +70,6 @@ function csvFile(res: Response, content: string, filename: string) {
 }
 
 @Controller('invoicing')
-@UseGuards(JwtAuthGuard)
 @RequireFeatures('invoicing')
 export class InvoicingController {
   constructor(
@@ -325,7 +322,6 @@ export class InvoicingController {
 }
 
 @Controller('invoicing/documents')
-@UseGuards(JwtAuthGuard)
 @RequireFeatures('invoicing')
 export class DocumentsController {
   constructor(

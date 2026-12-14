@@ -222,8 +222,6 @@ export class TenantService {
         update: { expiresAt: null, grantedByUserId: null },
       });
       await tx.memberRole.delete({ where: { membershipId_roleId: { membershipId: ownerId, roleId: owner.id } } });
-      await tx.organizationMember.update({ where: { id: ownerId }, data: { role: 'ADMIN' } });
-      await tx.organizationMember.update({ where: { id: target.id }, data: { role: 'OWNER' } });
       const updated = await tx.organization.update({
         where: { id: organizationId }, data: { ownerUserId: target.userId, accessVersion: { increment: 1 } },
         select: { ownerUserId: true },

@@ -7,16 +7,13 @@ import {
   Patch,
   Post,
   Request,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ConversationsService } from './conversations.service';
 import { CreateConversationDto, SendMessageDto, UpdateConversationDto } from './memory.dto';
 
 @ApiTags('ai-memory')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('ai')
 export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}

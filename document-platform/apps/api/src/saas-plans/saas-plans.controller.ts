@@ -7,11 +7,9 @@ import {
   Param,
   Post,
   Request,
-  UseGuards,
 } from '@nestjs/common';
 import { IsEnum, IsString, Matches, MaxLength } from 'class-validator';
 import { BillingInterval, CurrencyCode } from '@prisma/client';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../common/prisma.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { SaasSubscriptionsService } from '../payments/saas-subscriptions.service';
@@ -95,7 +93,6 @@ export class SaasPlansController {
 
   @RequirePermission('tenant.billing.read')
   @Get('subscription')
-  @UseGuards(JwtAuthGuard)
   async subscription(@Request() req: any, @Param('productSlug') productSlug: string) {
     const slug = this.product(productSlug);
     const [subscription, entitlements] = await Promise.all([
@@ -107,7 +104,6 @@ export class SaasPlansController {
 
   @RequirePermission('tenant.billing.manage')
   @Post('checkout')
-  @UseGuards(JwtAuthGuard)
   async checkout(@Request() req: any, @Param('productSlug') productSlug: string, @Body() dto: PlanCheckoutDto) {
     const slug = this.product(productSlug, true);
     return {
@@ -121,7 +117,6 @@ export class SaasPlansController {
 
   @RequirePermission('tenant.billing.manage')
   @Post('cancel')
-  @UseGuards(JwtAuthGuard)
   async cancel(@Request() req: any, @Param('productSlug') productSlug: string) {
     const slug = this.product(productSlug, true);
     return {
@@ -132,7 +127,6 @@ export class SaasPlansController {
 
   @RequirePermission('tenant.billing.manage')
   @Post('resume')
-  @UseGuards(JwtAuthGuard)
   async resume(@Request() req: any, @Param('productSlug') productSlug: string) {
     const slug = this.product(productSlug, true);
     return {
@@ -143,7 +137,6 @@ export class SaasPlansController {
 
   @RequirePermission('tenant.billing.manage')
   @Post('portal')
-  @UseGuards(JwtAuthGuard)
   async portal(@Request() req: any, @Param('productSlug') productSlug: string, @Body() dto: PlanPortalDto) {
     const slug = this.product(productSlug, true);
     return {

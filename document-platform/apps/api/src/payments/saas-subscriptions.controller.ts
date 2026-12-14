@@ -1,8 +1,7 @@
 import { RequirePermission } from '../access/decorators';
-import { Body, Controller, Get, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Request } from '@nestjs/common';
 import { IsEnum, IsString, MaxLength } from 'class-validator';
 import { CurrencyCode } from '@prisma/client';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 import { SaasSubscriptionsService } from './saas-subscriptions.service';
 
@@ -26,7 +25,6 @@ class BillingPortalDto {
 }
 
 @Controller('blog-studio/subscription')
-@UseGuards(JwtAuthGuard)
 export class SaasSubscriptionsController {
   constructor(private readonly subscriptions: SaasSubscriptionsService) {}
 

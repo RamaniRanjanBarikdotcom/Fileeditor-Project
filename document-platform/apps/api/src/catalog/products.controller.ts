@@ -1,8 +1,7 @@
 import { Public, RequirePermission } from '../access/decorators';
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
 import { ProductsService, CreateProductDto } from './products.service';
 import { ProductType } from '@prisma/client';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 
 @Controller('products')
@@ -25,7 +24,6 @@ export class ProductsController {
 
   @RequirePermission('platform.store.manage')
   @Post()
-  @UseGuards(JwtAuthGuard)
   @RequireFeatures('adminPortalEnabled')
   async createProduct(@Body() dto: CreateProductDto) {
     const data = await this.productsService.createProduct(dto);

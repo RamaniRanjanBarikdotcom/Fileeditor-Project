@@ -58,7 +58,7 @@ export class PlatformImpersonationService {
       const { targetUserId, organizationId } = dto;
       const [target, workspace] = await Promise.all([
         tx.user.findFirst({ where: { id: targetUserId, status: 'ACTIVE', email: { not: ANONYMOUS_ACCOUNT_EMAIL } },
-          select: { id: true, email: true, platformRole: true, isSuperAdmin: true, tokensValidAfter: true,
+          select: { id: true, email: true, isSuperAdmin: true, tokensValidAfter: true,
             _count: { select: { platformRoleAssignments: { where: { ...liveGrant(new Date()),
               role: { scope: 'PLATFORM', deletedAt: null } } } } } },
         }),
@@ -79,7 +79,7 @@ export class PlatformImpersonationService {
         select: sessionFields,
       });
       const payload: JwtPayload = { sub: target.id, orgId: organizationId, email: target.email,
-        platformRole: target.platformRole, issuedAtMs, iat: Math.floor(issuedAtMs / 1000),
+        issuedAtMs, iat: Math.floor(issuedAtMs / 1000),
         imp: { sid: session.id, act: actor.userId } };
       const accessToken = this.jwt.sign(payload, { expiresIn: dto.minutes * 60 });
       await this.audit.record({

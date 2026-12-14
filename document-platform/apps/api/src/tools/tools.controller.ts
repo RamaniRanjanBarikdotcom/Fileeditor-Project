@@ -11,7 +11,6 @@ import {
   Res,
   UseInterceptors,
   UploadedFile,
-  UseGuards,
   Sse,
   MessageEvent,
 } from '@nestjs/common';
@@ -22,7 +21,6 @@ import { AnonymousQuotaService } from './anonymous-quota.service';
 import { AnonymousToolsService } from './anonymous-tools.service';
 import { Request, Response } from 'express';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { ConversionsService } from '../conversions/conversions.service';
 import { Observable } from 'rxjs';
 import { jobStatusStream } from '../conversions/job-status-stream';
@@ -81,7 +79,6 @@ export class ToolsController {
 
   @PermissionFrom(ToolPermissionResolver, { optionalAuth: true })
   @Post(':slug/execute')
-  @UseGuards(OptionalJwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: TRANSPORT_UPLOAD_LIMIT } }))
   @ApiOperation({ summary: 'Execute a published tool with anonymous daily quota' })
   async executeAnonymousTool(
@@ -126,7 +123,6 @@ export class ToolsController {
 
   @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Get('jobs/:jobId')
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get an anonymous tool conversion status' })
   async getAnonymousJob(
     @Param('jobId') jobId: string,
@@ -149,7 +145,6 @@ export class ToolsController {
 
   @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Sse('jobs/:jobId/events')
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Stream anonymous or authenticated conversion progress' })
   streamJobEvents(
     @Param('jobId') jobId: string,
@@ -173,7 +168,6 @@ export class ToolsController {
 
   @RequirePermissionWhenAuthenticated('tools.conversions.read')
   @Post('jobs/:jobId/download-url')
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get an anonymous tool output download URL' })
   async getAnonymousDownloadUrl(
     @Param('jobId') jobId: string,
@@ -196,7 +190,6 @@ export class ToolsController {
 
   @RequirePermissionWhenAuthenticated('tools.conversions.cancel')
   @Post('jobs/:jobId/cancel')
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Cancel an anonymous tool conversion' })
   async cancelAnonymousJob(
     @Param('jobId') jobId: string,
@@ -227,7 +220,6 @@ export class ToolsController {
 
   @Public({ optionalAuth: true })
   @Get('quota/anonymous')
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Check remaining anonymous quota' })
   async checkAnonymousQuota(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const authenticated = (req as any).user;

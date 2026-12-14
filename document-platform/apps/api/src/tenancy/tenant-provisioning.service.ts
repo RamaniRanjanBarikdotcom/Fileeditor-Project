@@ -33,7 +33,7 @@ export class TenantProvisioningService {
       select: { id: true },
     });
     const membership = await tx.organizationMember.create({
-      data: { organizationId: organization.id, userId: input.ownerUserId, role: 'OWNER',
+      data: { organizationId: organization.id, userId: input.ownerUserId,
         memberRoles: { create: { roleId: role.id } } },
     });
     if (selected) {

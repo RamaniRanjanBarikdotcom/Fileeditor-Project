@@ -9,10 +9,8 @@ import {
   Post,
   Query,
   Request,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CreateMemoryDto,
   MemoryQueryDto,
@@ -23,7 +21,6 @@ import { MemoryService } from './memory.service';
 
 @ApiTags('ai-memory')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('ai/memories')
 export class MemoriesController {
   constructor(private readonly memories: MemoryService) {}

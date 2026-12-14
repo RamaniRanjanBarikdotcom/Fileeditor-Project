@@ -99,13 +99,15 @@ test('tenant guard uses the verified JWT tenant and returns access version', asy
   });
 });
 
-test('boot defaults to enforce and rejects non-enforce modes in production', () => {
+test('boot defaults to enforce and rejects non-enforce modes in every environment', () => {
   const env = { DATABASE_URL: 'postgresql://localhost/fixture', REDIS_ENABLED: 'false' };
   assert.throws(() => validateEnvironment({ ...env, ACCESS_ENFORCEMENT: 'invalid' }), /ACCESS_ENFORCEMENT/);
   const { getEnforcement } = require('../dist/access/guards/access-request');
   assert.equal(getEnforcement({ get: (_key, fallback) => fallback }), 'enforce');
   for (const mode of ['off', 'shadow']) {
-    assert.throws(() => validateEnvironment({ ...env, NODE_ENV: 'production', ACCESS_ENFORCEMENT: mode }), /ACCESS_ENFORCEMENT/);
+    for (const NODE_ENV of ['development', 'production', 'test']) {
+      assert.throws(() => validateEnvironment({ ...env, NODE_ENV, ACCESS_ENFORCEMENT: mode }), /ACCESS_ENFORCEMENT/);
+    }
   }
 });
 

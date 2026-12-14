@@ -2,13 +2,30 @@
 
 import React, { useEffect, useState } from 'react';
 import { fetchApi } from '../../../lib/api';
+import { useAccess, useCan } from '../../../lib/access';
+
+interface WorkspaceProfile {
+  email: string;
+  memberships: {
+    organization: {
+      id: string;
+      name: string;
+      plan: { name: string } | null;
+      subscriptions: { plan: { name: string } }[];
+    };
+  }[];
+}
 
 export default function WorkspaceSettingsPage() {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<WorkspaceProfile | null>(null);
+  const { access } = useAccess();
+  const unlimited = useCan('platform.limits.bypass');
+  const organization = profile?.memberships.find(({ organization }) => organization.id === access?.tenant?.id)?.organization;
+  const planName = organization?.subscriptions[0]?.plan.name ?? organization?.plan?.name ?? 'Free Starter';
 
   useEffect(() => {
     async function load() {
-      const res = await fetchApi('/auth/me');
+      const res = await fetchApi<WorkspaceProfile>('/auth/me');
       if (res.success && res.data) {
         setProfile(res.data);
       }
@@ -33,9 +50,9 @@ export default function WorkspaceSettingsPage() {
             <p className="font-bold text-slate-900 dark:text-white">{profile?.email || '—'}</p>
           </div>
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-1">
-            <span className="text-slate-400 font-semibold">Platform Role</span>
+            <span className="text-slate-400 font-semibold">Account access</span>
             <p className="font-bold text-indigo-600 dark:text-indigo-400">
-              {profile?.platformRole || 'CUSTOMER'}
+              {access?.isSuperAdmin ? 'Super administrator' : access?.platformPermissions.length ? 'Platform staff' : 'Workspace user'}
             </p>
           </div>
         </div>
@@ -47,15 +64,15 @@ export default function WorkspaceSettingsPage() {
           <div className="p-4 bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-850 rounded-2xl flex items-center justify-between">
             <div>
               <span className="text-xs font-bold text-slate-900 dark:text-white">
-                {profile?.memberships?.[0]?.organization?.name || 'Personal Workspace'}
+                {organization?.name ?? access?.tenant?.name ?? 'Personal Workspace'}
               </span>
               <p className="text-[11px] text-slate-500">
-                {profile?.platformRole === 'ADMIN'
-                  ? 'Platform administrator: unlimited tool and SaaS access'
-                  : `Plan: ${profile?.memberships?.[0]?.organization?.subscriptions?.[0]?.plan?.name || profile?.memberships?.[0]?.organization?.plan?.name || 'Free Starter'}`}
+                {unlimited
+                  ? 'Unlimited tool and SaaS access'
+                  : `Plan: ${planName}`}
               </p>
             </div>
-            {profile?.platformRole !== 'ADMIN' && (
+            {!unlimited && (
               <a
                 href="/pricing"
                 className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm"

@@ -2231,3 +2231,16 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 ### Phase 6 acceptance
 
 Status: `VERIFIED` on the native isolated stack (2026-12-14 Asia/Kolkata). The three-table pilot passed 51/51 live contracts before M3. With full forced RLS, 74/74 live contracts, 2/2 role and isolation checks, and 1/1 queue-disabled startup passed. The native storage fixture has no conversion worker, so complete conversion regression and the Redis-enabled stack are verified by the Phase 6 hosted workflow. The measured RLS query overhead was 0.266 ms at p95.
+
+The [Phase 6 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/7) passed the [complete hosted RLS gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49247096248). Static checks, production build, fresh and adopted migrations, live contracts, conversions, memory, the restricted-role checks, queue-disabled startup and both smoke flows passed.
+
+### ACC-701 — Remove legacy role checks and columns
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 7, plan §§0, 16, 18–20.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Removed both legacy role columns and enums and the Blog Studio permission table in three forward-only migrations. Removed the legacy guards and JWT claim, moved workspace settings to effective access, and made the seeded administrator's canonical owner grant idempotent. Adoption still installs the active RLS policies after the legacy table has been removed.
+- The new startup test failed before the change and passed after boot validation required enforce mode in every environment. An HTTP test proved that new tokens omit the legacy claim and a fixture-signed legacy ADMIN claim cannot elevate tool or blog quotas.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, affected API and web tests (189/189), `corepack pnpm test` (264/264), and `corepack pnpm test:migrations` passed. Fresh, adopted and legacy backfill data were covered.
+- Isolated RLS-backed authorization, delegation, platform, tenant switching and RLS suites passed 36/36 under the CI auth-throttle configuration. The local fixture has no conversion worker. The full conversion and enforce-mode acceptance runs in the Phase 7 hosted gate.

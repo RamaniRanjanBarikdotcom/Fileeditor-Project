@@ -4,7 +4,6 @@ import {
   Post,
   Get,
   Body,
-  UseGuards,
   Req,
   Ip,
   Param,
@@ -13,7 +12,6 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { LicensesService } from './licenses.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IsNotEmpty, IsString, IsOptional, IsUUID, Matches } from 'class-validator';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 
@@ -73,7 +71,6 @@ export class LicensesController {
    */
   @RequirePermission('store.licenses.read')
   @Get('my-licenses')
-  @UseGuards(JwtAuthGuard)
   async getMyLicenses(@Req() req: any) {
     const data = await this.licensesService.getUserLicenses(req.user.userId);
     return { success: true, data };
@@ -91,7 +88,6 @@ export class LicensesController {
 
   @RequirePermission('store.licenses.manage_devices')
   @Delete('activations/:activationId')
-  @UseGuards(JwtAuthGuard)
   async deactivate(@Req() req: any, @Param('activationId') activationId: string) {
     return {
       success: true,

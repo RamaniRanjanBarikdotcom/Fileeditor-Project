@@ -21,7 +21,6 @@ import { BlogProductsService } from './blog-products.service';
 import { BlogImagesService } from './blog-images.service';
 import { BlogAnalyticsService } from './blog-analytics.service';
 import { BlogLogsService } from './blog-logs.service';
-import { BlogPermissionsService } from './blog-permissions.service';
 import { BlogNotificationsService } from './blog-notifications.service';
 import { BlogResearchService } from './blog-research.service';
 
@@ -57,13 +56,12 @@ const disabledQueue = {
     BlogImagesService,
     BlogAnalyticsService,
     BlogLogsService,
-    BlogPermissionsService,
     BlogNotificationsService,
     BlogResearchService,
     ...(queuesEnabled
       ? [BlogStudioProcessor]
       : [{ provide: getQueueToken(BLOG_STUDIO_QUEUE), useValue: disabledQueue }]),
   ],
-  exports: [BlogStudioService, BlogUsageService, BlogPermissionsService, BlogSettingsService, BlogProvidersService],
+  exports: [BlogStudioService, BlogUsageService, BlogSettingsService, BlogProvidersService],
 })
 export class BlogStudioModule {}

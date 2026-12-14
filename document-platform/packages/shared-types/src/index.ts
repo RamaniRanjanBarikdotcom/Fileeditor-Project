@@ -175,15 +175,6 @@ export enum MalwareScanStatus {
   ERROR = 'ERROR',
 }
 
-// ─── User Roles ──────────────────────────────────────────────
-
-export enum OrgRole {
-  OWNER = 'OWNER',
-  ADMIN = 'ADMIN',
-  MEMBER = 'MEMBER',
-  VIEWER = 'VIEWER',
-}
-
 // ─── Conversion Quality ──────────────────────────────────────
 
 export enum ConversionQuality {
@@ -639,14 +630,6 @@ export interface PaginatedResponse<T> extends ApiResponse<T[]> {
   };
 }
 
-// ─── Platform Roles ──────────────────────────────────────────
-
-export enum PlatformRole {
-  CUSTOMER = 'CUSTOMER',
-  SUPPORT = 'SUPPORT',
-  ADMIN = 'ADMIN',
-}
-
 // ─── Subscription & Plans ────────────────────────────────────
 
 export enum SubscriptionPlanTier {
@@ -973,7 +956,6 @@ export interface AuthUserDto {
   email: string;
   firstName?: string;
   lastName?: string;
-  platformRole: PlatformRole;
   emailVerified: boolean;
   defaultOrganizationId?: string;
 }

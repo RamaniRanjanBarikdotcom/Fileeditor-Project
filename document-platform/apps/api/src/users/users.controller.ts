@@ -1,14 +1,13 @@
 import { AuthenticatedOnly } from '../access/decorators';
-import { Controller, Get, Patch, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Patch, Body, Request } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { BLOG_STUDIO_THEMES, type BlogStudioTheme } from '@docconv/shared-types';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UsersService } from './users.service';
 
 // DTO classes (not plain types) so the global whitelist ValidationPipe rejects
 // any other field. A plain type skips validation entirely, which previously let
-// a user write fields such as platformRole or status on their own account.
+// a user write fields such as super-admin status on their own account.
 export class UpdateProfileDto {
   @IsOptional()
   @IsString()
@@ -28,7 +27,6 @@ export class UpdatePreferencesDto {
 
 @ApiTags('users')
 @Controller('users')
-@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}

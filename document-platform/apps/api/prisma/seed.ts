@@ -7,8 +7,6 @@ import {
   UserStatus,
   BillingType,
   BillingInterval,
-  PlatformRole,
-  OrgRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
@@ -103,7 +101,6 @@ async function main() {
     create: {
       organizationId: anonymousOrganization.id,
       userId: anonymousUser.id,
-      role: 'OWNER',
     },
   });
 
@@ -132,7 +129,6 @@ async function main() {
         where: { email: seedAdminEmail },
         update: {
           passwordHash: adminPasswordHash,
-          platformRole: PlatformRole.ADMIN,
           status: UserStatus.ACTIVE,
           emailVerifiedAt: new Date(),
         },
@@ -141,7 +137,6 @@ async function main() {
           passwordHash: adminPasswordHash,
           firstName: 'Platform',
           lastName: 'Administrator',
-          platformRole: PlatformRole.ADMIN,
           status: UserStatus.ACTIVE,
           emailVerifiedAt: new Date(),
         },
@@ -175,19 +170,27 @@ async function main() {
         planId: businessPlan.id,
       },
     });
-    await prisma.organizationMember.upsert({
+    const membership = await prisma.organizationMember.upsert({
       where: {
         organizationId_userId: {
           organizationId: adminOrganization.id,
           userId: admin.id,
         },
       },
-      update: { role: OrgRole.OWNER },
+      update: {},
       create: {
         organizationId: adminOrganization.id,
         userId: admin.id,
-        role: OrgRole.OWNER,
       },
+    });
+    const ownerRole = await prisma.role.findFirstOrThrow({
+      where: { organizationId: null, scope: 'TENANT', key: 'owner', isSystem: true, deletedAt: null },
+      select: { id: true },
+    });
+    await prisma.memberRole.upsert({
+      where: { membershipId_roleId: { membershipId: membership.id, roleId: ownerRole.id } },
+      update: { expiresAt: null },
+      create: { membershipId: membership.id, roleId: ownerRole.id },
     });
     console.log(`✅ Development administrator seeded: ${seedAdminEmail}`);
   }

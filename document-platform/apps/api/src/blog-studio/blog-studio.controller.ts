@@ -11,14 +11,12 @@ import {
   Query,
   Request,
   Sse,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Observable, from, interval } from 'rxjs';
 import { distinctUntilChanged, map, startWith, switchMap, takeWhile } from 'rxjs/operators';
 import { BlogGenerationStatus } from '@prisma/client';
 import { Throttle } from '@nestjs/throttler';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireFeatures } from '../feature-flags/require-features.decorator';
 import { BlogStudioService } from './blog-studio.service';
 import { BlogSettingsService } from './blog-settings.service';
@@ -55,7 +53,6 @@ import {
 
 @ApiTags('blog-studio')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @RequireFeatures('blogStudio')
 @Controller('blog-studio')
 export class BlogStudioController {

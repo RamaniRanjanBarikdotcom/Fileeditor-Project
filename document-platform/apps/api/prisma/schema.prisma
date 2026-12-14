@@ -14,23 +14,10 @@ datasource db {
 
 // ─── Platform Roles & Enums ──────────────────────────────────
 
-enum PlatformRole {
-  CUSTOMER
-  SUPPORT
-  ADMIN
-}
-
 enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
-}
-
-enum OrgRole {
-  OWNER
-  ADMIN
-  MEMBER
-  VIEWER
 }
 
 enum SubscriptionPlanTier {
@@ -297,7 +284,6 @@ model User {
   passwordHash    String       @map("password_hash")
   firstName       String?      @map("first_name")
   lastName        String?      @map("last_name")
-  platformRole    PlatformRole @default(CUSTOMER) @map("platform_role")
   status          UserStatus   @default(ACTIVE)
   emailVerifiedAt DateTime?    @map("email_verified_at")
   // Saved Blog Studio colour theme (see BLOG_STUDIO_THEMES); null = not chosen yet.
@@ -454,7 +440,6 @@ model Organization {
   blogSchedules           BlogSchedule[]
   blogCsvImports          BlogCsvImport[]
   blogNotifications       BlogNotification[]
-  blogStudioPermissions   BlogStudioPermission[]
   blogProductCollections  BlogProductCollection[]
   saasSubscriptions       SaasSubscription[]
   saasUsageWindows        SaasUsageWindow[]
@@ -484,7 +469,6 @@ model OrganizationMember {
   id             String   @id @default(uuid())
   organizationId String   @map("organization_id")
   userId         String   @map("user_id")
-  role           OrgRole  @default(MEMBER)
   createdAt      DateTime @default(now()) @map("created_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1088,24 +1072,6 @@ model BlogNotification {
   @@index([organizationId, userId, readAt])
   @@index([organizationId, createdAt])
   @@map("blog_notifications")
-}
-
-// ─── Blog Studio Permissions ─────────────────────────────────
-
-model BlogStudioPermission {
-  id             String   @id @default(uuid())
-  organizationId String   @map("organization_id")
-  roleOrUserId   String   @map("role_or_user_id") // org role name or user id
-  action         String // generate | edit | delete | export | publish | schedule | integrations | provider_keys | prompts | analytics | logs
-  allowed        Boolean  @default(true)
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, roleOrUserId, action])
-  @@index([organizationId])
-  @@map("blog_studio_permissions")
 }
 
 model SaasSubscription {

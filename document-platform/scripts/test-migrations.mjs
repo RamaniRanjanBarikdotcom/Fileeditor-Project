@@ -70,6 +70,18 @@ async function assertReady(url) {
     if (Number(familyColumns[0]?.count) !== 1) {
       throw new Error('refresh_sessions.family_id is missing or nullable');
     }
+    const [removed] = await client.$queryRaw`
+      SELECT to_regtype('public."PlatformRole"') IS NULL AS "platformRoleRemoved",
+             to_regtype('public."OrgRole"') IS NULL AS "orgRoleRemoved",
+             to_regclass('public.blog_studio_permissions') IS NULL AS "blogPermissionsRemoved",
+             NOT EXISTS (
+               SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND (table_name, column_name) IN
+                 (('users', 'platform_role'), ('organization_members', 'role'))
+             ) AS "roleColumnsRemoved"
+    `;
+    assert.deepEqual(removed, { platformRoleRemoved: true, orgRoleRemoved: true,
+      blogPermissionsRemoved: true, roleColumnsRemoved: true });
     const migrationFailures = await client.$queryRawUnsafe(
       'SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL',
     );
@@ -279,7 +291,11 @@ async function checkSuperAdminManagement(client, url) {
   run('corepack', seedArgs, url, undefined, seedEnv);
   const seeded = await client.user.findUniqueOrThrow({ where: { email: seedEnv.SEED_ADMIN_EMAIL } });
   assert.equal(seeded.isSuperAdmin, true);
-  assert.equal(seeded.platformRole, 'ADMIN');
+  const membership = await client.organizationMember.findFirstOrThrow({
+    where: { userId: seeded.id, organization: { slug: 'internal-platform-admin' } },
+    select: { memberRoles: { select: { expiresAt: true, role: { select: { key: true } } } } },
+  });
+  assert.deepEqual(membership.memberRoles, [{ expiresAt: null, role: { key: 'owner' } }]);
   run('corepack', seedArgs, url, undefined, seedEnv);
   assert.deepEqual(await read(seeded.id), { isSuperAdmin: true, accessVersion: seeded.accessVersion });
   assert.equal((await securityEvents(seeded.id)).length, 1);

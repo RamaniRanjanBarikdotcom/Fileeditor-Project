@@ -58,7 +58,7 @@ async function addMember(organizationId, key, passwordHash) {
     data: {
       email,
       passwordHash,
-      memberships: { create: { organizationId, role: key.toUpperCase(), memberRoles: { create: { roleId: role.id } } } },
+      memberships: { create: { organizationId, memberRoles: { create: { roleId: role.id } } } },
     },
   });
   const data = await success(null, '/auth/login', 'POST', { email, password }, 200);

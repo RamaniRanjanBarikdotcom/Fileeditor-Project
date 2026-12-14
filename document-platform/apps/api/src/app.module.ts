@@ -28,7 +28,6 @@ import { CommerceModule } from './commerce/commerce.module';
 import { PaymentsModule } from './payments/payments.module';
 import { LicensesModule } from './licenses/licenses.module';
 import { DownloadsModule } from './downloads/downloads.module';
-import { PlatformRolesGuard } from './common/guards/platform-roles.guard';
 import { CsrfOriginGuard } from './common/guards/csrf-origin.guard';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { AiMemoryModule } from './ai-memory/ai-memory.module';
@@ -125,10 +124,6 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
       useClass: CsrfOriginGuard,
     },
     { provide: APP_GUARD, useClass: PermissionGuard },
-    {
-      provide: APP_GUARD,
-      useClass: PlatformRolesGuard,
-    },
   ],
 })
 export class AppModule {}

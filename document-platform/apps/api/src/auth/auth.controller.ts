@@ -4,7 +4,6 @@ import {
   Post,
   Get,
   Body,
-  UseGuards,
   Request,
   HttpCode,
   HttpStatus,
@@ -25,7 +24,6 @@ import {
 import { AUTHENTICATED_PRINCIPAL, type AccessRequest } from '../access/guards/access-request';
 import { AccessError } from '../access/errors';
 import { MeService } from '../me/me.service';
-import { JwtAuthGuard } from './jwt-auth.guard';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { Throttle } from '@nestjs/throttler';
 
@@ -182,7 +180,6 @@ export class AuthController {
   @AuthenticatedOnly({ allowDuringImpersonation: false })
   @Post('verify-email/request')
   @Throttle(CREDENTIAL_THROTTLE)
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request email verification token' })
@@ -202,7 +199,6 @@ export class AuthController {
 
   @AuthenticatedOnly()
   @Get('me')
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user profile' })
   async me(@Request() req: any) {

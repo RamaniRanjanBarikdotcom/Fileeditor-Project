@@ -6,13 +6,11 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   Request,
   Sse,
   MessageEvent,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ConversionsService } from './conversions.service';
 import { ConversionOptions, CreateConversionRequest, OutputFormat } from '@docconv/shared-types';
 import { IsEnum, IsObject, IsOptional, IsUUID } from 'class-validator';
@@ -33,7 +31,6 @@ class CreateConversionDto implements CreateConversionRequest {
 
 @ApiTags('conversions')
 @Controller('conversions')
-@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ConversionsController {
   constructor(private readonly conversionsService: ConversionsService) {}

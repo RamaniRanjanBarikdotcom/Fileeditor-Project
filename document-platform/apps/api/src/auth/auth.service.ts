@@ -20,7 +20,7 @@ import {
 import { AccessError } from '../access/errors';
 import { InvitesService, type InviteAcceptance } from '../tenancy/invites.service';
 import { AuditService } from '../audit/audit.service';
-import { PlatformRole, SubscriptionStatus, UserStatus, type Prisma } from '@prisma/client';
+import { SubscriptionStatus, UserStatus, type Prisma } from '@prisma/client';
 import { TransactionalEmailService } from './transactional-email.service';
 import { IsEmail, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
@@ -107,7 +107,6 @@ export interface AuthTokens {
     email: string;
     firstName: string | null;
     lastName: string | null;
-    platformRole: PlatformRole;
     emailVerified: boolean;
     defaultOrganizationId?: string;
   };
@@ -116,7 +115,6 @@ export interface AuthTokens {
 export interface JwtPayload {
   sub: string; // userId
   email: string;
-  platformRole: PlatformRole;
   orgId?: string; // active organization
   sid?: string; // device refresh family
   iat?: number;
@@ -163,7 +161,6 @@ export class AuthService {
           passwordHash,
           firstName: dto.firstName?.trim(),
           lastName: dto.lastName?.trim(),
-          platformRole: PlatformRole.CUSTOMER,
         },
       });
 
@@ -343,7 +340,7 @@ export class AuthService {
         beforeJson: { organizationId: session.activeOrganizationId }, afterJson: { organizationId },
       }, tx);
       const payload: JwtPayload = {
-        sub: session.userId, email: session.user.email, platformRole: session.user.platformRole, orgId: organizationId, sid: familyId,
+        sub: session.userId, email: session.user.email, orgId: organizationId, sid: familyId,
         issuedAtMs: Math.max(Date.now(), session.user.tokensValidAfter?.getTime() ?? 0),
       };
       return {
@@ -398,7 +395,7 @@ export class AuthService {
       select: {
         createdAt: true, revokedAt: true, expiresAt: true, familyId: true,
         user: { select: {
-          id: true, email: true, status: true, platformRole: true,
+          id: true, email: true, status: true,
           accessVersion: true, isSuperAdmin: true, tokensValidAfter: true,
         } },
       },
@@ -413,7 +410,6 @@ export class AuthService {
       email: session.user.email,
       orgId: undefined,
       sessionFamilyId: session.familyId,
-      platformRole: session.user.platformRole,
       accessVersion: session.user.accessVersion,
       isSuperAdmin: session.user.isSuperAdmin,
       tokensValidAfter: session.user.tokensValidAfter,
@@ -572,13 +568,11 @@ export class AuthService {
         email: true,
         firstName: true,
         lastName: true,
-        platformRole: true,
         status: true,
         emailVerifiedAt: true,
         createdAt: true,
         memberships: {
           select: {
-            role: true,
             organization: {
               select: {
                 id: true,
@@ -625,7 +619,7 @@ export class AuthService {
   async validateUser(payload: JwtPayload) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, status: true, platformRole: true,
+      select: { id: true, email: true, status: true,
         isSuperAdmin: true, accessVersion: true, tokensValidAfter: true },
     });
 
@@ -643,7 +637,6 @@ export class AuthService {
     return {
       userId: user.id,
       email: user.email,
-      platformRole: user.platformRole,
       orgId: payload.orgId,
       sessionFamilyId: payload.sid,
       isSuperAdmin: user.isSuperAdmin,
@@ -718,7 +711,6 @@ export class AuthService {
       email: string;
       firstName?: string | null;
       lastName?: string | null;
-      platformRole: PlatformRole;
       emailVerifiedAt?: Date | null;
     },
     orgId?: string,
@@ -742,7 +734,6 @@ export class AuthService {
       email: string;
       firstName?: string | null;
       lastName?: string | null;
-      platformRole: PlatformRole;
       emailVerifiedAt?: Date | null;
       tokensValidAfter?: Date | null;
     },
@@ -754,7 +745,6 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
-      platformRole: user.platformRole,
       orgId,
       sid: familyId,
       issuedAtMs,
@@ -793,7 +783,6 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName || null,
         lastName: user.lastName || null,
-        platformRole: user.platformRole,
         emailVerified: !!user.emailVerifiedAt,
         defaultOrganizationId: orgId,
       },

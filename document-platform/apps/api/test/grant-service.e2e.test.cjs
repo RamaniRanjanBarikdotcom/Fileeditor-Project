@@ -33,12 +33,12 @@ let elevatedRole;
 const code = (expected) => (error) => error.getResponse().code === expected;
 const subject = (userId) => access.resolve(userId, org.id);
 
-async function fixtureUser(prefix, legacyRole = 'MEMBER') {
+async function fixtureUser(prefix) {
   const user = await prisma.user.create({
     data: { email: `grant-${prefix}-${randomUUID()}@fixture.invalid`, passwordHash: 'fixture-no-login' },
   });
   if (!org) return { userId: user.id };
-  return prisma.organizationMember.create({ data: { organizationId: org.id, userId: user.id, role: legacyRole } });
+  return prisma.organizationMember.create({ data: { organizationId: org.id, userId: user.id } });
 }
 
 before(async () => {
@@ -49,7 +49,7 @@ before(async () => {
   org = await prisma.$transaction(async (tx) => {
     const organization = await tx.organization.create({ data: {
       name: 'Delegation fixture', slug: `grant-fixture-${randomUUID()}`, ownerUserId: ownerUser.userId,
-      members: { create: { userId: ownerUser.userId, role: 'OWNER', memberRoles: { create: { roleId: ownerRole.id } } } },
+      members: { create: { userId: ownerUser.userId, memberRoles: { create: { roleId: ownerRole.id } } } },
     } });
     await new TenantAppsService().provisionDefaults(tx, organization.id);
     return organization;

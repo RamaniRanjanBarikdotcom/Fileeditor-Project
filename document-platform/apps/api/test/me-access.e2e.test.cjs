@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto');
 const { after, before, test } = require('node:test');
 const bcrypt = require('bcrypt');
 const { PrismaClient } = require('@prisma/client');
+const { JwtService } = require('@nestjs/jwt');
 
 const apiUrl = process.env.E2E_API_URL || process.env.API_URL || 'http://localhost:4201/api/v1';
 const origin = process.env.ORIGIN || 'http://localhost:5173';
@@ -41,7 +42,7 @@ before(async () => {
         email, passwordHash,
         memberships: {
           create: {
-            organizationId, role: key.toUpperCase(),
+            organizationId,
             memberRoles: { create: { roleId: role.id } },
           },
         },
@@ -115,21 +116,20 @@ test('registration and profile updates reject super-admin flags', async () => {
 
 test('conversion and blog quotas follow the platform permission on the existing session', async () => {
   const token = users.get('owner');
-  const { sub: userId } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+  const jwt = new JwtService({ secret: process.env.E2E_API_JWT_SECRET || 'local-development-secret-change-before-production' });
+  const claims = jwt.decode(token);
+  assert.equal(Object.hasOwn(claims, 'platformRole'), false);
+  const userId = claims.sub;
   const permissionKey = 'platform.limits.bypass';
-  const quota = async (path) => {
-    const { response, data } = await call(path, { token });
+  const quota = async (path, bearer = token) => {
+    const { response, data } = await call(path, { token: bearer });
     assert.equal(response.status, 200, JSON.stringify(data));
     return data.data;
   };
 
-  await prisma.user.update({ where: { id: userId }, data: { platformRole: 'ADMIN' } });
-  try {
-    assert.equal((await quota('/tools/quota/anonymous')).unlimited, false);
-    assert.equal((await quota('/blog-studio/usage')).unlimited, false);
-  } finally {
-    await prisma.user.update({ where: { id: userId }, data: { platformRole: 'CUSTOMER' } });
-  }
+  const legacyToken = await jwt.signAsync({ ...claims, platformRole: 'ADMIN' });
+  assert.equal((await quota('/tools/quota/anonymous', legacyToken)).unlimited, false);
+  assert.equal((await quota('/blog-studio/usage', legacyToken)).unlimited, false);
 
   const role = await prisma.$transaction(async (tx) => {
     const created = await tx.role.create({
