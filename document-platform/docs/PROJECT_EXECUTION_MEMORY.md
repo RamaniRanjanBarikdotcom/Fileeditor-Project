@@ -2132,6 +2132,8 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata) against the isolated API and Postgr
 
 The platform console remains subject to the separate TOTP release gate in §§20–21. No production deployment has been performed.
 
+The [Phase 4 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/5) passed the [complete hosted gate](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49238280564), including 100 integration, 7 conversion, 8 memory, and 1 queue-disabled startup tests with no skips. This verified the Redis-enabled queue view and Compose smoke workflows.
+
 ### ACC-501 — Resolve browser access state and version changes
 
 Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 5, plan §§14.4, 15.1, 18, and 19.
@@ -2153,3 +2155,14 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - Added an accessible tenant switcher to the workspace and Blog Studio headers. Switching uses the signed-device endpoint and reloads permissions for the new tenant. Focus and visible workspace polling refresh access during an idle session.
 - `corepack pnpm install --frozen-lockfile` passed with supply-chain verification. The offline attempt could not read a package mirror entry. Lint, typecheck, and production build passed. Web tests passed 38/38, registry 5/5, and workspace 257/257.
 - `corepack pnpm exec node /private/tmp/access-plan-tools/access-navigation-browser.cjs` passed at 390 px in Chromium. It verified a real member's menu, disabled Invoice Studio through the platform API in a separate session, observed the link disappear without signing out, and switched to another tenant with Invoice Studio enabled.
+
+### ACC-503 — Build tenant administration and invitation screens
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 5, plan §§10.2–10.3, 14.2, 15.3, 18–19.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- The tenant UI includes member search and lifecycle controls, invitation delivery and re-delivery, read-only system templates, editable custom role matrices, per-member overrides and grant attribution, filterable audit with CSV, and the invitation entry screen. Override details are returned only to callers authorized to manage member grants.
+- The browser test found that invitation email targeted the old plural path. New email links now point to `/invite/[token]`, and the legacy path redirects. Next development logs omit invite paths, and the invite page sends no referrer.
+- Lint, typecheck, and production build passed. Web tests passed 41/41, API 144/144, and workspace 260/260. Tenant administration and invite HTTP fixtures passed 11/11 after confirming the canonical link and resetting the local request throttle window.
+- `corepack pnpm exec node /private/tmp/access-plan-tools/tenant-admin-browser.cjs` passed in Chromium across light, dark and 390 px layouts for all six screens. It created a custom role, saved a member override, sent an invitation through a local email capture, and registered the recipient into the invited workspace only.

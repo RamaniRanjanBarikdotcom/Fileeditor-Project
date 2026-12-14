@@ -226,7 +226,7 @@ export class InvitesService {
   private async deliver(email: string, tenantName: string, token: string) {
     try {
       await this.email.sendText(email, 'Your AppToolkitLab workspace invitation',
-        `You have been invited to join ${tenantName}. Open this link within 7 days:\n\n${this.email.webUrl()}/invites/${token}`);
+        `You have been invited to join ${tenantName}. Open this link within 7 days:\n\n${this.email.webUrl()}/invite/${token}`);
     } catch {
       throw new ServiceUnavailableException('The invitation was saved. Resend it when email delivery is available.');
     }

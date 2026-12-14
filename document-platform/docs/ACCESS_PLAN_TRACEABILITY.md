@@ -35,7 +35,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-405 | Impersonation (section 11.3). | 18 | ACC-405 | `platform-impersonation.controller.ts`, `platform.e2e.test.cjs` | Platform Phase 4 loopback acceptance 43/43 and full suite 253/253 | VERIFIED |
 | ACC-501 | `AccessProvider`, `useCan`, `<Can>`, `X-Access-Version` handling, error-code messages. | 18 | ACC-501 | `apps/web/src/lib/access.tsx`, `api.ts`, `access-state.ts` | Access state cases 2/2, real Chromium sign-in and version-change acceptance, web 36/36 and workspace 255/255 | VERIFIED |
 | ACC-502 | Menus from manifests; tenant switcher. | 18 | ACC-502 | `access-navigation.ts`, `AccessNavigation.tsx`, `TenantSwitcher.tsx` | Navigation fixtures 2/2, 390px Chromium with live app disable/switch, workspace 257/257 | VERIFIED |
-| ACC-503 | Tenant admin screens (section 15.3) and the invite accept page. | 18 | ACC-503 | — | — | PLANNED |
+| ACC-503 | Tenant admin screens (section 15.3) and the invite accept page. | 18 | ACC-503 | `apps/web/src/app/app/settings/`, `apps/web/src/app/invite/` | Browser checks: six screens × three layouts plus role, override and invitation flows; HTTP 11/11; full 260/260 | VERIFIED |
 | ACC-504 | Platform console (section 15.4) and banners. | 18 | ACC-504 | — | — | PLANNED |
 | ACC-601 | Audit retention job. | 18 | ACC-601 | — | — | PLANNED |
 | ACC-602 | RLS spike (section 13.3) and written decision. | 18 | ACC-602 | — | — | PLANNED |

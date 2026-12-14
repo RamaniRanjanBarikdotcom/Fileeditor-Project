@@ -50,7 +50,7 @@ async function call(path, { token, body } = {}) {
 function deliveredToken(email) {
   const message = messages.findLast((entry) => entry.email === email);
   assert.ok(message, 'invitation email reached the fixture transport');
-  const url = /http:\/\/127\.0\.0\.1:5173\/invites\/([\w-]{43})/.exec(message.text);
+  const url = /http:\/\/127\.0\.0\.1:5173\/invite\/([\w-]{43})/.exec(message.text);
   assert.ok(url, 'email contains the single-use invitation link');
   return url[1];
 }

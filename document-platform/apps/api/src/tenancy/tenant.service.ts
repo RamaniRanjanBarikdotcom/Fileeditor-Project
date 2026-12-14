@@ -124,10 +124,17 @@ export class TenantService {
       where: { id: membershipId, organizationId: context.organizationId }, select: { userId: true },
     });
     if (!member) throw new NotFoundException('Workspace member not found.');
-    const explanation = await this.access.explain(member.userId, context.organizationId);
+    const [explanation, overrides] = await Promise.all([
+      this.access.explain(member.userId, context.organizationId),
+      this.access.can('tenant.members.assign_roles', context) ? this.prisma.memberPermissionOverride.findMany({
+        where: { membershipId, ...liveGrant(new Date()) }, orderBy: { permissionKey: 'asc' },
+        select: { permissionKey: true, effect: true, expiresAt: true, reason: true },
+      }) : undefined,
+    ]);
     return {
       permissions: explanation.filter(({ allowed }) => allowed).map(({ key }) => key),
       ...(this.access.can('tenant.roles.read', context) && { explanation }),
+      overrides,
     };
   }
 

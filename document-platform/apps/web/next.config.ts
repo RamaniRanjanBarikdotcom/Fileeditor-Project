@@ -27,6 +27,12 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  logging: {
+    incomingRequests: { ignore: [/^\/(?:invites?|api\/v1\/invites)\//] },
+  },
+  async redirects() {
+    return [{ source: '/invites/:token', destination: '/invite/:token', permanent: false }];
+  },
   transpilePackages: [
     '@docconv/app-registry',
     '@docconv/shared-types',
@@ -64,6 +70,10 @@ const nextConfig: NextConfig = {
               ]
             : []),
         ],
+      },
+      {
+        source: '/invite/:token',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
     ];
   },
