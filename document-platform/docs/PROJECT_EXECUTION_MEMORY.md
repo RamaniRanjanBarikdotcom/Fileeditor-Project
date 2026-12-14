@@ -2180,8 +2180,19 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 
 ### Phase 5 acceptance
 
-Status: `VERIFIED` (2026-12-14 Asia/Kolkata). Local Chromium covered all new tenant and platform screens in three layouts. Member navigation did not expose administration. A separate super-admin session disabled Invoice Studio, and the member's existing browser session removed the menu entry on its next API response. The browser also verified auth, switching, invited signup, custom roles, overrides and impersonation against PostgreSQL fixtures. The full hosted regression gate follows on the Phase 5 draft.
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata). Local Chromium covered all new tenant and platform screens in three layouts. Member navigation did not expose administration. A separate super-admin session disabled Invoice Studio, and the member's existing browser session removed the menu entry on its next API response. The browser also verified auth, switching, invited signup, custom roles, overrides and impersonation against PostgreSQL fixtures. The full hosted regression gate follows on the [Phase 5 draft](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/pull/6).
 
 ### RELEASE-MFA — Platform staff TOTP
 
 Status: `PLANNED`. Plan §§20–21 Q6 explicitly require a separate TOTP release task. Production platform console access is gated until it has verification evidence.
+
+### ACC-601 — Retain audit rows for their configured lifetimes
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 6, plan §§12.5, 13.2, 18–20, and 22.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Audit retention runs daily with a PostgreSQL transaction lock and batches of 5,000. Separate configured cutoffs keep ACCESS and SECURITY longer. The forward migration exposes a bounded retention function to the owner and preserves a durable app-expiry watermark independently of retained audit rows.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. API tests passed 144/144 and workspace tests 262/262. `corepack pnpm test:migrations` passed fresh, adopted and legacy database fixtures.
+- `corepack pnpm --filter @docconv/api exec node --test test/audit-retention.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 2/2 on isolated PostgreSQL. It proved two deletion batches, advisory lock exclusivity, preservation of newer and security rows, append-only enforcement and idempotent app expiry.
+- Revisit partitioning near 50 million audit rows.

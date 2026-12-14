@@ -19,7 +19,6 @@ interface ExpiredApp {
   organizationId: string;
   appKey: string;
   expiresAt: Date;
-  revision: bigint;
 }
 
 @Injectable()
@@ -155,16 +154,17 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
       }
 
       for (const app of apps) {
-        const current = await tx.tenantApp.findFirst({
-          where: { id: app.id, expiresAt: app.expiresAt }, select: { id: true },
+        const current = await tx.tenantApp.updateMany({
+          where: { id: app.id, expiresAt: app.expiresAt },
+          data: { processedExpiry: app.expiresAt },
         });
-        if (!current) continue;
+        if (!current.count) continue;
         if (!tenantActors.has(app.organizationId)) tenantActors.set(app.organizationId, new Set());
         counts.apps += 1;
         await this.audit.record({
           category: 'ACCESS', action: 'tenant.app.expired', organizationId: app.organizationId, appKey: app.appKey,
           resourceType: 'TenantApp', resourceId: app.id, beforeJson: { expiresAt: app.expiresAt },
-          afterJson: { expired: true }, metadataJson: { expiryRevision: app.revision.toString() },
+          afterJson: { expired: true },
         }, tx);
       }
       for (const [organizationId, actors] of tenantActors) {
@@ -180,14 +180,9 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
   private expiredApps(tx: Prisma.TransactionClient, now: Date) {
     return tx.$queryRaw<ExpiredApp[]>`
       SELECT app.id, app.organization_id AS "organizationId", app.app_key AS "appKey",
-             app.expires_at AS "expiresAt", (extract(epoch FROM app.expires_at) * 1000)::bigint AS revision
+             app.expires_at AS "expiresAt"
       FROM tenant_apps app
-      WHERE app.expires_at <= ${now}
-        AND NOT EXISTS (
-          SELECT 1 FROM audit_logs audit
-          WHERE audit.action = 'tenant.app.expired' AND audit.resource_id = app.id
-            AND audit.metadata_json->>'expiryRevision' = ((extract(epoch FROM app.expires_at) * 1000)::bigint)::text
-        )
+      WHERE app.expires_at <= ${now} AND app.expires_at IS DISTINCT FROM app.processed_expiry
       ORDER BY app.expires_at, app.id LIMIT ${BATCH}
     `;
   }

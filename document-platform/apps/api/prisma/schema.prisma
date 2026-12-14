@@ -2343,6 +2343,7 @@ model TenantApp {
   source             TenantAppSource
   saasSubscriptionId String?         @map("saas_subscription_id")
   expiresAt          DateTime?       @map("expires_at")
+  processedExpiry    DateTime?       @map("processed_expiry")
   changedByUserId    String?         @map("changed_by_user_id")
   reason             String?
   createdAt          DateTime        @default(now()) @map("created_at")
