@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { LicensesService } from '../licenses/licenses.service';
@@ -148,13 +149,13 @@ export class PaymentsService {
     const full = params.refundedMinorUnits >= order.totalAmountMinor;
     if (!full || order.status === OrderStatus.REFUNDED) {
       await this.prisma.auditLog.create({
-        data: {
+        data: auditWrite({
           userId: order.userId,
           action: full ? 'ORDER_REFUND_DUPLICATE' : 'ORDER_PARTIALLY_REFUNDED',
           resourceType: 'Order',
           resourceId: order.id,
           metadataJson: { refundedMinorUnits: params.refundedMinorUnits },
-        },
+        }),
       });
       return { refunded: false, reason: full ? ('ALREADY_REFUNDED' as const) : ('PARTIAL' as const) };
     }
@@ -166,13 +167,13 @@ export class PaymentsService {
         data: { status: LicenseStatus.REVOKED },
       }),
       this.prisma.auditLog.create({
-        data: {
+        data: auditWrite({
           userId: order.userId,
           action: 'ORDER_REFUNDED',
           resourceType: 'Order',
           resourceId: order.id,
           metadataJson: { provider: params.provider, refundedMinorUnits: params.refundedMinorUnits },
-        },
+        }),
       }),
     ]);
     this.logger.log(`Order '${order.id}' refunded; entitlements and licenses revoked.`);

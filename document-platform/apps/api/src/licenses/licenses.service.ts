@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import {
   Injectable,
   NotFoundException,
@@ -309,12 +310,12 @@ export class LicensesService {
         data: { activationsCount: { decrement: 1 } },
       }),
       this.prisma.auditLog.create({
-        data: {
+        data: auditWrite({
           userId,
           action: 'LICENSE_MACHINE_DEACTIVATED',
           resourceType: 'LicenseActivation',
           resourceId: activation.id,
-        },
+        }),
       }),
     ]);
     return { activationId, deactivated: true };

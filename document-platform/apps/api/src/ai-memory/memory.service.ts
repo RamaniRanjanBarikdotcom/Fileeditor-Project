@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import {
   BadRequestException,
   Injectable,
@@ -402,14 +403,14 @@ export class MemoryService {
     metadata: Record<string, unknown>,
   ) {
     await this.prisma.auditLog.create({
-      data: {
+      data: auditWrite({
         organizationId,
         userId,
         action,
         resourceType: 'AI_MEMORY',
         resourceId,
         metadataJson: metadata as Prisma.InputJsonValue,
-      },
+      }),
     });
   }
 }

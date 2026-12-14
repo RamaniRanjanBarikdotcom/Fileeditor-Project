@@ -129,6 +129,7 @@ test('impersonation requires an active matching session and a non-staff target',
     isSuperAdmin: false, accessVersion: 1, tokensValidAfter: null,
   };
   const actor = { ...target, id: 'actor', isSuperAdmin: true };
+  const expiresAt = new Date(Date.now() + 60_000);
   let validSession = true;
   let staffAssignments = 0;
   const auth = new AuthService({
@@ -140,12 +141,12 @@ test('impersonation requires an active matching session and a non-staff target',
       assert.equal(where.organizationId, 'fixture-org');
       assert.equal(where.endedAt, null);
       assert.ok(where.expiresAt.gt instanceof Date);
-      return validSession ? { id: 'session', actorUserId: actor.id } : null;
+      return validSession ? { id: 'session', actorUserId: actor.id, expiresAt } : null;
     } },
     platformRoleAssignment: { count: async () => staffAssignments },
   });
   const claims = { sub: target.id, orgId: 'fixture-org', iat: 1, imp: { sid: 'session', act: actor.id } };
-  assert.deepEqual((await auth.validateUser(claims)).impersonation, { sessionId: 'session', actorUserId: actor.id });
+  assert.deepEqual((await auth.validateUser(claims)).impersonation, { sessionId: 'session', actorUserId: actor.id, expiresAt });
   staffAssignments = 1;
   await assert.rejects(auth.validateUser(claims), errorCode('SESSION_REVOKED'));
   staffAssignments = 0;

@@ -2114,3 +2114,20 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - Platform audit reads support existing filters and keyset pagination. CSV has an independent permission, streams results, and is audited. The read path also redacts historical JSON, including rows created before the central audit writer.
 - System views list safe identifiers and status for conversion events, webhooks, failed outbox entries, Blog Studio events and BullMQ. They omit provider and job payloads, free-form failure messages and stack traces. On a Redis-disabled deployment the queue view reports its disabled state.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. API tests passed 144/144, workspace tests 253/253, and route coverage 2/2 for 280 handlers. The platform, audit, and tenant API suites passed 18/18 on loopback. Redis-enabled queue reads are included in the Phase 4 hosted gate.
+
+### ACC-405 — Issue, constrain, and end impersonation sessions
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 4, plan §§9.2–9.3, 10.6, 11.3, 12.4, 14.3, 18–20, and 22.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Impersonation start, list and end require the platform permission, with a narrowly scoped exception allowing a target token to end its own session. Tokens have the target subject and a signed session/actor pair. Only active ordinary users in active tenant memberships are eligible. The token carries no refresh session and cannot refresh an existing cookie.
+- Active sessions restrict password, account profile, tenant switching and billing changes. Legacy product audit inserts attach the target and actor from request scope, and central audit views expose their relationship to authorized tenant readers. JWT expiry, the database expiry, explicit termination and actor revocation are checked independently.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, the API suite (144/144), and `corepack pnpm test` (253/253) passed. Route coverage includes 283 handlers. Compose configuration passed and the duration validator accepted 90 minutes and rejected five invalid values.
+- Loopback Phase 4 acceptance passed 43/43 with no skips. Earlier attempts identified a feature-gated billing endpoint unsuitable for the deny assertion, a missing expiration field in the legacy unit fixture, and per-IP rate limiting after immediate fixture reruns. The final run used the ordinary billing route, asserted the new expiration field, and restarted the fixture for a clean rate-limit window.
+
+### Phase 4 acceptance
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata) against the isolated API and PostgreSQL. `corepack pnpm --filter @docconv/api exec node --test test/platform.e2e.test.cjs test/api-contracts.test.cjs test/audit.e2e.test.cjs test/access-control.e2e.test.cjs test/access-expiry.e2e.test.cjs test/background-access.e2e.test.cjs test/saas-app-sync.e2e.test.cjs` passed 43/43. It proves endpoint permissions, support read-only access, next-request suspension, billing availability, impersonation safety and audit attribution. The Redis-enabled queue read and complete regression stack follow in the hosted gate.
+
+The platform console remains subject to the separate TOTP release gate in §§20–21. No production deployment has been performed.

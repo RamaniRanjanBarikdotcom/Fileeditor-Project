@@ -41,6 +41,8 @@ export class PermissionGuard implements CanActivate {
     if (rule.kind === 'authenticated') {
       return context.impersonation && !rule.allowDuringImpersonation ? deny('IMPERSONATION_BLOCKED') : true;
     }
+    if (rule.kind === 'permission' && rule.allowOwnImpersonation && context.impersonation &&
+        request.params.id === context.impersonation.sessionId) return true;
 
     let keys: readonly PermissionKey[];
     if (rule.kind === 'dynamic') {

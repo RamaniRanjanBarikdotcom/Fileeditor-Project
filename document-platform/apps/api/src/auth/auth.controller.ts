@@ -124,6 +124,7 @@ export class AuthController {
     @Req() req: ExpressRequest,
     @Res({ passthrough: true }) res: ExpressResponse,
   ) {
+    this.authService.forbidImpersonationBearer(req.headers.authorization);
     const token = req.cookies?.[REFRESH_COOKIE_NAME];
     const meta = {
       ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
@@ -162,7 +163,8 @@ export class AuthController {
   @Throttle(CREDENTIAL_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset' })
-  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: ExpressRequest) {
+    this.authService.forbidImpersonationBearer(req.headers.authorization);
     return this.authService.forgotPassword(dto);
   }
 
@@ -171,7 +173,8 @@ export class AuthController {
   @Throttle(TOKEN_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password using token' })
-  async resetPassword(@Body() dto: ResetPasswordDto) {
+  async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: ExpressRequest) {
+    this.authService.forbidImpersonationBearer(req.headers.authorization);
     return this.authService.resetPassword(dto);
   }
 
@@ -191,7 +194,8 @@ export class AuthController {
   @Throttle(TOKEN_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Confirm email verification' })
-  async confirmEmailVerification(@Body() dto: VerifyEmailDto) {
+  async confirmEmailVerification(@Body() dto: VerifyEmailDto, @Req() req: ExpressRequest) {
+    this.authService.forbidImpersonationBearer(req.headers.authorization);
     return this.authService.confirmEmailVerification(dto);
   }
 

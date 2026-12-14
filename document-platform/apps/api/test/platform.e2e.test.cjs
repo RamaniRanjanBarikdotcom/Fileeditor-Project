@@ -326,3 +326,66 @@ test('system log views are read-only and omit provider and job secrets', async (
   assert.ok(records['blog-logs'].items.some(({ organizationId }) => organizationId === owner.organizationId));
   assert.equal(records.queues.enabled, process.env.REDIS_ENABLED !== 'false');
 });
+
+test('impersonation uses target access, denies sensitive actions, and can end its own session', async () => {
+  const target = await register('impersonated-owner');
+  const path = '/platform/impersonations';
+  const body = { targetUserId: target.userId, organizationId: target.organizationId, reason: 'Support incident fixture', minutes: 2 };
+  await expect(support, path, 'GET', undefined, 403);
+  await expect(support, path, 'POST', body, 403);
+  await expect(superAdmin, path, 'POST', { ...body, reason: '  ' }, 400);
+  await expect(superAdmin, path, 'POST', { ...body, minutes: 61 }, 400);
+  await expect(superAdmin, path, 'POST', { ...body, targetUserId: support.userId, organizationId: support.organizationId }, 403);
+  await expect(superAdmin, path, 'POST', { ...body, targetUserId: superAdmin.userId, organizationId: superAdmin.organizationId }, 403);
+  await expect(superAdmin, path, 'POST', { ...body, organizationId: other.organizationId }, 404);
+  const started = await expect(superAdmin, path, 'POST', body, 201);
+  assert.equal(started.cookie, undefined);
+  assert.equal(started.data.refreshToken, undefined);
+  const claims = JSON.parse(Buffer.from(started.data.accessToken.split('.')[1], 'base64url'));
+  assert.equal(claims.sub, target.userId);
+  assert.equal(claims.imp.act, superAdmin.userId);
+  assert.equal(claims.sid, undefined);
+  assert.equal(claims.exp - claims.iat, 120);
+  const actor = { token: started.data.accessToken };
+  const access = await expect(actor, '/me/access');
+  assert.equal(access.data.user.id, target.userId);
+  assert.equal(access.data.isSuperAdmin, false);
+  assert.ok(access.data.permissions.includes('tenant.settings.update'));
+  assert.equal(access.data.permissions.includes('tenant.billing.manage'), false);
+  const renamed = await expect(actor, '/tenant', 'PATCH', { name: 'Support updated fixture' });
+  assert.equal(renamed.data.name, 'Support updated fixture');
+  for (const [route, method, payload] of [
+    ['/users/profile', 'PATCH', { firstName: 'Denied' }],
+    ['/auth/reset-password', 'POST', { token: 'fixture-invalid-token', newPassword: password }],
+    ['/auth/switch-tenant', 'POST', { organizationId: other.organizationId }],
+    ['/saas/invoice-studio/cancel', 'POST', {}],
+  ]) {
+    const result = await expect(actor, route, method, payload, 403);
+    assert.equal(result.payload.code, 'IMPERSONATION_BLOCKED');
+  }
+  const refresh = await fetch(`${api}/auth/refresh`, { method: 'POST', headers: {
+    Origin: origin, Authorization: `Bearer ${actor.token}`, Cookie: superAdmin.cookie,
+  } });
+  assert.equal(refresh.status, 403);
+  await expect(actor, `${path}/${randomUUID()}/end`, 'POST', {}, 403);
+  const event = await prisma.auditLog.findFirstOrThrow({ where: {
+    organizationId: target.organizationId, userId: target.userId, action: 'tenant.settings.updated',
+  } });
+  assert.equal(event.impersonatorUserId, superAdmin.userId);
+  const business = await expect(actor, '/invoicing/businesses', 'POST', { name: 'Impersonation fixture', country: 'US' }, 201);
+  const productAudit = await prisma.auditLog.findFirstOrThrow({ where: {
+    organizationId: target.organizationId, userId: target.userId, resourceId: business.data.id,
+  } });
+  assert.equal(productAudit.impersonatorUserId, superAdmin.userId);
+  const visible = await expect(target, '/tenant/audit-logs?impersonationOnly=true');
+  assert.ok(visible.data.items.some(({ actorType, impersonatorUserId }) => actorType === 'SUPER_ADMIN' && impersonatorUserId === superAdmin.userId));
+  const list = await expect(superAdmin, `${path}?organizationId=${target.organizationId}&active=true`);
+  assert.deepEqual(list.data.items.map(({ id }) => id), [claims.imp.sid]);
+  await expect(actor, `${path}/${claims.imp.sid}/end`, 'POST', {}, 201);
+  await expect(actor, '/me/access', 'GET', undefined, 401);
+  const expiring = await expect(superAdmin, path, 'POST', body, 201);
+  await prisma.impersonationSession.update({ where: { id: expiring.data.session.id }, data: { expiresAt: new Date(0) } });
+  const elapsed = await expect({ token: expiring.data.accessToken }, '/me/access', 'GET', undefined, 401);
+  assert.equal(elapsed.payload.code, 'SESSION_REVOKED');
+  await expect(superAdmin, `${path}/${expiring.data.session.id}/end`, 'POST', {}, 201);
+});

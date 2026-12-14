@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { AccessService } from '../access/access.service';
 import {
   BadRequestException,
@@ -468,14 +469,14 @@ export class DocumentsService {
           });
         }
         await tx.auditLog.create({
-          data: {
+          data: auditWrite({
             organizationId,
             userId,
             action: 'INV_DOCUMENT_ISSUED',
             resourceType: 'InvDocument',
             resourceId: id,
             metadataJson: { number, documentType: document.documentType, grandTotal: calculation.grandTotal, stockPosted },
-          },
+          }),
         });
         return { document: issued, business, warnings };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 }),
@@ -554,7 +555,7 @@ export class DocumentsService {
         data: { status: 'VOID', voidedAt: new Date(), voidReason: reason.trim(), version: { increment: 1 } },
       });
       await tx.auditLog.create({
-        data: { organizationId, userId, action: 'INV_DOCUMENT_VOIDED', resourceType: 'InvDocument', resourceId: id, metadataJson: { reason } },
+        data: auditWrite({ organizationId, userId, action: 'INV_DOCUMENT_VOIDED', resourceType: 'InvDocument', resourceId: id, metadataJson: { reason } }),
       });
       return voided;
     });
@@ -822,7 +823,7 @@ export class DocumentsService {
       content: pdf,
     });
     await this.prisma.auditLog.create({
-      data: { organizationId, userId, action: 'INV_DOCUMENT_EMAILED', resourceType: 'InvDocument', resourceId: id, metadataJson: { to: dto.to } },
+      data: auditWrite({ organizationId, userId, action: 'INV_DOCUMENT_EMAILED', resourceType: 'InvDocument', resourceId: id, metadataJson: { to: dto.to } }),
     });
     return { sent: true };
   }

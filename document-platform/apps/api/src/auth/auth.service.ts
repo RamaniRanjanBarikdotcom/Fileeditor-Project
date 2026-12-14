@@ -664,7 +664,7 @@ export class AuthService {
           id: claim.sid, actorUserId: claim.act, targetUserId: payload.sub, organizationId: payload.orgId,
           endedAt: null, expiresAt: { gt: now },
         },
-        select: { id: true, actorUserId: true },
+        select: { id: true, actorUserId: true, expiresAt: true },
       }),
       this.prisma.user.findUnique({
         where: { id: claim.act },
@@ -685,7 +685,26 @@ export class AuthService {
       (payload.issuedAtMs ?? (payload.iat ?? 0) * 1000) < actor.tokensValidAfter.getTime()) {
       throw new AccessError('SESSION_REVOKED');
     }
-    return { sessionId: session.id, actorUserId: session.actorUserId };
+    return { sessionId: session.id, actorUserId: session.actorUserId, expiresAt: session.expiresAt };
+  }
+
+  forbidImpersonationBearer(header?: string): void {
+    const token = /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
+    if (!token) return;
+    let payload: JwtPayload;
+    try {
+      payload = this.jwtService.verify<JwtPayload>(token, { ignoreExpiration: true });
+    } catch {
+      return;
+    }
+    if (payload.imp) {
+      this.audit.enqueue({
+        category: 'DENIED', outcome: 'DENIED', statusCode: 403, action: 'access.denied',
+        userId: payload.sub, impersonatorUserId: payload.imp.act, organizationId: payload.orgId,
+        metadataJson: { code: 'IMPERSONATION_BLOCKED' },
+      });
+      throw new AccessError('IMPERSONATION_BLOCKED');
+    }
   }
 
   // ─── Private Helpers ────────────────────────────────────────

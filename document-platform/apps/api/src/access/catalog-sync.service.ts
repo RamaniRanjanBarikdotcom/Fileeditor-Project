@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ALL_PERMISSIONS, APP_MANIFESTS, MANIFEST_HASH, type PermissionKey } from '@docconv/app-registry';
@@ -128,7 +129,7 @@ export class CatalogSyncService implements OnModuleInit {
     }
     await this.writeTemplate(tx, 'PLATFORM', 'support', SUPPORT_KEYS);
     await tx.auditLog.create({
-      data: { category: 'SYSTEM', actorType: 'SYSTEM', action: 'ACCESS_CATALOG_SYNCED', metadataJson: { manifestHash: MANIFEST_HASH, added, deprecated: newlyDeprecated } },
+      data: auditWrite({ category: 'SYSTEM', actorType: 'SYSTEM', action: 'ACCESS_CATALOG_SYNCED', metadataJson: { manifestHash: MANIFEST_HASH, added, deprecated: newlyDeprecated } }),
     });
   }
 

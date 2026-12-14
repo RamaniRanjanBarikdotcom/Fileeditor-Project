@@ -111,6 +111,13 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
     errors.push('ACCESS_CACHE_TTL_SECONDS must be a positive integer.');
   }
 
+  const impersonationLimit = env.IMPERSONATION_MAX_MINUTES;
+  if (impersonationLimit !== undefined && (!/^\d+$/.test(impersonationLimit) ||
+      !Number.isSafeInteger(Number(impersonationLimit)) || Number(impersonationLimit) < 1 ||
+      Number(impersonationLimit) > Math.floor((8.64e15 - Date.now()) / 60_000))) {
+    errors.push('IMPERSONATION_MAX_MINUTES must be a positive integer within the supported date range.');
+  }
+
   // Topology-aware Trust Proxy validation
   let trustProxy: string | number | boolean = 'loopback, linklocal, uniquelocal';
   if (env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '') {

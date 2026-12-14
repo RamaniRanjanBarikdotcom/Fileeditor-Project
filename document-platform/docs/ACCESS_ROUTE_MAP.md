@@ -201,6 +201,9 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/platform/audit-logs` | permission (all) | `platform.audit.read` | `PlatformLogsController.audit` |
 | GET | `/api/v1/platform/audit-logs/export` | permission (all) | `platform.audit.export` | `PlatformLogsController.export` |
 | GET | `/api/v1/platform/feature-flags` | permission (all) | `platform.feature_flags.read` | `PlatformCatalogController.flagsSnapshot` |
+| GET | `/api/v1/platform/impersonations` | permission (all) | `platform.impersonate` | `PlatformImpersonationController.list` |
+| POST | `/api/v1/platform/impersonations` | permission (all) | `platform.impersonate` | `PlatformImpersonationController.start` |
+| POST | `/api/v1/platform/impersonations/:id/end` | permission (all) | `platform.impersonate` | `PlatformImpersonationController.end` |
 | GET | `/api/v1/platform/permissions` | permission (all) | `platform.catalog.read` | `PlatformCatalogController.permissions` |
 | PATCH | `/api/v1/platform/role-templates/:key` | permission (all) | `platform.role_templates.manage` | `PlatformStaffController.template` |
 | GET | `/api/v1/platform/roles` | permission (all) | `platform.staff.read` | `PlatformStaffController.roles` |

@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
@@ -58,7 +59,7 @@ export class BlogLogsService {
     request?: { ip?: string; userAgent?: string; resourceId?: string },
   ) {
     return this.prisma.auditLog.create({
-      data: {
+      data: auditWrite({
         organizationId,
         userId,
         action,
@@ -67,7 +68,7 @@ export class BlogLogsService {
         metadataJson: metadata as Prisma.InputJsonValue | undefined,
         ipAddress: request?.ip,
         userAgent: request?.userAgent,
-      },
+      }),
     });
   }
 }

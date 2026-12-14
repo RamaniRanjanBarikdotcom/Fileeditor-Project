@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import {
   BadRequestException,
   ConflictException,
@@ -416,14 +417,14 @@ export class BlogStudioService {
     metadataJson?: Record<string, unknown>,
   ) {
     return this.prisma.auditLog.create({
-      data: {
+      data: auditWrite({
         organizationId,
         userId,
         action,
         resourceType: 'BlogDocument',
         resourceId,
         ...(metadataJson ? { metadataJson: metadataJson as Prisma.InputJsonValue } : {}),
-      },
+      }),
     });
   }
 }

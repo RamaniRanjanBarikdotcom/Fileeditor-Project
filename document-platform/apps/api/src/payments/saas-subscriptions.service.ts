@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import {
   BadRequestException,
   ConflictException,
@@ -145,13 +146,13 @@ export class SaasSubscriptionsService {
       data: { cancelAtPeriodEnd: cancel },
     });
     await this.prisma.auditLog.create({
-      data: {
+      data: auditWrite({
         organizationId,
         userId,
         action: cancel ? 'SAAS_SUBSCRIPTION_CANCEL_REQUESTED' : 'SAAS_SUBSCRIPTION_RESUMED',
         resourceType: 'SaasSubscription',
         resourceId: subscription.id,
-      },
+      }),
     });
     return updated;
   }
@@ -330,7 +331,7 @@ export class SaasSubscriptionsService {
               input.status !== SubscriptionStatus.ACTIVE));
         if (staleEvent) {
           await tx.auditLog.create({
-            data: {
+            data: auditWrite({
               organizationId: input.organizationId,
               action: 'SAAS_SUBSCRIPTION_STALE_EVENT_IGNORED',
               resourceType: 'SaasSubscription',
@@ -341,7 +342,7 @@ export class SaasSubscriptionsService {
                 incomingStatus: input.status,
                 currentStatus: existing!.status,
               },
-            },
+            }),
           });
           return existing!;
         }
@@ -385,7 +386,7 @@ export class SaasSubscriptionsService {
           });
         }
         await tx.auditLog.create({
-          data: {
+          data: auditWrite({
             organizationId: input.organizationId,
             action: 'SAAS_SUBSCRIPTION_SYNCED',
             resourceType: 'SaasSubscription',
@@ -395,7 +396,7 @@ export class SaasSubscriptionsService {
               eventType: input.eventType,
               status: input.status,
             },
-          },
+          }),
         });
         return subscription;
       },
@@ -443,14 +444,14 @@ export class SaasSubscriptionsService {
         },
       });
       await tx.auditLog.create({
-        data: {
+        data: auditWrite({
           organizationId,
           userId,
           action: 'SAAS_CHECKOUT_CREATED',
           resourceType: 'SaasSubscription',
           resourceId: subscription.id,
           metadataJson: { provider, currency },
-        },
+        }),
       });
     });
   }

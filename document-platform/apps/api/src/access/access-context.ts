@@ -6,7 +6,7 @@ export interface AccessContext {
   isSuperAdmin: boolean;
   actorType?: 'SYSTEM';
   apiKeysEnabled?: boolean;
-  impersonation?: { sessionId: string; actorUserId: string };
+  impersonation?: { sessionId: string; actorUserId: string; expiresAt?: Date };
   tenantStatus?: TenantStatus;
   membershipId?: string;
   memberStatus?: MemberStatus;

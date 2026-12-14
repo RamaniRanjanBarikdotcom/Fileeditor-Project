@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   Prisma,
@@ -146,14 +147,14 @@ export class BlogUsageService {
             },
           });
           await tx.auditLog.create({
-            data: {
+            data: auditWrite({
               organizationId,
               userId,
               action: 'BLOG_GENERATION_QUEUED',
               resourceType: 'BlogGenerationJob',
               resourceId: job.id,
               metadataJson: { estimatedCredits },
-            },
+            }),
           });
           await tx.outboxEvent.create({
             data: {

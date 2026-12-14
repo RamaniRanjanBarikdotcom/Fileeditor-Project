@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { AccessService } from '../access/access.service';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -57,7 +58,7 @@ export class BusinessesService {
         });
       }
       await tx.auditLog.create({
-        data: { organizationId, userId, action: 'INV_BUSINESS_CREATED', resourceType: 'InvBusiness', resourceId: business.id },
+        data: auditWrite({ organizationId, userId, action: 'INV_BUSINESS_CREATED', resourceType: 'InvBusiness', resourceId: business.id }),
       });
       return business;
     });

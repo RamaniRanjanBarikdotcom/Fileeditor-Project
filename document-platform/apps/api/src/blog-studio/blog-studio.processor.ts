@@ -1,3 +1,4 @@
+import { auditWrite } from '../audit/audit-request';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import {
@@ -204,14 +205,14 @@ export class BlogStudioProcessor extends WorkerHost {
           },
         });
         await tx.auditLog.create({
-          data: {
+          data: auditWrite({
             organizationId: record.organizationId,
             userId: record.userId,
             action: 'BLOG_GENERATION_COMPLETED',
             resourceType: 'BlogDocument',
             resourceId: document.id,
             metadataJson: { jobId: record.id },
-          },
+          }),
         });
         await this.usage.settle(record.id, result.usage, result.model, tx);
         return document;
