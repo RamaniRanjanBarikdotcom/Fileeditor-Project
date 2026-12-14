@@ -40,7 +40,7 @@ Requirements come from [the access plan](MULTI_TENANT_ACCESS_PLAN.md). The [exec
 | ACC-601 | Audit retention job. | 18 | ACC-601 | `audit-retention.service.ts`, forward migration, `.env.example` and Compose | PostgreSQL retention and expiry 2/2; fresh/adopted migration fixture; full suite 262/262 | VERIFIED |
 | ACC-602 | RLS spike (section 13.3) and written decision. | 18 | ACC-602 | `scoped-prisma.ts`, `rls-spike.e2e.test.cjs`, `ACCESS_RLS_DECISION.md` | Three-table PostgreSQL pilot 1/1, p95 added 0.290 ms, workspace 262/262 | VERIFIED |
 | ACC-603 | RLS rollout per the decision; database roles; Compose, env and README updates. | 18 | ACC-603 | `scoped-prisma.ts`, `database-roles.mjs`, M3, `rls-rollout.e2e.test.cjs` | RLS SQL and role proof 2/2; queue-disabled 1/1; full-policy HTTP 74/74; workspace 262/262 | VERIFIED |
-| ACC-604 | Performance benchmark (section 7.5). | 18 | ACC-604 | — | — | PLANNED |
+| ACC-604 | Performance benchmark (section 7.5). | 18 | ACC-604 | `access-benchmark.test.cjs`, `access-performance.e2e.test.cjs` | Synthetic grants p95 2.971 ms; warm p95 0.000334 ms; cold RLS p95 2.712 ms; full 264/264 | VERIFIED |
 | ACC-701 | Remove the legacy items listed at the end of section 16, each with its own migration. | 18 | ACC-701 | — | — | PLANNED |
 | ACC-702 | README, `.env.example`, ledger and route map updated. | 18 | ACC-702 | — | — | PLANNED |
 | ACC-801 | Write `docs/ADDING_AN_APP.md` from section 17. | 18 | ACC-801 | — | — | PLANNED |

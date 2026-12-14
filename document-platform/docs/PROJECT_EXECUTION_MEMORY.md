@@ -2215,5 +2215,19 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata). The native pilot passed 51/51 live
 
 - M3 forces tenant policies on all 53 tables with direct organization IDs, excluding the audit table. System-role reads are separated from mutations. The API authenticates with `docconv_app`, the worker uses its restricted trusted role, and migration and reference-data tasks use the owner. Audit retention executes through its bounded database function.
 - Signed workspace selection, explicit cross-workspace account lookups, authorized platform routes, anonymous tools and trusted background jobs supply scoped settings. The rollout proof exposed a lazy Prisma promise escaping its scope. The scope now awaits the operation before exiting, so matching requests can read their own rows while a context-free query returns none.
-- `corepack pnpm lint`, typecheck, production build, affected API tests (144/144), tiny Compose validation, full tests (262/262), and fresh/adopted/legacy migrations passed. The pilot reran at 0.266 ms p95 added overhead with a positive result assertion for every timed query.
+- `corepack pnpm lint`, typecheck, production build, affected API tests (144/144), Compose configuration validation, full tests (262/262), and fresh/adopted/legacy migrations passed. The pilot reran at 0.266 ms p95 added overhead with a positive result assertion for every timed query.
 - Child tables without organization IDs remain subject to their application parent-resource checks. The reviewed list is in `docs/ACCESS_RLS_DECISION.md`. The hosted Phase 6 workflow uses the restricted API and worker credentials.
+
+### ACC-604 — Benchmark permission evaluation and cold resolution
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 6, plan §§7.5, 18, and 19.5.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Effective permissions now use the union of role keys and one pass over the ceiling. Member DENY still wins, system owner and administrator bundles keep their semantics, and unknown or deprecated keys cannot enter the result.
+- Synthetic 200-role × 300-permission p95 dropped from 41.136 ms to 2.971 ms. Warm permission check p95 was 0.000334 ms. `corepack pnpm test:access:performance` resolved 100 uncached requests against PostgreSQL with the restricted login and forced RLS at 2.712 ms p95, below the 25 ms target.
+- Lint, typecheck and build passed, API tests passed 146/146, and full tests passed 264/264.
+
+### Phase 6 acceptance
+
+Status: `VERIFIED` on the native isolated stack (2026-12-14 Asia/Kolkata). The three-table pilot passed 51/51 live contracts before M3. With full forced RLS, 74/74 live contracts, 2/2 role and isolation checks, and 1/1 queue-disabled startup passed. The native storage fixture has no conversion worker, so complete conversion regression and the Redis-enabled stack are verified by the Phase 6 hosted workflow. The measured RLS query overhead was 0.266 ms at p95.

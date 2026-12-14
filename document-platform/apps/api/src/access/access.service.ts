@@ -57,12 +57,21 @@ export function tenantGrants(
   ceiling: ReadonlySet<string>, roles: readonly RoleGrant[], overrides: readonly PermissionOverride[],
 ): Set<string> {
   const effects = new Map(overrides.map(({ permissionKey, effect }) => [permissionKey, effect]));
+  const ownerBundle = roles.some(({ bundle }) => bundle === 'ALL_IN_CEILING');
+  const administratorBundle = roles.some(({ bundle }) => bundle === 'ALL_GRANTABLE_IN_CEILING');
+  const explicitPermissions = new Set<string>();
+  if (!ownerBundle && !administratorBundle) {
+    for (const { permissionKeys } of roles) {
+      for (const key of permissionKeys) explicitPermissions.add(key);
+    }
+  }
   const granted = new Set<string>();
   for (const key of ceiling) {
     const effect = effects.get(key);
-    if (effect === 'DENY') continue;
-    if ((effect === 'ALLOW' && ALL_PERMISSIONS.get(key)?.grantable !== false) ||
-      roles.some((role) => roleContains(role, key))) {
+    const permission = ALL_PERMISSIONS.get(key);
+    if (effect === 'DENY' || !permission || permission.deprecated) continue;
+    if (ownerBundle || (permission.grantable !== false &&
+      (administratorBundle || effect === 'ALLOW' || explicitPermissions.has(key)))) {
       granted.add(key);
     }
   }
