@@ -17,6 +17,7 @@ import { PrismaService } from '../common/prisma.service';
 import { StripeService } from './stripe.service';
 import { AccessService } from '../access/access.service';
 import { RequestContext } from '../access/request-context';
+import { lockTenant, TenantAppsService } from '../access/tenant-apps.service';
 import { RazorpayService } from './razorpay.service';
 
 export const BLOG_STUDIO_ADDON_SLUG = 'blog-studio-addon';
@@ -29,6 +30,7 @@ export class SaasSubscriptionsService {
     private readonly razorpay: RazorpayService,
     private readonly config: ConfigService,
     private readonly access: AccessService,
+    private readonly apps: TenantAppsService,
   ) {}
 
   async createBlogStudioCheckout(
@@ -301,6 +303,7 @@ export class SaasSubscriptionsService {
   }) {
     return this.prisma.$transaction(
       async (tx) => {
+        await lockTenant(tx, input.organizationId);
         // Providers do not guarantee webhook ordering. Ignore events that
         // would move a record backwards:
         //  - a canceled provider subscription is terminal and is never
@@ -373,6 +376,14 @@ export class SaasSubscriptionsService {
             planId: input.planId,
           },
         });
+        const appChanged = await this.apps.syncSaasPlan(tx, subscription);
+        const entitlementChanged = existing?.status !== subscription.status || existing?.planId !== subscription.planId ||
+          existing?.currentPeriodEnd.getTime() !== subscription.currentPeriodEnd.getTime();
+        if (entitlementChanged && !appChanged) {
+          await tx.organization.update({
+            where: { id: input.organizationId }, data: { accessVersion: { increment: 1 } },
+          });
+        }
         await tx.auditLog.create({
           data: {
             organizationId: input.organizationId,
@@ -403,6 +414,11 @@ export class SaasSubscriptionsService {
     planId?: string,
   ) {
     await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, organizationId);
+      const previous = await tx.saasSubscription.findUnique({
+        where: { organizationId_productId: { organizationId, productId } },
+      });
+      if (previous) await this.apps.syncSaasPlan(tx, previous);
       const subscription = await tx.saasSubscription.upsert({
         where: { organizationId_productId: { organizationId, productId } },
         update: {

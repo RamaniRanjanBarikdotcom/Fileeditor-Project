@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccessContext } from '../access/access-context';
 import { AccessService, liveGrant, tenantGrants } from '../access/access.service';
 import { AccessError } from '../access/errors';
+import { lockTenant } from '../access/tenant-apps.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import {
@@ -59,7 +60,7 @@ export class GrantService {
   ) {}
 
   async lockTenant(tx: Tx, organizationId: string): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(2231, hashtext(${organizationId}))`;
+    await lockTenant(tx, organizationId);
   }
 
   private transaction<T>(

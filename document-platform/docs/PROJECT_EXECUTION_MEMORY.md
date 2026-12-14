@@ -2083,3 +2083,13 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 - The next tenant request after suspension returns `TENANT_SUSPENDED`, including when a super admin has entered the tenant. Account, platform recovery, and billing routes remain accessible. The first live run uncovered a legacy membership check in billing. The service now recognizes a matching signed super-admin scope, and the same assertion passed.
 - `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. The generated route map includes 261 handlers.
 - `corepack pnpm --filter @docconv/api exec node --test test/platform.e2e.test.cjs test/access-control.e2e.test.cjs test/background-access.e2e.test.cjs` passed 15/15 with zero skips on loopback. It proves support read-only access, P4 and P5, app disable and restore without grant loss, suspension with readable billing and deferred recurring invoices, and HTTP 429 on platform writes.
+
+### ACC-402 — Synchronize paid SaaS plans and workspace apps
+
+Status: `IN_PROGRESS` (2026-12-14 Asia/Kolkata). Phase 4, plan §§7.2, 10.7, 18, and 19.
+
+Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
+
+- Provider subscription changes share the tenant write lock with manual app changes. Active subscriptions enable matching apps. Manual enable and disable decisions take precedence. Cancellation, unpaid status, and expiry release plan-managed apps, returning products with an explicitly configured free plan to their default apps. Past-due subscriptions retain their app access until the paid period ends. Existing plan-feature evaluation remains in the SaaS entitlement service.
+- The expiry job reconciles subscriptions that end without another webhook. App changes write transactional ACCESS audits and bump tenant versions. Subscription changes that affect cached entitlements also bump the tenant version when the app row stays the same.
+- `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build` passed. `corepack pnpm --filter @docconv/api test` passed 144/144 and `corepack pnpm test` passed 253/253. `corepack pnpm --filter @docconv/api exec node --test test/saas-app-sync.e2e.test.cjs test/access-expiry.e2e.test.cjs` passed 3/3 on isolated PostgreSQL with synthetic Stripe and Razorpay events.

@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 import { apiLogger } from '@docconv/logging';
 import type { Prisma } from '@prisma/client';
 import { RequestContext } from '../access/request-context';
+import { TenantAppsService } from '../access/tenant-apps.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { GrantService } from './grant.service';
@@ -29,6 +30,7 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly grants: GrantService,
     private readonly audit: AuditService,
+    private readonly tenantApps: TenantAppsService,
     @Optional() @InjectQueue(ACCESS_EXPIRY_QUEUE) private readonly queue?: Queue,
   ) {}
 
@@ -54,10 +56,10 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
       const [lock] = await tx.$queryRaw<{ acquired: boolean }[]>`
         SELECT pg_try_advisory_xact_lock(hashtext('tenant-grant-expiry')) AS acquired
       `;
-      const counts = { roles: 0, overrides: 0, platform: 0, impersonations: 0, apps: 0 };
+      const counts = { roles: 0, overrides: 0, platform: 0, impersonations: 0, apps: 0, plans: 0 };
       if (!lock?.acquired) return { skipped: true, ...counts };
 
-      const [roles, overrides, platform, impersonations, apps] = await Promise.all([
+      const [roles, overrides, platform, impersonations, apps, plans] = await Promise.all([
         tx.memberRole.findMany({
           where: { expiresAt: { lte: now } },
           include: { membership: { select: { organizationId: true, userId: true } } },
@@ -75,13 +77,16 @@ export class AccessExpiryService implements OnModuleInit, OnModuleDestroy {
           where: { expiresAt: { lte: now }, endedAt: null }, orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }], take: BATCH,
         }),
         this.expiredApps(tx, now),
+        this.tenantApps.expiredPlanIds(tx, now, BATCH),
       ]);
       const candidateTenants = new Set([
         ...roles.map(({ membership }) => membership.organizationId),
         ...overrides.map(({ membership }) => membership.organizationId),
         ...apps.map(({ organizationId }) => organizationId),
+        ...plans.map(({ organizationId }) => organizationId),
       ]);
       for (const organizationId of [...candidateTenants].sort()) await this.grants.lockTenant(tx, organizationId);
+      counts.plans = await this.tenantApps.syncExpiredPlans(tx, now, BATCH, plans);
 
       const tenantActors = new Map<string, Set<string>>();
       const remember = (organizationId: string, userId: string) => {

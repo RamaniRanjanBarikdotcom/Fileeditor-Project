@@ -131,6 +131,8 @@ function subscriptionHarness(existing) {
   const upserts = [];
   const audits = [];
   const tx = {
+    $executeRaw: async () => 0,
+    organization: { update: async () => ({}) },
     saasSubscription: {
       findUnique: async () => existing,
       upsert: async (input) => {
@@ -142,7 +144,7 @@ function subscriptionHarness(existing) {
   };
   const prisma = { $transaction: async (callback) => callback(tx) };
   return {
-    service: new SaasSubscriptionsService(prisma, {}, {}, {}),
+    service: new SaasSubscriptionsService(prisma, {}, {}, {}, {}, { syncSaasPlan: async () => false }),
     upserts,
     audits,
   };

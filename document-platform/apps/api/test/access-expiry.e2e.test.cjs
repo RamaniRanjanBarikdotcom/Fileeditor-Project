@@ -21,8 +21,9 @@ const access = new AccessService(prisma,
   new AccessCacheService({ isEnabled: () => false }, config));
 const audit = new AuditService(prisma);
 const grants = new GrantService(prisma, access, audit, config);
-const provision = new TenantProvisioningService(new TenantAppsService(), audit);
-const expiry = new AccessExpiryService(prisma, grants, audit);
+const appsService = new TenantAppsService(audit);
+const provision = new TenantProvisioningService(appsService, audit);
+const expiry = new AccessExpiryService(prisma, grants, audit, appsService);
 
 after(() => prisma.$disconnect());
 
