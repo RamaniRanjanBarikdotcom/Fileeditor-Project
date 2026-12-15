@@ -35,6 +35,7 @@ import { FeatureFlagsGuard } from './feature-flags/feature-flags.guard';
 import { BlogStudioModule } from './blog-studio/blog-studio.module';
 import { SaasPlansModule } from './saas-plans/saas-plans.module';
 import { InvoicingModule } from './invoicing/invoicing.module';
+import { NotesModule } from './notes/notes.module';
 
 const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
 
@@ -107,6 +108,7 @@ const redisQueuesEnabled = process.env.REDIS_ENABLED !== 'false';
     BlogStudioModule,
     SaasPlansModule,
     InvoicingModule,
+    NotesModule,
   ],
   providers: [
     {

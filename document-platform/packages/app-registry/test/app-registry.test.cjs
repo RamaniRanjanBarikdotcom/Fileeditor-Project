@@ -19,7 +19,7 @@ function catalogSection() {
 
 test('manifests have unique app and permission keys and meaningful descriptions', () => {
   assert.deepEqual(APP_MANIFESTS.map((app) => app.key), [
-    'platform', 'core', 'tools', 'blog', 'invoice', 'inventory', 'assistant', 'store',
+    'platform', 'core', 'tools', 'blog', 'invoice', 'inventory', 'assistant', 'store', 'notes',
   ]);
   const permissions = APP_MANIFESTS.flatMap((app) => app.permissions);
   assert.equal(new Set(permissions.map(({ key }) => key)).size, permissions.length);
@@ -41,7 +41,15 @@ test('the catalog contains exactly the documented and generated permission keys'
     .filter((key) => key !== 'tools.run.<slug>');
   const generated = Object.values(TOOL_REGISTRY).map((tool) => `tools.run.${tool.slug}`);
   assert.equal(generated.length, Object.keys(TOOL_REGISTRY).length);
-  assert.deepEqual(new Set(PERMISSION_KEYS), new Set([...documented, ...generated]));
+  // Apps added after the initial catalog (plan §17, e.g. the ACC-802 notes app) are
+  // not in §5.3; the initial apps must still match the documented table exactly.
+  const initialApps = new Set(['platform', 'core', 'tools', 'blog', 'invoice', 'inventory', 'assistant', 'store']);
+  const initialKeys = APP_MANIFESTS.filter((app) => initialApps.has(app.key))
+    .flatMap((app) => app.permissions.map(({ key }) => key));
+  assert.deepEqual(new Set(initialKeys), new Set([...documented, ...generated]));
+  for (const app of APP_MANIFESTS.filter(({ key }) => !initialApps.has(key))) {
+    for (const { key } of app.permissions) assert.ok(key.startsWith(`${app.key}.`), `${key} is namespaced by its app`);
+  }
   const twoPartKeys = PERMISSION_KEYS.filter((key) => key.split('.').length === 2);
   assert.deepEqual(new Set(twoPartKeys), new Set([
     'tenant.delete', 'blog.generate', 'blog.publish', 'platform.impersonate',

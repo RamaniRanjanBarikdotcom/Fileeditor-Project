@@ -25,6 +25,7 @@ export interface FeatureFlags {
   invoicing: boolean;
   inventory: boolean;
   invoicingCheckout: boolean;
+  notesDemo: boolean;
 }
 
 @Injectable()
@@ -74,6 +75,8 @@ export class FeatureFlagsService {
       invoicing,
       inventory: invoicing && this.parseFlag('FEATURE_INVENTORY', development),
       invoicingCheckout: invoicing && this.parseFlag('FEATURE_INVOICING_CHECKOUT', false),
+      // Team Notes is the internal ACC-802 proof app: development only, never served in production.
+      notesDemo: development && this.parseFlag('FEATURE_NOTES_DEMO', true),
     };
   }
 

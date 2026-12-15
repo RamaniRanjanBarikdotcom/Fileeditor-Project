@@ -451,6 +451,7 @@ model Organization {
   invItems                InvItem[]
   invDocuments            InvDocument[]
   invWarehouses           InvWarehouse[]
+  notes                   Note[]
   invRecurringProfiles    InvRecurringProfile[]
 
   status          TenantStatus               @default(ACTIVE)
@@ -2463,4 +2464,20 @@ model ImpersonationSession {
   @@index([targetUserId, startedAt])
   @@index([organizationId, startedAt])
   @@map("impersonation_sessions")
+}
+
+/// Team Notes proof app (ACC-802): one shared note per row inside a workspace.
+model Note {
+  id              String   @id @default(uuid())
+  organizationId  String   @map("organization_id")
+  createdByUserId String   @map("created_by_user_id")
+  title           String   @db.VarChar(160)
+  body            String   @default("")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, updatedAt(sort: Desc)])
+  @@map("notes")
 }

@@ -25,3 +25,13 @@ test('menu highlighting selects the most specific path', () => {
   assert.equal(activeNavigationItem(items, '/app/settings'), '/app/settings');
   assert.equal(activeNavigationItem(items, '/app/other'), undefined);
 });
+
+test('a newly registered app gets its menu from the manifest alone (ACC-802 Team Notes)', () => {
+  const label = 'Team Notes';
+  const withNotes = { ...member, apps: [...apps, { key: 'notes' }], permissions: [...member.permissions, 'notes.notes.read'] };
+  assert.ok(visibleNavigation(withNotes, 'app', { notesDemo: true }).some((item) => item.label === label && item.href === '/app/notes'));
+  assert.ok(!visibleNavigation(withNotes, 'app', { notesDemo: false }).some((item) => item.label === label));
+  assert.ok(!visibleNavigation({ ...withNotes, apps }, 'app', { notesDemo: true }).some((item) => item.label === label));
+  assert.ok(!visibleNavigation({ ...withNotes, permissions: member.permissions }, 'app', { notesDemo: true })
+    .some((item) => item.label === label));
+});

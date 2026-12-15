@@ -193,6 +193,11 @@ Generated from Nest controller metadata by `apps/api/test/access-route-coverage.
 | GET | `/api/v1/me/access` | authenticated | — | `MeController.getAccess` |
 | GET | `/api/v1/me/activity` | authenticated | — | `MeController.activity` |
 | GET | `/api/v1/me/tenants` | authenticated | — | `MeController.listTenants` |
+| GET | `/api/v1/notes` | permission (all) | `notes.notes.read` | `NotesController.list` |
+| POST | `/api/v1/notes` | permission (all) | `notes.notes.manage` | `NotesController.create` |
+| DELETE | `/api/v1/notes/:id` | permission (all) | `notes.notes.delete` | `NotesController.remove` |
+| GET | `/api/v1/notes/:id` | permission (all) | `notes.notes.read` | `NotesController.get` |
+| PATCH | `/api/v1/notes/:id` | permission (all) | `notes.notes.manage` | `NotesController.update` |
 | GET | `/api/v1/orders` | permission (all) | `store.orders.read` | `OrdersController.getMyOrders` |
 | GET | `/api/v1/orders/:id` | permission (all) | `store.orders.read` | `OrdersController.getOrder` |
 | POST | `/api/v1/orders/checkout` | permission (all) | `store.orders.read`, `store.cart.use` | `OrdersController.createCheckout` |

@@ -5,6 +5,7 @@ import { blogApp } from './apps/blog';
 import { coreApp } from './apps/core';
 import { inventoryApp } from './apps/inventory';
 import { invoiceApp } from './apps/invoice';
+import { notesApp } from './apps/notes';
 import { platformApp } from './apps/platform';
 import { storeApp } from './apps/store';
 import { toolsApp } from './apps/tools';
@@ -13,7 +14,7 @@ import type { AppManifest, PermissionDefinition } from './types';
 export type { AppManifest, NavItem, PermissionDefinition, PermissionScope, TemplateRole } from './types';
 
 const manifests = [
-  platformApp, coreApp, toolsApp, blogApp, invoiceApp, inventoryApp, assistantApp, storeApp,
+  platformApp, coreApp, toolsApp, blogApp, invoiceApp, inventoryApp, assistantApp, storeApp, notesApp,
 ] as const satisfies readonly AppManifest[];
 
 export const APP_MANIFESTS: readonly AppManifest[] = manifests;

@@ -2269,3 +2269,21 @@ Status: `VERIFIED` (2026-12-14 Asia/Kolkata).
 
 - `docs/ADDING_AN_APP.md` reproduces the eight plan steps and the complete example manifest. It includes the registry export, default-off enablement, route-map generation and exact test commands.
 - Lint, typecheck, build, the registry tests (5/5) and the full workspace tests (265/265) passed. The Phase 8 proof app exercises the guide in ACC-802.
+
+### ACC-802 — Prove the app framework with Team Notes
+
+Status: `IN_PROGRESS` (2026-12-15 Asia/Kolkata). Phase 8, plan §§17–18. No product owner choice is recorded, so the proof uses the plan fallback: a minimal internal demo app (`notes`, Team Notes) behind the development-only `FEATURE_NOTES_DEMO` flag, built only from `docs/ADDING_AN_APP.md`.
+
+Status: `VERIFIED` (2026-12-15 Asia/Kolkata).
+
+- Built only from the eight `docs/ADDING_AN_APP.md` steps: `packages/app-registry/src/apps/notes.ts` (three keys, `notes.notes.delete` HIGH, `defaultEnabled: false`, manifest navigation), the `notesDemo` flag (`development && FEATURE_NOTES_DEMO`, so never served in production), `apps/api/src/notes/` with a decorator on every route and organization-scoped queries, the forward-only `20261215090000_notes_demo_app` migration with its tenant RLS policy in an adoption block, `apps/web/src/app/app/notes/page.tsx`, and the regenerated route map (+5 routes). Nothing under `apps/api/src/access/`, the guards, or the tenant and platform administration screens changed. Default privileges cover the new table for `docconv_app`.
+- The app-registry catalog test now compares §5.3 against the eight initial apps only and requires later apps to namespace their keys. The app list assertion includes `notes`.
+- `corepack pnpm lint`, `typecheck`, `build` and `test` (265 pass, 2 skipped, 0 fail) passed. `corepack pnpm test:migrations` passed fresh, adopted and legacy paths with the new migration.
+- Isolated stack (PostgreSQL 16 on 127.0.0.1:55432, Redis 7, API from `dist` on port 4301, enforce mode). The local Docker stack belonged to another checkout, so it was not used. `node --test test/notes-app.e2e.test.cjs` passed 6/6: catalog sync registers the app off by default, the platform admin enables it, member and viewer template defaults apply, a custom role delegates the HIGH-risk delete, another tenant gets 404 on every id route, ACTIVITY and DENIED audit rows are written and readable through `/tenant/audit-logs`, and disabling the app returns `APP_DISABLED` on the next request while re-enabling restores data and grants. The web navigation test proves the menu entry follows app, permission and flag.
+- With `RLS_ENABLED=true` and the API on `docconv_app`: `test:rls` 2/2 (all organization-id tables including `notes` forced), `test:access:performance` 1/1, notes and HIGH-risk suites 8/8. A context-free `SELECT count(*) FROM notes` as `docconv_app` returned 0 while the owner saw 6 rows.
+- Regression on the same stack: api-contracts 18, blog-studio 8, invoicing 13, me-access 8, access-enforcement 7, audit 1, audit-retention 1, grant-service 6, access-control 6, invites 6, tenant-switch 4, background-access 3, access-expiry 1, platform 12, saas-app-sync 2, all passing. `pdf-tools.e2e` needs the conversion worker and object storage, which this stack lacks, and stays with the hosted gate.
+- Not verified here: a real-browser check of `/app/notes`. The production web build compiled the page.
+
+### Phase 8 acceptance
+
+Status: `IMPLEMENTED` (2026-12-15 Asia/Kolkata). The proof app works end to end through menus, permissions, roles, audit and tenant enable/disable without changing the access core (evidence under ACC-802). The hosted gate on the pushed branch is the remaining acceptance step.

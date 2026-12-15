@@ -27,6 +27,7 @@ export type PublicFeatureFlags = {
   invoicing: boolean;
   inventory: boolean;
   invoicingCheckout: boolean;
+  notesDemo: boolean;
 };
 
 const SAFE_DEFAULTS: PublicFeatureFlags = {
@@ -53,6 +54,7 @@ const SAFE_DEFAULTS: PublicFeatureFlags = {
   invoicing: false,
   inventory: false,
   invoicingCheckout: false,
+  notesDemo: false,
 };
 
 export function useFeatureFlags(): PublicFeatureFlags {
