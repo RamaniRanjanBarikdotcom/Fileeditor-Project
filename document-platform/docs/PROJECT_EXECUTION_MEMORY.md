@@ -2287,3 +2287,13 @@ Status: `VERIFIED` (2026-12-15 Asia/Kolkata).
 ### Phase 8 acceptance
 
 Status: `IMPLEMENTED` (2026-12-15 Asia/Kolkata). The proof app works end to end through menus, permissions, roles, audit and tenant enable/disable without changing the access core (evidence under ACC-802). The hosted gate on the pushed branch is the remaining acceptance step.
+
+### Final verification — security checklist and definition of done
+
+Status: `IN_PROGRESS` (2026-12-15 Asia/Kolkata). Plan §§20 and 23.
+
+- SEC-05 `VERIFIED`: `test/super-admin-flag.test.cjs` (2/2, in `corepack pnpm test`) scans all API sources for Prisma payload, raw SQL and DTO writes of the flag and found none. The scanner flags a seeded sample of each kind. `test/access-high-risk.e2e.test.cjs` proves that registration, profile, tenant rename and staff role bodies carrying the flag return 400 and leave it false.
+- SEC-06 `VERIFIED`: the same e2e file reads every HIGH-risk route from the committed route map. A member with no roles gets 403 `PERMISSION_DENIED` naming the key, while the owner or super admin passes the guard. 2/2 passed with default flags (four Blog Studio subscription routes return the feature 404 to every caller) and 2/2 with `FEATURE_BLOG_STUDIO_CHECKOUT=true`, covering all 55 routes. `platform.billing.manage` and `tenant.api_keys.manage` have no HTTP route yet.
+- SEC-07 and DOD-03 `VERIFIED` from existing tests rerun on the isolated stack: unit T1–T7 and T9, e2e T8 and P1, P2, P4, P5 (grant-service 6/6, platform 12/12, access-control 6/6).
+- DOD-01, DOD-06 and DOD-07 `VERIFIED` (route coverage 2/2 with no unexpected map difference, every ACC entry verified, ACC-802 built from the guide alone).
+- Open: DOD-02 (browser flows, last verified in Phase 5, not rerun), DOD-05 (hosted gate for the Phase 8 branch), and SEC-13 / RELEASE-MFA (TOTP), which plan §20 tracks as its own release task. Production platform console access stays gated until it is done.
