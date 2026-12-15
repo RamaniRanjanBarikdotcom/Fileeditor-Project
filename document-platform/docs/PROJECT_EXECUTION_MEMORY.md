@@ -2297,3 +2297,6 @@ Status: `IN_PROGRESS` (2026-12-15 Asia/Kolkata). Plan §§20 and 23.
 - SEC-07 and DOD-03 `VERIFIED` from existing tests rerun on the isolated stack: unit T1–T7 and T9, e2e T8 and P1, P2, P4, P5 (grant-service 6/6, platform 12/12, access-control 6/6).
 - DOD-01, DOD-06 and DOD-07 `VERIFIED` (route coverage 2/2 with no unexpected map difference, every ACC entry verified, ACC-802 built from the guide alone).
 - Open: DOD-02 (browser flows, last verified in Phase 5, not rerun), DOD-05 (hosted gate for the Phase 8 branch), and SEC-13 / RELEASE-MFA (TOTP), which plan §20 tracks as its own release task. Production platform console access stays gated until it is done.
+
+Status: `VERIFIED` for Phase 8 and DOD-05 (2026-12-15 Asia/Kolkata). The root workflow passed on `074f3e4` for both the [push run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49445932596) and the [PR #1 run](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49445935633): static checks, unit tests, build, fresh and adopted migrations, live contracts including the notes and HIGH-risk suites, conversions, memory, the restricted-role RLS step and both smoke tests. Remaining open items: DOD-02 browser rerun and SEC-13 / RELEASE-MFA.
+
