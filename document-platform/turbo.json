@@ -17,7 +17,9 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "env": ["WORKER_REQUIRE_NATIVE_TOOLS"],
+      "passThroughEnv": ["PDF_FIXED_DOCX_PYTHON", "PDF_OPS_PYTHON", "PDF2DOCX_PYTHON", "PDF2DOCX_BIN"]
     },
     "test:integration": {
       "dependsOn": ["^build"],

@@ -17,6 +17,7 @@
     "test:integration": "corepack pnpm -r --if-present run test:integration",
     "test:migrations": "node scripts/test-migrations.mjs",
     "test:memory:e2e": "corepack pnpm --filter @docconv/api run test:memory:e2e",
+    "test:scraper:db": "corepack pnpm --filter @docconv/api run test:scraper:db",
     "test:live:e2e": "corepack pnpm test:integration && corepack pnpm test:baseline && corepack pnpm test:memory:e2e && corepack pnpm --filter @docconv/api run test:queue-disabled:e2e",
     "test:fixtures": "node tests/scripts/generate-fixtures.js",
     "test:baseline": "node --test tests/conversion/*.test.js",

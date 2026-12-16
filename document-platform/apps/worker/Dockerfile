@@ -18,11 +18,16 @@ RUN apt-get update \
       libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw \
       fontconfig fonts-dejavu-core fonts-liberation2 fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && fc-cache -f \
-    && python3 -m venv /opt/pdf2docx \
-    && /opt/pdf2docx/bin/pip install --no-cache-dir pdf2docx==0.5.13 \
-    && ln -s /opt/pdf2docx/bin/pdf2docx /usr/local/bin/pdf2docx \
     && rm -rf /var/lib/apt/lists/* \
     && corepack enable
+
+# Pinned Python environment for the PDF scripts and the pdf2docx CLI.
+COPY apps/worker/requirements-pdf2docx.txt /tmp/requirements-pdf2docx.txt
+RUN python3 -m venv /opt/pdf2docx \
+    && /opt/pdf2docx/bin/pip install --no-cache-dir -r /tmp/requirements-pdf2docx.txt \
+    && /opt/pdf2docx/bin/python -c "import pymupdf, docx, pdf2docx" \
+    && ln -s /opt/pdf2docx/bin/pdf2docx /usr/local/bin/pdf2docx \
+    && rm /tmp/requirements-pdf2docx.txt
 
 # Embedded data keeps the DOCX writer usable with Pandoc's I/O sandbox.
 # Keep the pinned binary's Alpine runtime separate from Debian's libraries.

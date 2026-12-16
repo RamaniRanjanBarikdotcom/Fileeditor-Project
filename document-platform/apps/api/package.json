@@ -14,6 +14,7 @@
     "test:integration": "node --test test/api-contracts.test.cjs test/blog-studio.e2e.test.cjs test/pdf-tools.e2e.test.cjs test/invoicing.e2e.test.cjs",
     "test:memory:e2e": "node --test test/ai-memory.e2e.test.cjs",
     "test:queue-disabled:e2e": "node --test test/queue-disabled.e2e.test.cjs",
+    "test:scraper:db": "node --test test/scraper-fixture.db.cjs",
     "test:e2e": "sh ../../scripts/smoke-conversion.sh",
     "clean": "rm -rf dist",
     "release:publish": "ts-node --transpile-only prisma/publish-release.ts"

@@ -1,0 +1,26 @@
+# Python environment for the worker's PDF scripts (scripts/pdf_to_fixed_docx.py,
+# scripts/pdf_ops.py) and the pdf2docx CLI. Requires Python >= 3.10.
+# Resolved for pdf2docx==0.5.13 on Python 3.11 (Debian bookworm, the worker image)
+# and verified on Python 3.12 (CI). To refresh: install pdf2docx==<version> in a
+# clean python:3.11-slim-bookworm container, run `pip freeze`, replace the pins
+# below, then rerun the worker tests with WORKER_REQUIRE_NATIVE_TOOLS=1.
+fire==0.7.1
+flatbuffers==26.12.11
+fonttools==4.69.1
+lxml==6.2.1
+networkx==3.6.1
+numpy==2.4.6
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pdf2docx==0.5.13
+protobuf==7.37.0
+psutil==7.2.2
+pymupdf==2.2
+pymupdf4llm==2.2
+pymupdf_layout==2.2
+python-docx==1.2.0
+PyYAML==6.0.5
+tabulate==0.10.0
+termcolor==3.4.0
+typing_extensions==4.16.0

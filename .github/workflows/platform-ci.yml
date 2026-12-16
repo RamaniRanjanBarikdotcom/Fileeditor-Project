@@ -60,10 +60,92 @@ jobs:
           pnpm lint
           node --test tests/platform-schemas.test.mjs tests/product-databases.test.mjs tests/queue-configuration.test.mjs tests/worker-queue-selection.test.mjs tests/ci-container-matrix.test.mjs
           git diff --check "$BASE_REF"...HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install worker PDF tools (Poppler and the pinned pdf2docx environment)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python -m venv "$RUNNER_TEMP/pdf2docx"
+          "$RUNNER_TEMP/pdf2docx/bin/pip" install --no-cache-dir -r apps/worker/requirements-pdf2docx.txt
+          "$RUNNER_TEMP/pdf2docx/bin/python" -c "import pymupdf, docx, pdf2docx"
+          pdftoppm -v
       - name: Check affected apps and packages
         env:
           BASE_REF: ${{ steps.matrix.outputs.comparison }}
+          # Worker PDF tests fail instead of skipping when a native tool is missing.
+          WORKER_REQUIRE_NATIVE_TOOLS: '1'
+          PDF_FIXED_DOCX_PYTHON: ${{ runner.temp }}/pdf2docx/bin/python
+          PDF_OPS_PYTHON: ${{ runner.temp }}/pdf2docx/bin/python
+          PDF2DOCX_BIN: ${{ runner.temp }}/pdf2docx/bin/pdf2docx
         run: pnpm exec turbo run lint typecheck test build --filter="...[$BASE_REF]"
+  scraper-fixture:
+    # Full-stack Scraper check (docs/scraper/TEST_MATRIX.md): API and worker
+    # against disposable Postgres, Redis and MinIO. Credentials are generated
+    # per run and masked; nothing is read from repository secrets.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: document-platform
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: document-platform/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: document-platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Start disposable Postgres, Redis and MinIO
+        run: |
+          pg_password="$(openssl rand -hex 16)"
+          minio_password="$(openssl rand -hex 16)"
+          echo "::add-mask::$pg_password"
+          echo "::add-mask::$minio_password"
+          docker run -d --name scraper-ci-postgres -e POSTGRES_USER=ci -e POSTGRES_PASSWORD="$pg_password" -e POSTGRES_DB=ci \
+            -p 127.0.0.1:55432:5432 postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+          docker run -d --name scraper-ci-redis -p 127.0.0.1:56379:6379 \
+            redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
+            redis-server --maxmemory 256mb --maxmemory-policy noeviction
+          # Same pinned image as docker-compose.yml (docs/scraper/DECISIONS.md SD-016).
+          docker run -d --name scraper-ci-minio -e MINIO_ROOT_USER=ci-admin -e MINIO_ROOT_PASSWORD="$minio_password" \
+            -p 127.0.0.1:59000:9000 \
+            pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293 \
+            server /data
+          for attempt in $(seq 1 60); do
+            # -h forces TCP: during first-time init Postgres answers only on its Unix socket.
+            docker exec scraper-ci-postgres pg_isready -h 127.0.0.1 -U ci >/dev/null 2>&1 \
+              && docker exec scraper-ci-redis redis-cli ping >/dev/null 2>&1 \
+              && curl -sf http://127.0.0.1:59000/minio/health/live >/dev/null && break
+            sleep 1
+          done
+          {
+            echo "PLATFORM_DATABASE_TEST_URL=postgresql://ci:$pg_password@127.0.0.1:55432/ci?schema=public"
+            echo "PLATFORM_REDIS_TEST_URL=redis://127.0.0.1:56379"
+            echo "PLATFORM_STORAGE_TEST_URL=http://127.0.0.1:59000"
+            echo "PLATFORM_STORAGE_TEST_ACCESS_KEY=ci-admin"
+            echo "PLATFORM_STORAGE_TEST_SECRET_KEY=$minio_password"
+          } >> "$GITHUB_ENV"
+      - name: Build API and worker
+        run: |
+          pnpm db:generate
+          pnpm exec turbo run build --filter=@docconv/api --filter=@docconv/worker
+      - name: Apply migrations to the disposable database
+        run: DATABASE_URL="$PLATFORM_DATABASE_TEST_URL" pnpm db:migrate
+      - name: Run the Scraper fixture test
+        run: pnpm test:scraper:db
+      - name: Remove disposable services
+        if: always()
+        run: docker rm -f -v scraper-ci-postgres scraper-ci-redis scraper-ci-minio || true
   container:
     needs: affected
     if: needs.affected.outputs.containers != '[]'

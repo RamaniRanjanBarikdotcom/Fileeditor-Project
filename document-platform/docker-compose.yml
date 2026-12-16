@@ -35,7 +35,10 @@ services:
   # ─── MinIO (S3-compatible object storage) ────────────────────
   minio:
     networks: [data]
-    image: minio/minio:latest
+    # minio/minio and minio/mc are no longer published on Docker Hub. Silo is an
+    # AGPL-3.0 MinIO-compatible build with versioned tags; refresh the tag and
+    # digest together (docs/scraper/DECISIONS.md SD-016).
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
     container_name: docconv-minio
     restart: always
     environment:
@@ -53,7 +56,8 @@ services:
   # ─── MinIO bucket initialization ─────────────────────────────
   minio-init:
     networks: [data]
-    image: minio/mc:latest
+    # Same image as minio: it ships the mc client and /bin/sh.
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
     container_name: docconv-minio-init
     depends_on:
       minio:

@@ -1,0 +1,33 @@
+# Scraper roadmap
+
+Phase order and gates come from [MASTER_PLAN.md](MASTER_PLAN.md) §18 and §30.
+This file maps each phase onto this repository. It is a plan, not a record of
+progress; see [STATUS.md](STATUS.md) for that.
+
+**MVP = Phases 00–05.** Work one phase at a time; each phase gets
+`execplans/phase-NN.md` before code is written.
+
+| Phase | Deliverable | Where it lands in this repo | Starts from (PLAN K) | Decisions to settle |
+|---|---|---|---|---|
+| 00 | Foundations verified | Existing monorepo, `docker-compose.yml`, health endpoints | Everything already present | — |
+| 01 | Contracts (shared Zod schemas), capability registry, policy transport, SSRF fixtures, local fixture server | Existing shared package if one fits, else `packages/scraper-contracts`; `packages/url-security`, `apps/worker/src/scraper/egress.ts`, `tests/fixtures/scraper/` | `safeRequest`, egress service, robots parser | SD-011, SD-013 |
+| 02 | HTTP + Cheerio + JSON-LD extraction, generic schema, evidence, preview, CSV/JSON export | `apps/worker/src/scraper/` (extraction modules), `POST /scraper/targets/analyze`, `POST /scraper/extractions/preview`, scraper web page | `crawl.ts` (titles only today), existing exports | — |
+| 03 | Browser adapter contract with Playwright (preferred, new work) and Puppeteer (existing) engines; pooling, isolated contexts, readiness, typed read-only actions, automatic routing | Isolated browser worker behind `scraper-egress` | Blog Studio's Puppeteer use | SD-010 |
+| 04 | Durable frontier, outbox, pagination, sitemap, bulk, SSE progress, cancel/resume; configurable page/time/rate/resource budgets (tiers: preview 1–5, quick 10, standard 50, deep 100); self-hosted free-only mode with quotas and accounting but no credit purchase | New `scraper` schema tables (`crawl_frontier`, `job_tasks`, `outbox`), `product-queues.ts` | `ScraperJob`, per-host Redis slot, 50-page cap, credit reservation | SD-012, SD-015 |
+| 05 | Normalization, identity, fusion, field states, review, XLSX export; MVP E2E | `scraper` schema (`entities`, `field_candidates`, `resolved_fields`, `evidence`, `review_actions`) | xlsx export format already declared | — |
+| 06 | Visual recipe builder; Shopify/Woo/JTL/Magento adapters; variants | Web builder over sanitized snapshots; adapter modules | — | — |
+| 07 | Free connectors: Bluesky, Mastodon, YouTube quota adapter; feeds | Connector registry and capability/quota UI | — | — |
+| 08 | Archive importers (LinkedIn/X), approved account connections | Import pipeline, credential envelopes (reuse the commerce AES-GCM pattern) | — | — |
+| 09 | Documents, OCR, optional local Ollama | Reuse `packages/processing-core` and existing OCR paths where possible | — | — |
+| 10 | Schedules, change monitoring, selector repair | Scheduler on BullMQ repeatable jobs | — | — |
+| 11 | Hardening, benchmark, backup/restore, runbook; free-only deployment profile | `docker-compose.scraper.yml`, `docs/SCRAPER-POLICY-DRAFT.md` | Isolated egress topology | SD-014 ([Valkey migration](execplans/valkey-migration.md)), SD-015 |
+
+Phase 01 may start only when Phase 00 is `COMPLETE` in
+[STATUS.md](STATUS.md). The Valkey migration
+([execplans/valkey-migration.md](execplans/valkey-migration.md)) is a separate
+plan to finish before Phase 11.
+
+Activation outside local fixtures stays **NEEDS HUMAN** throughout: the
+acceptable-use policy (`public-crawl-v1`) must be approved before
+`SCRAPER_APPROVED_POLICY_VERSION` is set, and each social connector needs
+confirmed free eligibility from its provider.
