@@ -12,8 +12,8 @@ run), `COMPLETE` (every gate item has passing evidence).
 
 | Phase | Status | Updated | Notes |
 |---|---|---|---|
-| 00 Foundations | **INCOMPLETE: pending remote CI** | 2026-12-17 | Every local gate item passes (run 2 below). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned). The only open item is the first green GitHub Actions run of the pushed changes. |
-| 01–11 | NOT STARTED | — | Do not start Phase 01 until Phase 00 is `COMPLETE`. |
+| 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
+| 01–11 | NOT STARTED | — | Phase 01 may start when the owner asks. |
 
 ## Phase 00, run 2 (2026-12-16 to 2026-12-17): blocker resolution and acceptance
 
@@ -58,13 +58,13 @@ All commands ran from `document-platform/` unless noted. Services were disposabl
 | 15 | Tenant isolation, atomic credits, signed downloads | fixture test | second workspace sees no jobs and gets 404 on the export; insufficient credits rejected without using pages; signed URL ≤300 s with correct content |
 | 16 | API and worker health | from run 1, plus every boot in 13, 14 and 17 | API live/ready 200; worker live/ready 200 |
 | 17 | **Real browser** | headless Chromium (Puppeteer) against a fresh checkout of `1dbb870`: `next start` web → API → worker → stub egress, silo storage | register (201) → sign in → `/app/products/scraper` shows the policy gate → accept policy → start a 2-page crawl at `https://authorized.example/` → the UI shows "complete · 2 pages" → credits 5 → 3 → the JSON button opens a SigV4 URL: 200 with both page URLs; tampered signature 403. The only console errors are two expected 401s from the login page's session probe (`auth/me`, `auth/refresh`) before sign-in |
-| 18 | Remote CI | push `feat/platform-core`, GitHub Actions | **pending** |
+| 18 | Remote CI | push `feat/platform-core`, GitHub Actions | First run (`a29d8ff`): `scraper-fixture` passed; `affected` failed in "Check boundaries and workspace infrastructure" because three root tests load `@docconv/shared-types` from `dist/` before any build. This was pre-existing on the branch (also fails at `1dbb870`; never run in CI before, as the branch had not been pushed). Fixed in `2e0b5da` by building `@docconv/shared-types` first (clean clone: 3 fail without the build, 9/9 with it). **Second run: [49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), all 6 jobs succeeded**: `affected` (including "Install worker PDF tools" and the affected lint/typecheck/test/build with `WORKER_REQUIRE_NATIVE_TOOLS=1`), `scraper-fixture`, and the api, web, worker and blog-studio-api container builds. Secret scan succeeded on both commits. Locally, the same affected Turbo run on a clean clone: 53/53 tasks |
 
 Observed, not changed (outside Phase 00): on `/app/products/scraper` the sidebar highlights both "Scraper" and "Converter".
 
 ### Open items blocking `COMPLETE`
 
-1. A green GitHub Actions run (`Platform CI`, including `scraper-fixture` and the `affected` job with PDF tools enforced) for the pushed commit.
+None.
 
 ## Phase 00, run 1 (2026-12-16)
 
@@ -87,3 +87,4 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-16: Created plan documents in `docs/scraper/` and `document-platform/AGENTS.md`. Verification blocked (no Node, Docker stopped).
 - 2026-12-16: Owner approved architecture decisions (DECISIONS.md). Installed Node 22 and started Docker with approval; ran the full Phase 00 verification above. Added `test:scraper:db` scripts and the `scraper-fixture` CI job. No scraper source code changed. Phase 00 `INCOMPLETE` on SD-016, SD-017 and the pending first CI run.
 - 2026-12-17: Run 2. SD-016 resolved (silo pinned in Compose and CI, `infra:up` verified on an empty daemon). SD-017 resolved (pinned pdf2docx environment, Poppler and enforcement in CI, documented local skip guard). SD-014 decided (Redis kept; Valkey plan in `execplans/valkey-migration.md`). Real-browser check passed. Phase 00 pending only the remote CI run.
+- 2026-12-17: Pushed `a29d8ff`; fixed the pre-existing root-test build order in CI (`2e0b5da`); Platform CI run 49875309677 green. Phase 00 `COMPLETE`.

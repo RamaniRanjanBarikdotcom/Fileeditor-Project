@@ -91,7 +91,7 @@ Resolved in run 2 (2026-12-16 to 2026-12-17):
 - SD-017: pinned pdf2docx environment (`apps/worker/requirements-pdf2docx.txt`) in the worker image and in CI; CI sets `WORKER_REQUIRE_NATIVE_TOOLS=1`. Hosts without the tools skip the three tests with a reason.
 - SD-014: Redis kept; Valkey migration planned separately.
 
-Still open: the first green GitHub Actions run of the pushed changes.
+Remote CI: green on `2e0b5da` (Platform CI run 49875309677) after fixing a pre-existing build-order problem in the `affected` job. Phase 00 is `COMPLETE`.
 
 ## Progress log
 
@@ -99,3 +99,4 @@ Still open: the first green GitHub Actions run of the pushed changes.
 - 2026-12-16: Owner approved the architecture decisions and the environment changes. Installed Homebrew `node@22` (22.24.0) and started Docker Desktop. Ran the full verification against disposable Postgres 16, Redis 7.4.12 and Chainguard MinIO: install (working tree and fresh clone), migrations and migration paths, env validation (positive and negative), lint, typecheck, build (working tree and fresh clone), all tests (231/234 pass, 1 host-environment failure, 2 Poppler skips), API and worker health, scraper fixture test, and the web proxy check. Results in STATUS.md.
 - 2026-12-16: The fixture test passed, so it was wired in: `test:scraper:db` in `apps/api/package.json` and the root `package.json`, plus the `scraper-fixture` job in `.github/workflows/platform-ci.yml`. The job's start, migrate and test steps were dry-run locally. Phase 00 is `INCOMPLETE` on the open items above.
 - 2026-12-17: Run 2 (see STATUS.md). Fixed SD-016 and SD-017 in `docker-compose.yml`, `apps/worker/Dockerfile`, `apps/worker/requirements-pdf2docx.txt`, `apps/worker/test/pdf-extractor.test.cjs` (skip guards only, no assertion changes), `turbo.json` (test env) and `platform-ci.yml` (PDF tools in `affected`, pinned images and TCP readiness in `scraper-fixture`). Wrote the Valkey plan. All local gates pass, including a real-browser check. Remote CI pending.
+- 2026-12-17: Pushed; CI fix `2e0b5da`; Platform CI green. Phase 00 COMPLETE.
