@@ -58,6 +58,8 @@ jobs:
           BASE_REF: ${{ steps.matrix.outputs.comparison }}
         run: |
           pnpm lint
+          # The root tests load @docconv/shared-types from its built dist/.
+          pnpm exec turbo run build --filter=@docconv/shared-types
           node --test tests/platform-schemas.test.mjs tests/product-databases.test.mjs tests/queue-configuration.test.mjs tests/worker-queue-selection.test.mjs tests/ci-container-matrix.test.mjs
           git diff --check "$BASE_REF"...HEAD
       - uses: actions/setup-python@v5
