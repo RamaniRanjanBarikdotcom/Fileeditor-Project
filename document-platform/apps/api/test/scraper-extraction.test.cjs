@@ -39,3 +39,22 @@ test('extraction options accept declarative fields only and build the contract s
     assert.throws(() => extractionOptions(url, input), (error) => error.getStatus?.() === 400 && message.test(error.message), JSON.stringify(input));
   }
 });
+
+test('extraction options carry the acquisition mode and bounded browser settings (Phase 03)', () => {
+  assert.equal('acquisition' in extractionOptions(url, {}), false, 'automatic is the default and is not stored');
+  assert.equal('acquisition' in extractionOptions(url, { acquisition: 'auto' }), false);
+  assert.equal(extractionOptions(url, { acquisition: 'static' }).acquisition, 'static');
+  const browser = extractionOptions(url, { acquisition: 'browser', browser: { waitFor: '.price', screenshot: true,
+    actions: [{ type: 'load-more', selector: 'button.more', maxClicks: 3 }] } });
+  assert.equal(browser.acquisition, 'browser');
+  assert.deepEqual(browser.browser.actions, [{ type: 'load-more', selector: 'button.more', maxClicks: 3 }]);
+  assert.throws(() => extractionOptions(url, { acquisition: 'headed' }), /acquisition/);
+  assert.throws(() => extractionOptions(url, { acquisition: 'static', browser: { waitFor: '.price' } }), /automatic or headless browser mode/);
+  assert.throws(() => extractionOptions(url, { browser: { actions: [{ type: 'load-more', selector: 'button', maxClicks: 500 }] } }), /maxClicks/);
+  assert.throws(() => extractionOptions(url, { browser: { actions: [{ type: 'evaluate', script: 'alert(1)' }] } }), /type/);
+  // Selector syntax is parsed by the browser service before it navigates (INVALID_SELECTOR), as field
+  // selectors are by the extraction engines; the contract here bounds their length and characters.
+  assert.throws(() => extractionOptions(url, { browser: { waitFor: 'div{color:red}' } }), /waitFor/);
+  assert.throws(() => extractionOptions(url, { browser: { userDataDir: '/tmp' } }), /browser/);
+  assert.throws(() => extractionOptions(url, { browser: { actions: Array.from({ length: 11 }, () => ({ type: 'scroll' })) } }), /actions/);
+});

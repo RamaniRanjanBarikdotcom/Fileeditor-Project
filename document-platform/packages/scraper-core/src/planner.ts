@@ -2,7 +2,7 @@ import type { EngineCapability } from './capabilities';
 import { resolveBudget } from './budget';
 import { classifyTarget } from './classify';
 import {
-  engineExecutionResultSchema, extractionRequestSchema, jobContextSchema, type AccessPolicy, type EngineExecutionResult,
+  engineExecutionResultSchema, extractionRequestSchema, jobContextSchema, type AccessPolicy, type AcquisitionMode, type EngineExecutionResult,
   type ExecutionDiagnostics, type ExtractionMode, type ExtractionRequest, type ExtractionResult,
   type ExtractionTarget, type ExtractionWarning, type JobContext, type ResourceBudget, type TargetClassification,
   SCRAPER_CONTRACT_VERSION,
@@ -41,6 +41,12 @@ export interface ReadyPlan {
    * these extraction engines read its artifact in order. Absent for complete engines (PLAN K).
    */
   pipeline?: { extractionEngines: Array<{ id: string; version: string }> };
+  /**
+   * Pipelines only: the acquisition mode asked for and, in automatic mode, the browser
+   * engine the pipeline may escalate to once when the static result shows the page
+   * needs rendering (SD-039).
+   */
+  routing?: { mode: AcquisitionMode; escalation?: { engineId: string; engineVersion: string } };
 }
 
 export interface RejectedPlan {
@@ -71,6 +77,26 @@ function reject(code: ScraperErrorCode, job: JobContext, details: Omit<RejectedP
     outcome: OUTCOME_FOR[code] ?? 'failed', warnings, ...rest };
 }
 
+/** True when the request sets any browser option. */
+export function browserOptionsRequested(request: ExtractionRequest): boolean {
+  const options = request.browser;
+  return !!options && (options.waitFor !== undefined || options.readinessTimeoutMs !== undefined || (options.actions?.length ?? 0) > 0
+    || options.screenshot === true || options.observeResponses === true || options.loadImages === true);
+}
+
+/**
+ * Whether the page is acquired by a browser from the start: browser mode, or automatic
+ * mode with browser settings (they mean nothing without one) or infinite-scroll pagination.
+ * Crawls never use a browser.
+ */
+export function rendersInBrowser(request: ExtractionRequest): boolean {
+  if (request.mode === 'crawl') return false;
+  const mode = request.acquisition ?? 'auto';
+  if (mode === 'browser') return true;
+  if (mode === 'static') return false;
+  return browserOptionsRequested(request) || request.pagination?.strategy === 'infinite-scroll';
+}
+
 /**
  * Capabilities a request needs, derived only from declared, validated request fields
  * and the target's classification. A connector-required target needs a connector
@@ -83,7 +109,13 @@ export function requiredCapabilities(request: ExtractionRequest, classification?
     if (request.session) connector.add('authorized-session');
     return [...connector];
   }
-  const required = new Set<EngineCapability>(['http-acquisition', 'static-html-extraction']);
+  const browser = rendersInBrowser(request);
+  const required = new Set<EngineCapability>([browser ? 'dynamic-rendering' : 'http-acquisition', 'static-html-extraction']);
+  if (browser) {
+    if (request.browser?.screenshot) required.add('screenshot-capture');
+    if (request.browser?.observeResponses) required.add('network-response-observation');
+    if (request.browser?.actions?.some((action) => action.type === 'infinite-scroll')) required.add('infinite-scroll');
+  }
   if (request.mode === 'crawl') required.add('link-discovery');
   for (const field of request.schema?.fields ?? []) {
     if (field.source?.kind === 'json-path') required.add('structured-data-extraction');
@@ -111,6 +143,15 @@ export async function planExtraction(input: unknown, planning: PlanningInput): P
     })) });
   }
   const request = parsed.data;
+  const acquisition: AcquisitionMode = request.acquisition ?? 'auto';
+  if (request.mode === 'crawl' && (acquisition === 'browser' || request.browser)) {
+    return reject('CAPABILITY_UNAVAILABLE', job, { missingCapabilities: ['dynamic-rendering'], warnings: [{ code: 'BROWSER_CRAWL_NOT_AVAILABLE',
+      message: 'Crawls read pages without a browser; extract one page to render JavaScript.' }] });
+  }
+  if (acquisition === 'static' && (browserOptionsRequested(request) || request.pagination?.strategy === 'infinite-scroll')) {
+    return reject('INVALID_REQUEST', job, { warnings: [{ code: 'BROWSER_SETTINGS_NEED_BROWSER',
+      message: 'Browser settings apply only in automatic or headless browser mode.' }] });
+  }
   if (request.targets.length !== 1) {
     return reject('UNSUPPORTED_TARGET', job, { legacyCode: 'TARGET_UNSUPPORTED',
       warnings: [{ code: 'BULK_NOT_IMPLEMENTED', message: 'Requests with several targets are planned for Phase 04.' }] });
@@ -146,12 +187,24 @@ export async function planExtraction(input: unknown, planning: PlanningInput): P
   if (request.mode !== 'crawl' && !needsConnector) {
     const pipeline = await planPipeline(planning.registry, target, request.mode, { classification, policy }, required, excluded, preferred);
     if (pipeline) {
+      // Automatic mode starts without a browser; a browser pipeline, if one is available and
+      // not excluded, is planned now so escalation never picks an engine the plan did not name.
+      let escalation: { engineId: string; engineVersion: string } | undefined;
+      if (acquisition === 'auto' && !rendersInBrowser(request)) {
+        const rendered = await planPipeline(planning.registry, target, request.mode, { classification, policy },
+          required.map((capability) => capability === 'http-acquisition' ? 'dynamic-rendering' : capability), excluded, preferred);
+        if (rendered && rendered.acquisition.definition.id !== pipeline.acquisition.definition.id) {
+          escalation = { engineId: rendered.acquisition.definition.id, engineVersion: rendered.acquisition.definition.version };
+        }
+      }
       return {
         status: 'ready', request, target, mode: request.mode, classification, budget, warnings,
         engineId: pipeline.acquisition.definition.id, engineVersion: pipeline.acquisition.definition.version,
         requiredCapabilities: required, pipeline: { extractionEngines: pipeline.extractors },
+        routing: { mode: acquisition, ...(escalation && { escalation }) },
         selectionReason: `${pipeline.acquisition.definition.id} acquires the page once; `
-          + `${pipeline.extractors.map((engine) => engine.id).join(', ')} read it (${pipeline.reason}).`,
+          + `${pipeline.extractors.map((engine) => engine.id).join(', ')} read it (${pipeline.reason})`
+          + (escalation ? `; ${escalation.engineId} renders it if the static page needs a browser.` : '.'),
       };
     }
   }

@@ -15,7 +15,177 @@ run), `COMPLETE` (every gate item has passing evidence).
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
 | 01 Core architecture, contracts, security | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713) passed all 6 jobs on `275a08b` (check 10). |
 | 02 Static acquisition, multi-engine extraction | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally on the final code, and [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) (`dc2956e`) and [Platform CI run 50008063613](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50008063613) (`818dab5`) passed all 6 jobs, with the secret scan passing on each. The first run, on `e019bf7`, found a slow test, fixed in `dc2956e` (section below). Final verification below. |
-| 03–11 | NOT STARTED | — | Phase 03 starts only when the owner asks. |
+| 03 Browser acquisition, routing, interactions | **INCOMPLETE** | 2026-12-17 | Implemented, security-reviewed and remediated; checks 1–9 pass locally on the final code (section below). Committed and pushed by owner authorization; remote CI (gate 10) pending. |
+| 04–11 | NOT STARTED | — | Phase 04 starts only when the owner asks. |
+
+## Phase 03 (2026-12-17): browser acquisition, routing and interactions
+
+Plan: [execplans/phase-03.md](execplans/phase-03.md). Baseline `f0ccbc6`
+(Phase 02 accepted; [Platform CI run 50009664909](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50009664909)
+passed on it). Decisions SD-037 to SD-044; security architecture, seccomp
+review, provider capabilities and stored content:
+[SECURITY-BROWSER.md](SECURITY-BROWSER.md). Implemented, then a final
+security review and remediation round (owner brief "Phase 03 — Final
+Security Review, Remediation and CI Acceptance").
+
+### What exists now
+
+- `scraper-browser`: a separate, sandboxed browser service (Compose profile
+  `scraper-browser`, same worker image) with Playwright and Puppeteer behind
+  one provider contract, a bounded context pool, crash recovery, deadlines,
+  Chromium's popup blocker kept, and every request routed through egress v2
+  (SD-037, SD-042).
+- `browser-chromium`: an acquisition engine registered only when the browser
+  service is configured (`SCRAPER_BROWSER_URL`, `SCRAPER_BROWSER_TOKEN`).
+  Engines registered with it configured: 5 (`plan-k-crawler`,
+  `http-static`, `browser-chromium`, `html-dom`, `structured-data`); 4
+  without it, as in Phase 02.
+- Routing (SD-039): automatic (default), static HTTP or headless browser;
+  automatic escalates once, only when the static page shows it needs a
+  browser. Interactions and artifacts (SD-040); challenge stop and readiness
+  beside long-lived requests (SD-041); steps kept on the page's origin
+  (SD-044); stored static copies minimized in place (SD-043).
+- Mandatory CI job `scraper-browser` (SD-042), with
+  `security/seccomp-chromium.json` narrowed to user, PID and network
+  namespaces.
+- The scraper page: "Page loading", collapsed "Advanced browser settings",
+  "How the page was read" in the results, one sentence per step ending and
+  per job error.
+
+### Final review findings and fixes
+
+| Area | Finding | Change |
+|---|---|---|
+| Sandbox, seccomp (§3–4) | The profile allowed `clone` and `unshare` with any namespace flag | Mount, UTS, IPC and cgroup namespaces refused by a flag mask; checked in the container test (SD-042) |
+| Popups (§3) | Playwright and Puppeteer both launch Chromium with `--disable-popup-blocking` | Removed from the defaults and refused as a switch; `window.open` fails in both providers and in the container |
+| Navigation (§10) | A step could follow a link or submit a form to another origin; Chromium then showed its own error page | Steps keep the page on its origin; only `paginate` moves it; refused navigations answered without a fetch (SD-044) |
+| Step safety (§10) | The side-effect label list missed messages, account changes and money movement; `select` skipped the check | Label list broadened; `select` checked too; tests for each class |
+| Stored static copy (§7) | Stored as served, scripts included | Minimized in place; locators, hashes and extraction unchanged (SD-043) |
+| UI (§13–14) | "Stopped; it stopped."; job errors as codes; form fields overflowed at 375 px inside the scroll area | One sentence per ending with a safe fallback; errors as sentences; fields fit |
+
+Reviewed, nothing to change: egress and private-range refusal (§5, already
+covered, now also from inside the container); challenge across fallback,
+provider switch and retries (§6: no escalation, no switch, no queue retry);
+screenshots (§8: opt-in, tenant prefix, 3 MiB, retention; operator-only, no
+API); accounting (§11: one atomic reservation per render, before it starts;
+a refused reservation starts no render; a challenge starts none, so reserves
+nothing; scraper jobs are not retried by the queue; the Redis reservation
+script holds under 20 parallel callers, `cost-budget.redis.cjs`);
+Blog Studio renderer (§12, SD-038: no fallback from the scraper).
+
+### Gate evidence (local, Node 22.24.0, pnpm 11.24.0, Chromium 160.0.8195.44, after the final code change)
+
+| # | Check | Command or method | Result |
+|---|---|---|---|
+| 1 | Baseline | `git log`, `git status`, CI API | `f0ccbc6` = `origin/feat/platform-core`; run 50009664909 `completed/success` |
+| 2 | Install | `corepack pnpm install --frozen-lockfile --offline` | Pass (exit 0), no peer warnings. One new dependency: `playwright-core` 1.66.0 (Apache-2.0), worker only |
+| 3 | Static checks | `corepack pnpm db:generate`, `corepack pnpm lint` (oxlint and the product-boundary check) | Pass (exit 0), no findings |
+| 4 | Affected workspaces | `turbo run lint typecheck test build --filter="...[f0ccbc6]" --force` | Pass, 53/53 tasks: api 99/99, web 35/35, worker 160 (157 pass, 3 skipped: Poppler and pdf2docx are not installed on the Mac; they run in check 8), scraper-core 52/52, scraper-engines 44/44, other packages 14/14 |
+| 5 | Infrastructure | root `node --test` (the five CI files); `git diff --check f0ccbc6`; trailing-space scan of new files; `docker compose -f docker-compose.scraper.yml --profile scraper --profile scraper-browser config --quiet` | Pass: 9/9; no whitespace errors; Compose valid |
+| 6 | Migrations | `pnpm db:migrate` on the throwaway database of check 7 | Pass; Phase 03 adds no migration and changes no Prisma schema |
+| 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway Postgres, Redis and the pinned silo image on 127.0.0.1 (CI's images), removed afterwards | Pass (1/1), including the stored-copy, result-view and export assertions |
+| 8 | Hardened image (the `scraper-browser` CI job, reproduced) | `docker build --target runtime`; `scripts/test-scraper-browser-container.mjs` per provider; every `scraper-browser-*` test file in the image with `--read-only`, `--network none`, `--cap-drop ALL`, `no-new-privileges`, Chromium seccomp, uid 1000, `WORKER_REQUIRE_NATIVE_TOOLS=1`; worker, scraper-core and scraper-engines suites in the image | Pass (every step exit 0): hardened container 25/25 Playwright and 25/25 Puppeteer; browser tests in the read-only image 73/73, 0 skipped; worker 160/160, 0 skipped (real sandboxed Chromium, Poppler, pdf2docx); scraper-core 52/52; scraper-engines 44/44. Negative control earlier in the phase: with Docker's default seccomp the service starts no Chromium (`BROWSER_UNAVAILABLE`). Throwaway image and containers removed afterwards |
+| 9 | Real browser (UI) | Headless Chromium against `next start` (scratch clone plus the current page, its `/api` proxy verified to target 127.0.0.1:4811); the working-tree API, worker and browser service; a synthetic egress; throwaway Postgres, Redis and silo, all removed afterwards; no account in the development database | Pass, 38 checks (twice). Adds to the first round: the stored static copy has no executable script; step and challenge sentences; empty, queued, result and error states; keyboard order and focus rings; overflow at 1280, 768 and 375 px measured on the page and inside scroll areas. Screenshots reviewed by eye at the three widths |
+| 10 | Remote CI | push, GitHub Actions | Pending: the commit is pushed after this local acceptance; the run is recorded below when it finishes |
+
+Browser suites (real Chromium, both providers): security 19, actions 23, B5 fixtures 6, pipeline 11, manager 5, service 3, config 6 (73, each file also run alone in the hardened image); routing 8 in scraper-core. Benchmark rerun on
+the final code: [BENCHMARKS.md](BENCHMARKS.md#browser-acquisition-phase-03-2026-12-17).
+The visual and keyboard review was done by the author of the page (no
+separate checker agent in this round).
+
+Defects found and fixed in the implementation round: Chromium follows a
+fulfilled redirect without re-interception (redirects now owned by the
+router); macOS "kill" left the browser running (pid tracked from launch);
+robots refusal on an internal redirect target reported the wrong code; the
+pool could exceed its limit when releases interleaved; infinite scroll
+collected one viewport per step; a challenge page served as 200 without the
+egress flag was rendered and its scripts ran; a long-poll held readiness to
+its timeout. Final round: see the findings table.
+
+### Policy activation and operator controls (section 16; nothing changed)
+
+`SCRAPER_APPROVED_POLICY_VERSION` stays empty, and no feature flag or
+entitlement was changed. What each control does, as the code reads it:
+
+- **`public-crawl-v1`** (`SCRAPER_POLICY_VERSION`,
+  `packages/shared-types/src/scraper.ts`) is the acceptable-use policy text in
+  `docs/SCRAPER-POLICY-DRAFT.md`, still a draft.
+- **Operator approval:** setting `SCRAPER_APPROVED_POLICY_VERSION=public-crawl-v1`
+  on the API states that the policy was approved and published. It is a
+  human decision (NEEDS HUMAN), not a technical step.
+- **API enforcement:** with any other value the API answers 503 ("The scraper
+  policy is awaiting approval.") to `POST /scraper/policy` and
+  `POST /scraper/jobs`. Without a workspace's stored acceptance of the same
+  version, job creation answers 403.
+- **Workspace acceptance:** stored per workspace and version
+  (`scraper.policy_acceptances`). The worker reads only this stored
+  acceptance, not the variable; a job whose workspace has not accepted is
+  rejected by the planner.
+- **Browser enable and disable:** `browser-chromium` exists only while the
+  worker has `SCRAPER_BROWSER_URL` and `SCRAPER_BROWSER_TOKEN`. Without them,
+  or with `SCRAPER_DISABLED_ENGINES=browser-chromium`, automatic mode stays
+  static and a browser-mode job fails with `ENGINE_UNAVAILABLE` (the engine
+  set is read when the worker starts, so restart the worker).
+
+**Stopping the scraper** (no single variable stops every job):
+
+1. *Prevent new jobs:* unset `SCRAPER_APPROVED_POLICY_VERSION` on the API
+   (503 for new jobs and acceptances), or set `FEATURE_SCRAPER=false` and
+   restart the API (the scraper routes are not mounted). Jobs already queued
+   are not affected by either.
+2. *Cancel jobs that exist:* there is no cancel endpoint yet (Phase 04). A
+   queued job runs only while its row's status is `queued` or `running`
+   (`apps/worker/src/scraper/worker.ts`), so an operator marks the rows
+   `failed` in `scraper.jobs`; the worker then drops each job when it comes up.
+   A job already running stops at its deadline (`QUEUE_SCRAPER_CRAWL_TIMEOUT_MS`, 120 s by default) or
+   when its worker stops. Reserved credits and bandwidth are not returned
+   (no settlement until Phase 04).
+3. *Revoke the browser's network access:* stop `scraper-egress` (every
+   request, static or browser, then fails; the browser has no other route),
+   or remove the browser from the worker (above).
+4. *Disable the browser service:* `docker compose -f docker-compose.scraper.yml
+   --profile scraper-browser stop scraper-browser`. The worker then reports
+   the browser unavailable (`BROWSER_UNAVAILABLE`); nothing falls back.
+5. *Drain the worker:* set `FEATURE_SCRAPER=false` on the worker (or leave
+   `scraper:crawl` out of its queues) and restart it. On `SIGTERM` the worker
+   closes its scraper queue consumer and waits for running jobs; queued jobs
+   stay in Redis until a worker with the scraper enabled starts again.
+
+**Rolling back queued jobs:** after the steps above, jobs still in the queue
+are inert as long as their rows are not `queued` or `running`, or no scraper
+worker runs.
+
+### Known limitations and remaining risks
+
+- Chromium's sandbox is one layer, not complete isolation; the container
+  allows unprivileged user, PID and network namespaces, which widens the
+  kernel surface reachable from that one container (SECURITY-BROWSER.md).
+- Bandwidth is reserved for each render up front (8 MiB) and not settled or
+  refunded until Phase 04 (SD-036): a workspace's monthly allowance counts
+  about 120 renders per GB, whatever the pages really used. The reservation
+  applies only with `FEATURE_COST_GUARDS=true`; the 200 MB allowance in the
+  test stacks is a test value, not a product limit.
+- Challenge detection is heuristic; a challenge that looks like an ordinary
+  page is not recognised (SECURITY-BROWSER.md).
+- Step safety is a label check plus GET-only egress; a site that changes
+  state on a same-origin GET is the residual case.
+- Redaction is by known shapes only; it is not universal secret detection.
+- Screenshots are operator-only diagnostics; no user-viewable screenshot
+  evidence exists.
+- The benchmark fixtures were written in this phase: the figures show the
+  fixtures behave as designed, not real-world accuracy.
+- The Blog Studio renderer still uses `--no-sandbox` (SD-038); a separate
+  service, not used by the scraper.
+- A variant's price is read from the page after the choice; binding it to a
+  variant ID is Phase 05/06.
+- UI, left as found: after a job is queued the form keeps the "Extraction
+  queued." note until the next submission (Phase 02 behaviour); the sidebar
+  outside this page highlights two products on this route (not this page's
+  code).
+
+### Open items blocking `COMPLETE`
+
+Remote CI on the pushed commit (gate 10), including the required `scraper-browser` job and the secret scan.
 
 ## Phase 02 (2026-12-17): static acquisition and multi-engine extraction
 
@@ -382,3 +552,4 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-17: Phase 02 final review: retention sweep hardened and tested, SD-032 approved, SD-036 added, BENCHMARKS.md extended, UI empty state fixed. The Phase 01 synthetic accounts were removed from the development database. Checks 1–9 re-run and passing. Owner authorized commit and push.
 - 2026-12-17: Pushed `e019bf7`; CI found a quadratic price check too slow for the runner, fixed with a fixture race in `dc2956e`; Platform CI run 50006707672 green. Phase 02 `COMPLETE`.
 - 2026-12-17: Final verification: CI run 50008063613 green on `818dab5`; nested-price test added; price-filter equivalence and retention negative controls run; checks re-run on the final code.
+- 2026-12-17: Phase 03 final security review and remediation (SD-042 to SD-044): mandatory `scraper-browser` CI job, seccomp narrowed, popup blocker kept, step navigation scope, stored static copies minimized, step and error sentences, mobile form overflow fixed; checks 1–9 pass locally on the final code. Owner authorized commit and push; remote CI pending.

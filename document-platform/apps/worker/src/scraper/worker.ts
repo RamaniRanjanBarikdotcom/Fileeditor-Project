@@ -11,10 +11,12 @@ import {
 import { HtmlDomEngine, StructuredDataEngine } from '@docconv/scraper-engines';
 import {
   productDatabaseUrl, queueConfiguration, reserveScraperBandwidth, runTenantQueueJob, SCRAPER_PAGE_CAP, SCRAPER_POLICY_VERSION,
-  SCRAPER_RETENTION_HOURS, scraperArtifactKey, scraperExportKey, scraperResultKey,
+  SCRAPER_RETENTION_HOURS, scraperArtifactKey, scraperExportKey, scraperResultKey, scraperScreenshotKey,
 } from '@docconv/shared-types';
 import * as XLSX from 'sheetjs-style';
 import { CrawlPolicyError, RATE_LIMIT_POLICY, reserveDomainSlot, responseLimitBytes, type CrawlPage, type CrawlResponse } from './crawl';
+import { BROWSER_ENGINE_ID, BrowserAcquisitionEngine, DEFAULT_BROWSER_LIMITS } from './browser-engine';
+import { storedArtifact } from './artifact-store';
 import { extractionExports } from './extraction-exports';
 import { EGRESS_V2_MAX_BYTES, HttpAcquisitionEngine, TRANSIENT_RETRY_POLICY, type EgressPage } from './http-engine';
 import { PlanKEngine, pagesFromRecords } from './plan-k-engine';
@@ -56,8 +58,25 @@ export function extractRequestFor(url: string, stored: unknown) {
     contractVersion: SCRAPER_CONTRACT_VERSION, mode: 'extract', targets: [{ kind: 'url', url }], budget: { maxPages: 1 },
     ...(options.schema !== undefined && { schema: options.schema }),
     ...(options.include !== undefined && { include: options.include }),
+    ...(options.acquisition !== undefined && { acquisition: options.acquisition }),
+    ...(options.browser !== undefined && { browser: options.browser }),
     discover: options.discover !== false,
   };
+}
+
+/**
+ * The browser service, when configured (SD-037): its URL must be plain http(s) without
+ * credentials and its token long enough. Absent, the browser engine is not registered and
+ * automatic mode never escalates.
+ */
+export function browserServiceConfig(env: NodeJS.ProcessEnv): { url: URL; token: string } | null {
+  if (!env.SCRAPER_BROWSER_URL) return null;
+  const url = new URL('/render', env.SCRAPER_BROWSER_URL);
+  const token = env.SCRAPER_BROWSER_TOKEN ?? '';
+  if (token.length < 24 || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Configure the scraper browser service URL and token.');
+  }
+  return { url, token };
 }
 
 /** SCRAPER_DISABLED_ENGINES: comma-separated engine ids to switch off. */
@@ -103,8 +122,12 @@ export function startScraperWorker(redis: Redis) {
     if (!budget.allowed) throw new CrawlPolicyError('BANDWIDTH_BUDGET_REACHED');
     await reserveDomainSlot(redis, url, perHostDelayMs, deadline);
   };
-  // The acquisition engine hands each artifact over here, keyed by job, so the worker can keep it.
-  const artifacts = new Map<string, PageArtifact>();
+  // Acquisition engines hand each artifact over here, keyed by job, so the worker can keep them.
+  const artifacts = new Map<string, PageArtifact[]>();
+  const screenshots = new Map<string, Buffer>();
+  const keepArtifact = (jobId: string | undefined, artifact: PageArtifact) => {
+    if (jobId) artifacts.set(jobId, [...(artifacts.get(jobId) ?? []), artifact].slice(-3));
+  };
   const httpEngine = new HttpAcquisitionEngine({
     configured: true, probe,
     fetchPage: async (url, deadline, { orgId, perHostDelayMs, maxBytes }) => {
@@ -116,7 +139,25 @@ export function startScraperWorker(redis: Redis) {
       if (!response.ok) throw new CrawlPolicyError(egressErrorCode(response.status));
       return await response.json() as EgressPage;
     },
-    onArtifact: (jobId, artifact) => { if (jobId) artifacts.set(jobId, artifact); },
+    onArtifact: keepArtifact,
+  });
+  const browserService = browserServiceConfig(process.env);
+  const browserEngine = browserService && new BrowserAcquisitionEngine({
+    configured: true,
+    probe: async () => (await fetch(new URL('/health/ready', browserService.url), { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok,
+    reserve: (url, signal, orgId, perHostDelayMs, bytes) => reserve(url, signal, orgId, perHostDelayMs, bytes),
+    render: async (task, signal) => {
+      const response = await fetch(browserService.url, {
+        method: 'POST', body: JSON.stringify(task), signal, redirect: 'error',
+        headers: { authorization: `Bearer ${browserService.token}`, 'content-type': 'application/json' },
+      });
+      if (response.status === 400) throw new CrawlPolicyError('CRAWL_FAILED');
+      if (!response.ok) throw new CrawlPolicyError('BROWSER_UNAVAILABLE');
+      return await response.json();
+    },
+    limits: DEFAULT_BROWSER_LIMITS,
+    onArtifact: keepArtifact,
+    onScreenshot: (jobId, _artifactId, png) => { if (jobId) screenshots.set(jobId, png); },
   });
   const registry = new EngineRegistry({ disabled: disabledEngines(process.env.SCRAPER_DISABLED_ENGINES) }).register(new PlanKEngine({
     configured: true,
@@ -130,8 +171,11 @@ export function startScraperWorker(redis: Redis) {
       if (!response.ok) throw new CrawlPolicyError(egressErrorCode(response.status));
       return await response.json() as CrawlResponse;
     },
-  })).register(httpEngine).register(new HtmlDomEngine()).register(new StructuredDataEngine());
-  const unknownDisabled = registry.unknownDisabled();
+  })).register(httpEngine);
+  if (browserEngine) registry.register(browserEngine);
+  registry.register(new HtmlDomEngine()).register(new StructuredDataEngine());
+  // Disabling the browser engine stays valid when the browser service is not configured (rollback, SD-037).
+  const unknownDisabled = registry.unknownDisabled().filter((engineId) => browserEngine || engineId !== BROWSER_ENGINE_ID);
   if (unknownDisabled.length) throw new Error(`SCRAPER_DISABLED_ENGINES names unknown engines: ${unknownDisabled.join(', ')}`);
   // Administrator limits for the PLAN K path, each enforced: pages by the crawl loop; requests,
   // redirect chains and response bytes by the engine; duration by the deadline; response size
@@ -183,15 +227,27 @@ export function startScraperWorker(redis: Redis) {
           return fail(plan.error.legacyCode ?? plan.error.code);
         }
         artifacts.delete(id);
+        screenshots.delete(id);
         const result = await executePlan(plan, registry, context, policy, signal);
-        const artifact = artifacts.get(id);
+        // The artifact the result was read from first, then any other attempt's (SD-039).
+        const kept = artifacts.get(id) ?? [];
+        const ordered = (result.artifacts ?? []).flatMap((summary) => kept.filter((artifact) => artifact.id === summary.id).slice(0, 1));
+        const screenshot = screenshots.get(id);
         artifacts.delete(id);
+        screenshots.delete(id);
         logDiagnostics(result.diagnostics);
         if (extract) {
           if (result.outcome !== 'success' && result.outcome !== 'partial') return fail(result.errors[0]?.legacyCode ?? result.errors[0]?.code ?? 'CRAWL_FAILED');
           try {
             await storage.upload('outputs', scraperResultKey(orgId, id), Buffer.from(JSON.stringify(result)), 'application/json', undefined, signal);
-            if (artifact) await storage.upload('outputs', scraperArtifactKey(orgId, id), Buffer.from(JSON.stringify(artifact)), 'application/json', undefined, signal);
+            for (const [index, artifact] of ordered.entries()) {
+              // The stored copy is minimized (SD-043); one that cannot be is not kept at all.
+              const stored = storedArtifact(artifact);
+              if (!stored) continue;
+              await storage.upload('outputs', scraperArtifactKey(orgId, id, index ? index : undefined), Buffer.from(JSON.stringify(stored)),
+                'application/json', undefined, signal);
+            }
+            if (screenshot) await storage.upload('outputs', scraperScreenshotKey(orgId, id), screenshot, 'image/png', undefined, signal);
             for (const { format, type, body } of extractionExports(result)) {
               await storage.upload('outputs', scraperExportKey(orgId, id, format), body, type, undefined, signal);
             }

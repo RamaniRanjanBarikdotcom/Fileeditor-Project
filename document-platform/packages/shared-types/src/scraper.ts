@@ -21,9 +21,19 @@ export function scraperResultKey(orgId: string, jobId: string) {
   return `${scraperJobPrefix(orgId, jobId)}result.json`;
 }
 
-/** Extract mode: the acquired page artifact, kept for the retention period so it can be re-read without fetching. */
-export function scraperArtifactKey(orgId: string, jobId: string) {
-  return `${scraperJobPrefix(orgId, jobId)}artifact.json`;
+/**
+ * Extract mode: the acquired page artifact, kept for the retention period so it can be re-read
+ * without fetching. The artifact the result was read from is `artifact.json`; in automatic mode
+ * the other attempt's artifact (static or rendered) is kept beside it as `artifact-<n>.json`.
+ * Never served by the API.
+ */
+export function scraperArtifactKey(orgId: string, jobId: string, attempt?: number) {
+  return `${scraperJobPrefix(orgId, jobId)}${attempt === undefined ? 'artifact.json' : `artifact-${attempt}.json`}`;
+}
+
+/** Extract mode: the rendered page's screenshot, stored only when the request asked for one. */
+export function scraperScreenshotKey(orgId: string, jobId: string) {
+  return `${scraperJobPrefix(orgId, jobId)}screenshot.png`;
 }
 
 /** Hours a job's objects are kept before the sweep deletes them. */

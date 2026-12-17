@@ -7,6 +7,9 @@ services:
       FEATURE_SCRAPER: 'true'
       SCRAPER_EGRESS_URL: http://scraper-egress:4312
       SCRAPER_EGRESS_TOKEN: ${SCRAPER_EGRESS_TOKEN:-}
+      # Empty (the default) leaves the browser engine unregistered; see the scraper-browser service.
+      SCRAPER_BROWSER_URL: ${SCRAPER_BROWSER_URL:-}
+      SCRAPER_BROWSER_TOKEN: ${SCRAPER_BROWSER_TOKEN:-}
       WORKER_QUEUES: scraper:*
       WORKER_HEALTH_PORT: '4204'
     restart: unless-stopped
@@ -26,6 +29,44 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4312/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  # Headless Chromium for JavaScript-rendered pages (Phase 03, SD-037). Reachable only on the
+  # internal crawler-control network; every browser request leaves through scraper-egress.
+  # Chromium's own sandbox stays on: the seccomp profile is Docker's default plus clone and
+  # unshare for user, PID and network namespaces only (mount, UTS, IPC and cgroup namespaces
+  # stay refused) and chroot, so the sandbox needs no capability (SD-037, SD-042). Not on
+  # scraper-data: no route to Postgres, Redis or storage. Optional: the scraper registers the browser engine only when
+  # SCRAPER_BROWSER_URL and SCRAPER_BROWSER_TOKEN are set.
+  scraper-browser:
+    image: apptoolkitlab/worker:${PLATFORM_IMAGE_SHA:?set the built git SHA}
+    profiles: [scraper-browser]
+    command: ['node', 'apps/worker/dist/scraper/browser/service.js']
+    user: node
+    environment:
+      NODE_ENV: production
+      SCRAPER_EGRESS_URL: http://scraper-egress:4312
+      SCRAPER_EGRESS_TOKEN: ${SCRAPER_EGRESS_TOKEN:-}
+      SCRAPER_BROWSER_TOKEN: ${SCRAPER_BROWSER_TOKEN:-}
+      SCRAPER_BROWSER_PROVIDER: ${SCRAPER_BROWSER_PROVIDER:-playwright}
+      HOME: /home/node
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/node:size=64m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./security/seccomp-chromium.json
+    shm_size: 256m
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    networks: [crawler-control]
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4313/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 4

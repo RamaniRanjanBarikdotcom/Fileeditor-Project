@@ -164,6 +164,68 @@ export type ResourceBudget = z.infer<typeof resourceBudgetSchema>;
 export const requestedBudgetSchema = resourceBudgetSchema.partial().strict();
 export type RequestedBudget = z.infer<typeof requestedBudgetSchema>;
 
+// ─── Browser acquisition (Phase 03) ─────────────────────────────────────────
+
+/**
+ * How a page is acquired. auto: static HTTP first, the browser only when the static
+ * result recommends rendering (and never after a policy stop); static: never a
+ * browser; browser: always the browser, with no silent static fallback.
+ */
+export const ACQUISITION_MODES = ['auto', 'static', 'browser'] as const;
+export const acquisitionModeSchema = z.enum(ACQUISITION_MODES);
+export type AcquisitionMode = z.infer<typeof acquisitionModeSchema>;
+
+/**
+ * Typed, bounded, read-oriented browser interactions. There is no action that types
+ * text, submits a form or runs code; a click on a submit control or a control whose
+ * label names a purchase, post, delete or sign-in is refused, and the browser's
+ * network layer refuses every request other than GET and HEAD.
+ */
+export const BROWSER_ACTION_TYPES = ['wait-for', 'scroll', 'infinite-scroll', 'load-more', 'paginate', 'expand', 'select'] as const;
+export const browserActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('wait-for'), selector: cssSelectorSchema, timeoutMs: z.number().int().min(100).max(15_000).optional() }).strict(),
+  z.object({ type: z.literal('scroll'), steps: z.number().int().min(1).max(20).optional() }).strict(),
+  z.object({
+    type: z.literal('infinite-scroll'), recordSelector: cssSelectorSchema, maxSteps: z.number().int().min(1).max(30).optional(),
+    endSelector: cssSelectorSchema.optional(),
+  }).strict(),
+  z.object({
+    type: z.literal('load-more'), selector: cssSelectorSchema, recordSelector: cssSelectorSchema.optional(),
+    maxClicks: z.number().int().min(1).max(20).optional(),
+  }).strict(),
+  z.object({
+    type: z.literal('paginate'), nextSelector: cssSelectorSchema, recordSelector: cssSelectorSchema,
+    maxPages: z.number().int().min(2).max(10).optional(),
+  }).strict(),
+  z.object({ type: z.literal('expand'), selector: cssSelectorSchema, max: z.number().int().min(1).max(20).optional() }).strict(),
+  z.object({ type: z.literal('select'), selector: cssSelectorSchema, value: z.string().max(200) }).strict(),
+]);
+export type BrowserAction = z.infer<typeof browserActionSchema>;
+
+export const browserOptionsSchema = z.object({
+  /** Readiness: wait until this selector holds real (non-placeholder) content. */
+  waitFor: cssSelectorSchema.optional(),
+  readinessTimeoutMs: z.number().int().min(1_000).max(30_000).optional(),
+  actions: z.array(browserActionSchema).max(10).optional(),
+  /** A viewport screenshot stored with the job as evidence (off by default). */
+  screenshot: z.boolean().optional(),
+  /** Keep the page's own JSON data responses (bounded) for structured extraction. */
+  observeResponses: z.boolean().optional(),
+  /** Images are not fetched unless asked for (they are rarely needed to read a page). */
+  loadImages: z.boolean().optional(),
+}).strict();
+export type BrowserOptions = z.infer<typeof browserOptionsSchema>;
+
+/** Hard bounds for one browser render; the worker asks the browser service for less. */
+export const browserRenderLimitsSchema = z.object({
+  timeoutMs: z.number().int().min(5_000).max(120_000),
+  maxRequests: z.number().int().min(1).max(500),
+  maxBytes: z.number().int().min(65_536).max(33_554_432),
+  maxRedirects: z.number().int().min(0).max(20),
+  maxResponseBytes: z.number().int().min(1_024).max(2 * 1024 * 1024),
+}).strict();
+export type BrowserRenderLimits = z.infer<typeof browserRenderLimitsSchema>;
+
 // ─── Requests ────────────────────────────────────────────────────────────────
 
 export const EXTRACTION_MODES = ['crawl', 'extract', 'preview'] as const;
@@ -200,6 +262,10 @@ export const extractionRequestSchema = z.object({
   include: z.array(z.enum(EXTRACTION_SECTIONS)).min(1).max(EXTRACTION_SECTIONS.length).optional(),
   /** Report candidate fields found without a schema (deterministic; no AI). */
   discover: z.boolean().optional(),
+  /** Extract mode: how the page is acquired (default auto). */
+  acquisition: acquisitionModeSchema.optional(),
+  /** Extract mode: browser settings, used when the browser acquires the page. */
+  browser: browserOptionsSchema.optional(),
 }).strict();
 export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
 
@@ -231,6 +297,17 @@ export const accessPolicySchema = z.object({
   blockedPlatforms: z.array(socialPlatformSchema),
 }).strict();
 export type AccessPolicy = z.infer<typeof accessPolicySchema>;
+
+/** What the worker sends the isolated browser service for one page. */
+export const browserRenderTaskSchema = z.object({
+  url: httpUrlSchema,
+  orgId: z.string().min(1).max(100),
+  taskId: z.string().min(1).max(100),
+  policy: accessPolicySchema,
+  options: browserOptionsSchema,
+  limits: browserRenderLimitsSchema,
+}).strict();
+export type BrowserRenderTask = z.infer<typeof browserRenderTaskSchema>;
 
 // ─── Page artifacts ──────────────────────────────────────────────────────────
 
@@ -267,6 +344,21 @@ export const pageArtifactSchema = z.object({
   acquisitionEngineVersion: z.string().max(40),
   redirects: z.array(z.object({ from: httpUrlSchema, to: httpUrlSchema, status: z.number().int().min(300).max(399) }).strict()).max(20),
   policyDecision: targetPolicySchema,
+  /** Set when a browser produced the content: what ran and how the page was judged ready. */
+  rendering: z.lazy(() => browserRenderingSchema).optional(),
+  /**
+   * Set on a stored copy that differs from what was acquired (SD-043): `content` is then the
+   * minimized copy, while `contentHash` and `byteLength` above stay those of the acquired
+   * source that extraction read and evidence cites.
+   */
+  stored: z.object({
+    contentHash: sha256,
+    byteLength: z.number().int().min(0),
+    minimization: z.literal('in-place'),
+    emptiedScripts: z.number().int().min(0),
+    redactedDataBlocks: z.number().int().min(0),
+    clearedValues: z.number().int().min(0),
+  }).strict().optional(),
 }).strict();
 export type PageArtifact = z.infer<typeof pageArtifactSchema>;
 
@@ -385,6 +477,47 @@ export const renderingDiagnosticsSchema = z.object({
 }).strict();
 export type RenderingDiagnostics = z.infer<typeof renderingDiagnosticsSchema>;
 
+/** What a browser acquisition did: provider, readiness, network policy outcomes, interactions. */
+export const browserRenderingSchema = z.object({
+  provider: z.enum(['playwright-chromium', 'puppeteer-chromium']),
+  browserVersion: z.string().max(80),
+  headless: z.boolean(),
+  readiness: z.object({
+    ready: z.boolean(),
+    basis: z.enum(['selector', 'settled', 'timeout', 'stopped']),
+    waitedMs: z.number().int().min(0),
+    placeholderSeen: z.boolean(),
+  }).strict(),
+  network: z.object({
+    requests: z.number().int().min(0),
+    fulfilled: z.number().int().min(0),
+    bytes: z.number().int().min(0),
+    redirects: z.number().int().min(0),
+    blocked: z.record(z.string().regex(/^[A-Z_]{2,40}$/), z.number().int().min(0)),
+    webSockets: z.number().int().min(0),
+    downloads: z.number().int().min(0),
+    popups: z.number().int().min(0),
+  }).strict(),
+  snapshot: z.object({
+    truncated: z.boolean(),
+    shadowRoots: z.number().int().min(0),
+    framesInlined: z.number().int().min(0),
+    framesSkipped: z.number().int().min(0),
+    observedResponses: z.number().int().min(0),
+    collectedRecords: z.number().int().min(0),
+  }).strict(),
+  actions: z.array(z.object({
+    type: z.enum(BROWSER_ACTION_TYPES),
+    status: z.enum(['done', 'stopped', 'refused', 'failed']),
+    steps: z.number().int().min(0),
+    stopReason: z.string().max(60),
+    records: z.number().int().min(0).optional(),
+  }).strict()).max(10),
+  screenshot: z.boolean(),
+  durationMs: z.number().int().min(0),
+}).strict();
+export type BrowserRendering = z.infer<typeof browserRenderingSchema>;
+
 /** An artifact as reported in results: everything but its content. */
 export const artifactSummarySchema = pageArtifactSchema.omit({ content: true });
 export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
@@ -392,6 +525,23 @@ export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
 export const RUN_OUTCOMES = ['success', 'partial', 'restricted', 'unsupported', 'failed', 'cancelled'] as const;
 export const runOutcomeSchema = z.enum(RUN_OUTCOMES);
 export type RunOutcome = z.infer<typeof runOutcomeSchema>;
+
+/** How the page was acquired: the requested mode and each attempt, in order. */
+export const routingDiagnosticsSchema = z.object({
+  mode: acquisitionModeSchema,
+  escalated: z.boolean(),
+  reason: z.string().max(300),
+  attempts: z.array(z.object({
+    engineId: identifier,
+    outcome: runOutcomeSchema,
+    assessment: z.enum(RENDERING_ASSESSMENTS).optional(),
+    artifactId: opaqueId.optional(),
+    records: z.number().int().min(0),
+    missingRequiredFields: z.array(fieldKey).max(100),
+    used: z.boolean(),
+  }).strict()).max(3),
+}).strict();
+export type RoutingDiagnostics = z.infer<typeof routingDiagnosticsSchema>;
 
 export const resourceUsageSchema = z.object({
   requests: z.number().int().min(0),
@@ -416,6 +566,7 @@ export const engineExecutionResultSchema = z.object({
   artifacts: z.array(artifactSummarySchema).max(20).optional(),
   /** Engines that ran, in order (pipelines run several). */
   engines: z.array(z.object({ id: identifier, version: z.string().max(40), stage: z.enum(['complete', 'acquisition', 'extraction']) }).strict()).max(20).optional(),
+  routing: routingDiagnosticsSchema.optional(),
 }).strict();
 export type EngineExecutionResult = z.infer<typeof engineExecutionResultSchema>;
 
@@ -449,6 +600,7 @@ export const extractionResultSchema = z.object({
   rendering: renderingDiagnosticsSchema.optional(),
   artifacts: z.array(artifactSummarySchema).max(20).optional(),
   engines: z.array(z.object({ id: identifier, version: z.string().max(40), stage: z.enum(['complete', 'acquisition', 'extraction']) }).strict()).max(20).optional(),
+  routing: routingDiagnosticsSchema.optional(),
 }).strict();
 export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 
@@ -456,3 +608,23 @@ export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 export function parseExtractionRequest(input: unknown): ExtractionRequest {
   return extractionRequestSchema.parse(input);
 }
+
+/**
+ * What the browser service returns for one render. The service runs untrusted pages, so
+ * the worker validates its answer like any other input before building an artifact.
+ */
+export const browserRenderResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    finalUrl: httpUrlSchema,
+    status: z.number().int().min(100).max(599),
+    contentType: z.string().max(200),
+    challenge: z.boolean(),
+    html: z.string().max(8_000_000),
+    redirects: z.array(z.object({ from: z.string().max(4096), to: z.string().max(4096), status: z.number().int().min(300).max(399) }).strict()).max(20),
+    rendering: browserRenderingSchema,
+    screenshotBase64: z.string().max(4_200_000).optional(),
+  }).strict(),
+  z.object({ ok: z.literal(false), code: z.string().regex(/^[A-Z_]{2,40}$/), rendering: browserRenderingSchema.optional() }).strict(),
+]);
+export type BrowserRenderResult = z.infer<typeof browserRenderResultSchema>;

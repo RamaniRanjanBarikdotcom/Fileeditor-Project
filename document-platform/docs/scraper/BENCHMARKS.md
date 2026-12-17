@@ -167,6 +167,45 @@ is in the lockfile; SD-030 records that choice.
   the engine reported the publisher's claim faithfully, not that the claim is
   true.
 
+## Browser acquisition (Phase 03, 2026-12-17)
+
+`apps/worker/test/bench/scraper-browser-benchmark.cjs [playwright|puppeteer] [runs]`
+runs the real planner and pipeline (HTTP engine, browser engine, both
+extractors) over 10 local fixtures with known values: 5 pages that build their
+content in JavaScript (a timer, a fetched JSON response, an external script, a
+900 ms delay, a price in an open shadow root) and 5 static pages. Each page has
+two required fields (name, price); a value counts only when it is observed and
+exactly equal to the known one. Everything goes through a synthetic egress; the
+browser never touches the network. 3 runs per mode, Node 22 and Chromium
+160.0.8195.44 on an Apple-silicon Mac, both providers in one process each.
+
+| Provider | Mode | Correct values | Renders per pass (10 pages) | Median, dynamic pages | Median, static pages |
+|---|---|---|---|---|---|
+| Playwright | static | 33 / 60 (55%) | 0 | 13 ms | 14 ms |
+| Playwright | automatic | 60 / 60 (100%) | 5 | 899 ms | 13 ms |
+| Playwright | browser | 60 / 60 (100%) | 10 | 885 ms | 879 ms |
+| Puppeteer | static | 33 / 60 (55%) | 0 | 13 ms | 13 ms |
+| Puppeteer | automatic | 60 / 60 (100%) | 5 | 1,042 ms | 13 ms |
+| Puppeteer | browser | 60 / 60 (100%) | 10 | 1,022 ms | 867 ms |
+
+Rerun on the final Phase 03 code (after the security review: popup blocker,
+navigation scope, stored static copies). The first run of the phase gave the
+same correct counts and render counts, with medians within 3% of these. The
+static extraction benchmark above was rerun on the same code: 124 / 124
+values, 303 / 303 with evidence, all 12 pages passing, unchanged.
+
+What it shows: automatic mode starts the browser only for the five pages that
+need it and keeps static pages at static speed; static mode misses every value
+a script writes (the 3 it finds on dynamic pages are the shadow-root page's
+name, which is in the HTML); a render costs roughly 0.9–1 s here, most of it
+the readiness check waiting for the page to settle.
+
+What it does not show: these fixtures and the routing rules were written in
+the same phase, so 100% means the fixtures behave as designed, not that real
+sites will. Timings are a warm local browser with no real network; a real
+page adds its own network time inside the egress. No CAPTCHA, login or
+anti-bot page is in the set (they stop as restricted by design, SD-041).
+
 ## Extending the set
 
 Add a page under `fixtures/pages/`, add its expectations to `gold.json`, and run

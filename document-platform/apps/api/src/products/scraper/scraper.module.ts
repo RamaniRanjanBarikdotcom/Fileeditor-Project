@@ -9,7 +9,7 @@ import {
   scraperExportKey, scraperResultKey, type ScraperExportFormat, type ScraperJobMode,
 } from '@docconv/shared-types';
 import {
-  classifyTarget, DEFAULT_ACCESS_POLICY, extractionRequestSchema, safeErrorMessage, SCRAPER_CONTRACT_VERSION,
+  browserOptionsRequested, classifyTarget, DEFAULT_ACCESS_POLICY, extractionRequestSchema, safeErrorMessage, SCRAPER_CONTRACT_VERSION,
   type ScraperErrorCode, type TargetPolicyDecision,
 } from '@docconv/scraper-core';
 import { createStorageConfig, StorageClient } from '@docconv/storage';
@@ -40,11 +40,14 @@ class StartCrawl {
   @IsUUID() requestId!: string;
   /** crawl (default) or extract: one page through the static extraction engines. */
   @IsOptional() @IsIn(SCRAPER_JOB_MODES) mode?: ScraperJobMode;
-  /** Extract mode only: { fields?, recordSelector?, maxRecords?, include?, discover? }, validated by the scraper contract. */
+  /**
+   * Extract mode only: { fields?, recordSelector?, maxRecords?, include?, discover?, acquisition?, browser? },
+   * validated by the scraper contract. acquisition is auto (default), static or browser.
+   */
   @IsOptional() @IsObject() extraction?: Record<string, unknown>;
 }
 
-const EXTRACTION_OPTIONS = new Set(['fields', 'recordSelector', 'maxRecords', 'include', 'discover']);
+const EXTRACTION_OPTIONS = new Set(['fields', 'recordSelector', 'maxRecords', 'include', 'discover', 'acquisition', 'browser']);
 
 /**
  * The stored options of an extract job, checked against the scraper contract (the
@@ -76,6 +79,8 @@ export function extractionOptions(url: string, input: Record<string, unknown> | 
       ...(options.maxRecords !== undefined && { maxRecords: options.maxRecords }),
     } }),
     ...(options.include !== undefined && { include: options.include }),
+    ...(options.acquisition !== undefined && options.acquisition !== 'auto' && { acquisition: options.acquisition }),
+    ...(options.browser !== undefined && { browser: options.browser }),
     discover: options.discover !== false,
   };
   const parsed = extractionRequestSchema.safeParse({ contractVersion: SCRAPER_CONTRACT_VERSION, mode: 'extract', targets: [{ kind: 'url', url }], ...stored });
@@ -83,6 +88,9 @@ export function extractionOptions(url: string, input: Record<string, unknown> | 
     const issue = parsed.error.issues[0]!;
     const path = issue.path.join('.').replace(/^schema\./, '');
     throw new BadRequestException(`${path || 'extraction'}: ${issue.message}`.slice(0, 300));
+  }
+  if (parsed.data.acquisition === 'static' && browserOptionsRequested(parsed.data)) {
+    throw new BadRequestException('Browser settings apply only in automatic or headless browser mode.');
   }
   if (!Array.isArray(fields) || !fields.length) {
     if (options.recordSelector !== undefined && options.recordSelector !== '') throw new BadRequestException('A record selector needs at least one field.');

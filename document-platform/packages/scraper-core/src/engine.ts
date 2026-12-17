@@ -23,6 +23,8 @@ export interface EngineContext {
   readonly signal: AbortSignal;
   /** Epoch milliseconds after which the engine must stop. */
   readonly deadline: number;
+  /** The validated request (pipelines): an acquisition engine reads its own options from it. */
+  readonly request?: ExtractionRequest;
 }
 
 export interface EngineSupportResult {

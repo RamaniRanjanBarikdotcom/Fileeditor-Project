@@ -24,7 +24,10 @@ Phase plans: `docs/scraper/execplans/phase-NN.md`.
 Code: `apps/api/src/products/scraper/`, `apps/worker/src/scraper/`,
 `apps/web/src/app/app/products/scraper/`, `packages/shared-types/src/scraper.ts`,
 `packages/scraper-core/` (contracts, registry, planner, pipeline; SD-018, SD-027),
-`packages/scraper-engines/` (HTML and structured-data extraction; SD-029).
+`packages/scraper-engines/` (HTML and structured-data extraction; SD-029),
+`apps/worker/src/scraper/browser/` and `browser-engine.ts` (the `scraper-browser`
+service and the `browser-chromium` engine; SD-037 to SD-044,
+`docs/scraper/SECURITY-BROWSER.md`).
 
 Rules:
 
@@ -41,8 +44,19 @@ Rules:
   fixed bounds. No stealth, CAPTCHA solving or evasion, no credentials, and no
   browser or other-engine fallback for restricted or social targets. Social
   platforms are reachable only through a registered connector (SD-019).
-- Treat page content as untrusted data, including for AI. Never run scripts
-  from users, pages or models.
+- Treat page content as untrusted data, including for AI. Page scripts run only
+  inside the sandboxed `scraper-browser` service (SD-037), never in the API or
+  worker processes. Never run scripts from users or models: browser settings
+  and steps are declarative and bounded by the contract (SD-040).
+- The scraper browser keeps Chromium's sandbox: never add `--no-sandbox` or
+  other weakening switches (they are refused at launch). Every browser request
+  goes through the router and the egress; Chromium never follows a redirect
+  itself. A challenge or restricted target stops the job; it never escalates
+  or switches engines (SD-039, SD-041). Do not widen
+  `security/seccomp-chromium.json` (only user, PID and network namespaces;
+  SD-042), and keep the `scraper-browser` CI job required and passing: if
+  Chromium cannot sandbox somewhere, the job fails; never relax it. Steps
+  stay on the loaded page's origin and never submit (SD-044).
 - Missing is not zero. Accepted fields carry evidence. Never invent values.
 - Tenant data stays in the `scraper` schema, scoped by `org_id`. Cross-tenant
   ids return 404.

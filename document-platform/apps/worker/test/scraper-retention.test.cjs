@@ -57,6 +57,7 @@ test('only expired complete jobs and old failed jobs are eligible; the query nev
 test('deletes only the eligible job\'s own objects, never other jobs, other tenants or non-scraper files', async () => {
   const keys = [
     'scraper/org-a/job-expired/result.json', 'scraper/org-a/job-expired/artifact.json', 'scraper/org-a/job-expired/pages.csv',
+    'scraper/org-a/job-expired/artifact-1.json', 'scraper/org-a/job-expired/screenshot.png', 'scraper/org-b/job-expired/screenshot.png',
     'scraper/org-a/job-active/pages.csv', 'scraper/org-a/job-expired-2/pages.csv', 'scraper/org-b/job-expired/pages.csv',
     'conversions/org-a/job-expired/output.pdf', 'scraper/org-a/job-running/result.json', 'scraper/org-a/job-failed-new/result.json',
   ];
@@ -67,7 +68,9 @@ test('deletes only the eligible job\'s own objects, never other jobs, other tena
     job('job-failed-new', 'org-a', 'failed', { createdAt: hours(-2) }),
   ], keys);
   const outcome = await sweepScraperRetention(w.db, w.storage, { now, retentionHours: 24 });
-  assert.deepEqual(outcome, { purged: 1, failed: 0, deleted: 3 });
+  assert.deepEqual(outcome, { purged: 1, failed: 0, deleted: 5 });
+  assert.ok(!w.objects.has('scraper/org-a/job-expired/screenshot.png'), 'the screenshot and both artifacts go with the job');
+  assert.ok(w.objects.has('scraper/org-b/job-expired/screenshot.png'), 'another workspace\'s screenshot is untouched');
   assert.deepEqual([...w.objects].sort(), keys.filter((key) => !key.startsWith('scraper/org-a/job-expired/')).sort());
   assert.ok(w.objects.has('scraper/org-a/job-expired-2/pages.csv'), 'a job id that shares a prefix is untouched');
   assert.ok(w.objects.has('scraper/org-b/job-expired/pages.csv'), 'the same job id in another workspace is untouched');

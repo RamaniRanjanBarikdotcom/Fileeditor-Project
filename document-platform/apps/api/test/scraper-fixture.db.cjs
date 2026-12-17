@@ -12,7 +12,8 @@ const { PlatformDataService } = require('../dist/core/platform-data/platform-dat
 const fixtureHost = 'authorized.example';
 const PRODUCT_PAGE = '<!doctype html><html><head><title>Fixture kettle</title>'
   + '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Fixture kettle","sku":"FK-1",'
-  + '"offers":{"@type":"Offer","price":"20.00","priceCurrency":"EUR"}}</script></head>'
+  + '"offers":{"@type":"Offer","price":"20.00","priceCurrency":"EUR"}}</script>'
+  + '<script>track("fixture-tracking-code");</script></head>'
   + '<body><main><h1>Fixture kettle</h1><span class="price">=1+1</span><span class="sku">FK-1</span></main></body></html>';
 const expectedHost = '127.0.0.1';
 
@@ -234,6 +235,18 @@ test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed 
     // Retention: once expired, the sweep deletes the stored objects and marks the job purged.
     const prefix = `scraper/${orgs[0].id}/${extractId}/`;
     assert.ok((await storage.list('outputs', prefix, 100)).length >= 4, 'result, artifact and three exports were stored');
+    // The stored artifact is the minimized copy (SD-043): the source's identity for the evidence, the copy's own beside it.
+    const storedCopy = JSON.parse((await storage.downloadBuffer('outputs', `${prefix}artifact.json`)).toString('utf8'));
+    assert.ok(view.result.evidence.some((item) => item.contentHash === storedCopy.contentHash), 'evidence cites the acquired source');
+    assert.match(storedCopy.stored.contentHash, /^sha256:/);
+    assert.notEqual(storedCopy.stored.contentHash, storedCopy.contentHash);
+    assert.doesNotMatch(storedCopy.content, /fixture-tracking-code/, 'no script code is stored');
+    assert.match(storedCopy.content, /"sku":"FK-1"/, 'structured data is kept');
+    for (const format of ['png', 'screenshot', 'artifact', 'artifact-1', 'result']) {
+      assert.equal((await call(`/jobs/${extractId}/export/${format}`, 0)).status, 404, `no ${format} through the export endpoint`);
+    }
+    assert.doesNotMatch(JSON.stringify(view), /fixture-tracking-code/, 'the result endpoint carries no artifact content');
+    assert.ok((view.result.artifacts ?? []).every((artifact) => !('content' in artifact)), 'artifact summaries only');
     // A completed crawl job whose exports expired: downloads already refuse it; the sweep now deletes its objects too.
     const expiredCrawl = await waitFor((await (await call('/jobs', 0, { url: `https://${fixtureHost}/`, maxPages: 1, requestId: randomUUID() })).json()).data.id);
     assert.equal(expiredCrawl.status, 'complete');
