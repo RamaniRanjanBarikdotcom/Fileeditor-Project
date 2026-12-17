@@ -13,6 +13,7 @@
     "@docconv/blog-engine": "workspace:*",
     "@docconv/conversion-router": "workspace:*",
     "@docconv/logging": "workspace:*",
+    "@docconv/scraper-core": "workspace:*",
     "@docconv/shared-types": "workspace:*",
     "@docconv/storage": "workspace:*",
     "@docconv/url-security": "workspace:*",

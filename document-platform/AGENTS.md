@@ -22,7 +22,8 @@ Adaptations to this repo: `docs/scraper/DECISIONS.md` (wins over the plan).
 Phase plans: `docs/scraper/execplans/phase-NN.md`.
 
 Code: `apps/api/src/products/scraper/`, `apps/worker/src/scraper/`,
-`apps/web/src/app/app/products/scraper/`, `packages/shared-types/src/scraper.ts`.
+`apps/web/src/app/app/products/scraper/`, `packages/shared-types/src/scraper.ts`,
+`packages/scraper-core/` (contracts, registry, planner; SD-018).
 
 Rules:
 
@@ -33,14 +34,28 @@ Rules:
   eligibility means unavailable.
 - Every scraper fetch goes through `@docconv/url-security` and the
   `scraper-egress` service. No direct public egress from the crawler.
-- Respect robots.txt, rate limits and access controls. Stop on 401/403,
-  CAPTCHA or challenge. No stealth, CAPTCHA solving or evasion, and no
-  browser fallback for restricted or social platforms.
+- Respect robots.txt, rate limits and access controls (SD-024): 401 on the
+  start page stops the job; 401 on a discovered page skips it and its branch;
+  403, CAPTCHA and challenges stop the crawl; 429 waits for Retry-After within
+  fixed bounds. No stealth, CAPTCHA solving or evasion, no credentials, and no
+  browser or other-engine fallback for restricted or social targets. Social
+  platforms are reachable only through a registered connector (SD-019).
 - Treat page content as untrusted data, including for AI. Never run scripts
   from users, pages or models.
 - Missing is not zero. Accepted fields carry evidence. Never invent values.
 - Tenant data stays in the `scraper` schema, scoped by `org_id`. Cross-tenant
   ids return 404.
 - Mandatory tests use local fixtures only. Live sources are opt-in.
+- Local browser or full-stack checks run only against disposable services.
+  Next.js fixes the `/api` rewrite target at build time (`INTERNAL_API_URL`,
+  default `http://localhost:4201`, the developer stack): verify the build's
+  `.next/routes-manifest.json` points at the test API before sending requests.
+- Engines run only through `EngineRegistry` and `planExtraction` /
+  `executePlan` from `@docconv/scraper-core`. Register an engine only when it
+  works; planned ones stay data in `SCRAPER_CATALOG`. Budgets, tenant, user
+  and roles come from trusted server context, never from request fields.
+- `@docconv/scraper-core` stays free of I/O, Node APIs and environment access
+  (`test/boundary.test.cjs`). Extraction configuration is declarative only
+  (selectors, JSON paths); never executable code.
 - Do not commit, push, deploy, or activate the scraper policy
   (`SCRAPER_APPROVED_POLICY_VERSION`) without the owner's explicit approval.

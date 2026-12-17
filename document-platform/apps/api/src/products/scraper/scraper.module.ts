@@ -1,6 +1,6 @@
 import {
   Body, ConflictException, Controller, ForbiddenException, Get, Inject, Injectable, Module,
-  NotFoundException, Param, Post, Query, Req, ServiceUnavailableException,
+  NotFoundException, Param, Post, Query, Req, ServiceUnavailableException, UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectQueue, BullModule } from '@nestjs/bullmq';
 import { PLATFORM_SDK, productQueuePriority, type PlatformRequest, type PlatformSdk } from '@docconv/platform-sdk';
@@ -8,12 +8,20 @@ import {
   creditCost, queueConfiguration, SCRAPER_EXPORT_FORMATS, SCRAPER_PAGE_CAP, SCRAPER_POLICY_VERSION,
   scraperExportKey, type ScraperExportFormat,
 } from '@docconv/shared-types';
+import { classifyTarget, DEFAULT_ACCESS_POLICY, safeErrorMessage, type ScraperErrorCode, type TargetPolicyDecision } from '@docconv/scraper-core';
 import { createStorageConfig, StorageClient } from '@docconv/storage';
 import { validateHttpUrl } from '@docconv/url-security';
 import { IsInt, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import type { Queue } from 'bullmq';
 import { ProductDatabases } from '../../common/product-databases.service';
 import { cursorListArgs, cursorPage } from '../../common/cursor-page';
+
+/** Why a target is refused before a job is created (HTTP 422). */
+const REFUSAL_CODES: Record<Exclude<TargetPolicyDecision, 'allowed'>, ScraperErrorCode> = {
+  'connector-required': 'CONNECTOR_UNAVAILABLE',
+  restricted: 'POLICY_RESTRICTED',
+  unsupported: 'UNSUPPORTED_TARGET',
+};
 
 const queue = queueConfiguration('scraper:crawl');
 const policy = SCRAPER_POLICY_VERSION;
@@ -65,6 +73,16 @@ class ScraperService {
     if (!(await this.info(orgId)).accepted) throw new ForbiddenException('A workspace manager must accept the scraper policy first.');
     const url = validateHttpUrl(input.url);
     url.hash = '';
+    // Refuse, before anything is stored or charged, targets the crawler must not take:
+    // connector-only platforms (no connector is deployed yet), operator-blocked platforms and
+    // unsupported kinds. The worker repeats this through the planner before any fetch.
+    const target = classifyTarget({ kind: 'url', url: url.href }, { policy: { ...DEFAULT_ACCESS_POLICY, policyVersion: policy, acceptedVersion: policy } });
+    if (target.policy !== 'allowed') {
+      const code = REFUSAL_CODES[target.policy];
+      const message = safeErrorMessage(code);
+      // Also in the { success, error } shape the web client reads, so the page shows the reason.
+      throw new UnprocessableEntityException({ success: false, statusCode: 422, code, message, error: { code, message } });
+    }
     const job = await this.db.scraperJob.upsert({
       where: { orgId_requestId: { orgId, requestId: input.requestId } }, update: {},
       create: { orgId, requestId: input.requestId, url: url.href, maxPages: input.maxPages },

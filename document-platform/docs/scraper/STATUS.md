@@ -13,7 +13,93 @@ run), `COMPLETE` (every gate item has passing evidence).
 | Phase | Status | Updated | Notes |
 |---|---|---|---|
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
-| 01–11 | NOT STARTED | — | Phase 01 may start when the owner asks. |
+| 01 Core architecture, contracts, security | **INCOMPLETE** (locally verified; remote CI pending) | 2026-12-17 | Checks 1–9 below pass after the final review changes (SD-019 revision, SD-024 to SD-026). `COMPLETE` needs the CI run for the pushed commit. |
+| 02–11 | NOT STARTED | — | Phase 02 starts only when the owner asks. |
+
+## Phase 01 (2026-12-17): core architecture, engine contracts and security
+
+Plan: [execplans/phase-01.md](execplans/phase-01.md). Baseline `2bfe015` (branch
+`feat/platform-core` equal to `origin`, clean tree). Decisions SD-018 to SD-026.
+
+### What exists now
+
+- `@docconv/scraper-core`: versioned Zod contracts (`SCRAPER_CONTRACT_VERSION`
+  1) for every type in the brief; 20 capabilities; the engine interface and
+  `EngineRegistry`; deterministic classification; the policy-aware planner;
+  budget resolution; evidence helpers; 17 structured error codes; URL
+  redaction; `executionScoped` for revocable engine network access.
+- **One implemented engine**, `plan-k-crawler` (the existing crawler behind
+  the engine interface; capabilities http-acquisition, static-html-extraction,
+  link-discovery, source-evidence). The 27 planned engines and connectors
+  (E01–E15, S01–S12) are data in `SCRAPER_CATALOG` with status `planned` or
+  `partial`; none is registered or executable.
+- **Enforced at run time** (not schema only): page cap, request count,
+  redirect chain depth, response bytes, overall deadline, host delay (from
+  trusted settings; a request may only tighten them), cancellation, revocation
+  of engine network access when execution ends (SD-025), policy acceptance,
+  connector-only and blocked platforms (refused in the API before charging,
+  and again by the worker's planner before any fetch; SD-019), HTTP 401, 403,
+  429 and challenge handling (SD-024), forbidden ports, and every existing
+  url-security rule.
+- **Not yet built** (later phases): extraction beyond URL, title and status;
+  browser engines; social connectors; pagination; bulk targets; evidence
+  persistence; a user cancel endpoint. Browser hardening for Phase 03 is
+  specified in SD-021.
+
+### Gate evidence (local, Node 22.24.0, pnpm 11.24.0, after the final code change)
+
+| # | Check | Command | Result |
+|---|---|---|---|
+| 1 | Install | `corepack pnpm install --frozen-lockfile` | Pass ("Already up to date"). The lockfile differs from the baseline only by the `scraper-core` importer (`zod` 3.25.76, already present) and two workspace links |
+| 2 | Prisma | `corepack pnpm db:generate` | Pass |
+| 3 | Lint | `corepack pnpm lint` (oxlint and product boundaries) | Pass, 0 warnings |
+| 4 | Typecheck | `corepack pnpm typecheck` | Pass |
+| 5 | Build | `corepack pnpm build` | Pass |
+| 6 | Tests | `corepack pnpm test` | Pass, exit 0: 311 tests, 308 pass, 0 fail, 3 skipped. Root 9/9; api 96/96; web 35/35; worker 59 pass + 3 skipped (Poppler and pdf2docx are not installed on the Mac; see 8); scraper-core 33/33; url-security 20/20; other packages 56/56. The real-Chromium boundary test ran here (Puppeteer's cached Chrome) and passed |
+| 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway `postgres:16-alpine`, `redis:7-alpine` and the pinned silo image on 127.0.0.1:55432/56379/59000, removed afterwards | Pass (1/1): every earlier assertion plus the Phase 01 additions (TEST_MATRIX) |
+| 8 | Worker image | `docker build --target runtime -f apps/worker/Dockerfile .`, then `node --test test/*.test.cjs` in the image with `--network none` and `WORKER_REQUIRE_NATIVE_TOOLS=1` | Pass: 62/62, 0 skipped, including real Chromium (`/usr/bin/chromium`) and the authorization and deadline suites (image removed afterwards) |
+| 9 | Real browser (UI) | Headless Chromium against `next start` (a build whose `/api` proxy was verified to target the test API), the working-tree API and worker, a synthetic egress, and throwaway Postgres, Redis and silo, all removed afterwards | Pass, 14 checks: an unauthenticated visitor is sent to sign-in; sign-in; scraper page; policy acceptance; eligible URL submitted and job created; job completed ("complete · 2 pages"), credits 5 → 3; JSON (2 rows), CSV (header and 2 rows) and XLSX (`PK`) downloads through signed URLs; a LinkedIn URL is refused and the page shows "This platform can only be read through an approved connector, and none is available yet."; no credits, job or egress request for it; a second workspace sees no jobs and gets 404 for the first workspace's export. Every HTTP status ≥ 400 seen: the sign-in page's anonymous session probes (`auth/me`, `auth/refresh`, 401, as in Phase 00) and the deliberate 422. Console errors: only the browser's "Failed to load resource" lines for those same responses |
+| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | Pending (recorded after the push) |
+
+### Incident during verification (2026-12-17)
+
+The first two attempts at check 9 started `next start` from the working
+tree's existing web build. Next.js fixes the `/api` rewrite target at build
+time, and that build pointed at the default `http://localhost:4201`, the
+owner's running development API (`docconv-api`). Each attempt therefore
+registered one synthetic account in the **development database** through the
+normal sign-up path (emails `p01-owner-<uuid>@fixture.invalid`; the `.invalid`
+domain cannot receive mail), and the anonymous page visit made read-only
+session probes there. Nothing else was sent: both attempts stopped at the next
+step. The two accounts (and the workspace each sign-up creates) were **not
+removed**: that needs the owner's approval. The harness now refuses to start
+unless the build's rewrites point at the test API, and AGENTS.md records the
+rule.
+
+### Known limitations and remaining risks
+
+- The browser renderer still runs Chromium without its sandbox and has no
+  download policy (SD-021, mandatory for Phase 03).
+- The isolation of the external `scraper-data` network is defined by the
+  deployment, not by this repository (SD-025).
+- The web page shows a reason for the new 422 only; other API errors on that
+  page still show its generic text, as before (not changed in Phase 01).
+- 401/403 handling is per crawl; 403 on a discovered page still stops the
+  whole crawl (unchanged, conservative).
+- Social connectors do not exist; every social target is refused with
+  `CONNECTOR_UNAVAILABLE` until Phases 07–08.
+
+### Open items blocking `COMPLETE`
+
+1. A green Platform CI run for the pushed commit.
+
+### Deferred, unchanged in Phase 01
+
+Valkey migration before Phase 11 (SD-014); the three Redis tests not wired into
+any script or CI job; the sidebar highlighting both "Scraper" and "Converter";
+compatibility testing of the newer silo tag (SD-016); the complete Playwright
+and Puppeteer architecture (Phase 03, SD-021); the free-only self-hosted mode
+(Phase 04, SD-015).
 
 ## Phase 00, run 2 (2026-12-16 to 2026-12-17): blocker resolution and acceptance
 
@@ -88,3 +174,5 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-16: Owner approved architecture decisions (DECISIONS.md). Installed Node 22 and started Docker with approval; ran the full Phase 00 verification above. Added `test:scraper:db` scripts and the `scraper-fixture` CI job. No scraper source code changed. Phase 00 `INCOMPLETE` on SD-016, SD-017 and the pending first CI run.
 - 2026-12-17: Run 2. SD-016 resolved (silo pinned in Compose and CI, `infra:up` verified on an empty daemon). SD-017 resolved (pinned pdf2docx environment, Poppler and enforcement in CI, documented local skip guard). SD-014 decided (Redis kept; Valkey plan in `execplans/valkey-migration.md`). Real-browser check passed. Phase 00 pending only the remote CI run.
 - 2026-12-17: Pushed `a29d8ff`; fixed the pre-existing root-test build order in CI (`2e0b5da`); Platform CI run 49875309677 green. Phase 00 `COMPLETE`.
+- 2026-12-17: Phase 01 implemented and verified locally (checks 1–8 above). `INCOMPLETE` pending owner approval to commit and push, and the CI run.
+- 2026-12-17: Phase 01 final review: authorization and 429 handling (SD-024), connector-required social targets (SD-019), revocable engine network access (SD-025), real-Chromium boundary test (SD-026), 422 body readable by the web page; real-browser UI regression passed. Recorded the development-database incident. Owner authorized commit and push.

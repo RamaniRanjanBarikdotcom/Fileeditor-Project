@@ -8,12 +8,21 @@ const DNS_TIMEOUT_MS = 5_000;
 const GLOBAL_IPV6_NETWORK = ipaddr.IPv6.parse('2000::');
 const INTERNAL_HOSTNAMES = new Set(['localhost', 'metadata', 'metadata.google', 'instance-data']);
 const INTERNAL_HOST_SUFFIXES = ['.localhost', '.internal', '.local', '.home.arpa'];
+// WHATWG Fetch "bad ports": browsers refuse these too. Blocking them stops
+// cross-protocol requests (SMTP, IRC, SSH, ...) to otherwise public hosts.
+const FORBIDDEN_PORTS = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111,
+  113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548,
+  554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566,
+  6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+]);
 
 const messages = {
   INVALID_URL: 'Enter a valid URL without embedded credentials.',
   BLOCKED_PRIVATE_NETWORK: 'Access to this network is forbidden.',
   DNS_FAILURE: 'Could not resolve the remote hostname.',
   UNSUPPORTED_PROTOCOL: 'Only HTTP and HTTPS URLs are supported.',
+  FORBIDDEN_PORT: 'This port is not allowed for web requests.',
   REDIRECT_BLOCKED: 'The remote server redirected to a blocked destination.',
   REDIRECT_LIMIT: 'The remote server returned too many redirects.',
   RESPONSE_TOO_LARGE: 'The remote response exceeds the allowed size.',
@@ -44,6 +53,10 @@ export function isSafeIp(address: string): boolean {
   }
 }
 
+export function isForbiddenPort(port: number): boolean {
+  return FORBIDDEN_PORTS.has(port);
+}
+
 function assertPublicHostname(hostname: string, onBlocked?: BlockedAddressLogger): void {
   if (INTERNAL_HOSTNAMES.has(hostname) || INTERNAL_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
     throw new UrlSecurityError('BLOCKED_PRIVATE_NETWORK');
@@ -69,6 +82,7 @@ export function validateHttpUrl(value: string | URL, onBlocked?: BlockedAddressL
     throw new UrlSecurityError('UNSUPPORTED_PROTOCOL');
   }
   if (url.username || url.password) throw new UrlSecurityError('INVALID_URL');
+  if (url.port && isForbiddenPort(Number(url.port))) throw new UrlSecurityError('FORBIDDEN_PORT');
   assertPublicHostname(normalizedHostname(url), onBlocked);
   return url;
 }

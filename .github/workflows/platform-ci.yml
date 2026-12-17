@@ -73,6 +73,8 @@ jobs:
           "$RUNNER_TEMP/pdf2docx/bin/pip" install --no-cache-dir -r apps/worker/requirements-pdf2docx.txt
           "$RUNNER_TEMP/pdf2docx/bin/python" -c "import pymupdf, docx, pdf2docx"
           pdftoppm -v
+          # The runner image ships Google Chrome; the worker's real-browser boundary test uses it.
+          /usr/bin/google-chrome --version
       - name: Check affected apps and packages
         env:
           BASE_REF: ${{ steps.matrix.outputs.comparison }}
@@ -81,6 +83,7 @@ jobs:
           PDF_FIXED_DOCX_PYTHON: ${{ runner.temp }}/pdf2docx/bin/python
           PDF_OPS_PYTHON: ${{ runner.temp }}/pdf2docx/bin/python
           PDF2DOCX_BIN: ${{ runner.temp }}/pdf2docx/bin/pdf2docx
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: pnpm exec turbo run lint typecheck test build --filter="...[$BASE_REF]"
   scraper-fixture:
     # Full-stack Scraper check (docs/scraper/TEST_MATRIX.md): API and worker

@@ -1,7 +1,20 @@
-import { safeRequest } from '@docconv/url-security';
+import { safeRequest, UrlSecurityError, type UrlSecurityCode } from '@docconv/url-security';
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { crawlerName, responseLimitBytes, type CrawlResponse } from './crawl';
+
+/** Destinations the policy refuses. Reported separately so the worker does not mistake them for outages. */
+const POLICY_BLOCKS: ReadonlySet<UrlSecurityCode> = new Set([
+  'INVALID_URL', 'UNSUPPORTED_PROTOCOL', 'FORBIDDEN_PORT', 'BLOCKED_PRIVATE_NETWORK', 'REDIRECT_BLOCKED',
+]);
+
+export function egressFailure(error: unknown): { status: number; code: string } {
+  const code = error instanceof UrlSecurityError ? error.code : 'REQUEST_FAILED';
+  if (error instanceof UrlSecurityError && POLICY_BLOCKS.has(error.code)) return { status: 422, code };
+  if (code === 'RESPONSE_TOO_LARGE') return { status: 413, code };
+  if (code === 'REQUEST_TIMEOUT') return { status: 504, code };
+  return { status: 502, code };
+}
 
 function authorized(header: string | undefined, token: string) {
   const expected = Buffer.from(`Bearer ${token}`);
@@ -32,7 +45,7 @@ export function createScraperEgress(token: string) {
       let target = '';
       for await (const chunk of request) {
         target += String(chunk);
-        if (target.length > 4096) throw new Error('Invalid target.');
+        if (target.length > 4096) throw new UrlSecurityError('INVALID_URL');
       }
       const upstream = await safeRequest(target, {
         headers: { 'user-agent': `${crawlerName}/1.0`, accept: 'text/html,text/plain' },
@@ -43,10 +56,13 @@ export function createScraperEgress(token: string) {
         status: upstream.status, body: upstream.body.toString('utf8'), location: upstream.headers.location,
         contentType: upstream.headers['content-type'],
         challenge: upstream.headers['cf-mitigated'] === 'challenge',
+        ...(upstream.status === 429 && typeof upstream.headers['retry-after'] === 'string'
+          && { retryAfter: upstream.headers['retry-after'].slice(0, 100) }),
       };
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
-    } catch {
-      response.writeHead(502).end();
+    } catch (error) {
+      const failure = egressFailure(error);
+      response.writeHead(failure.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: failure.code }));
     } finally {
       active--;
     }

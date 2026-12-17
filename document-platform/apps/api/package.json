@@ -29,6 +29,7 @@
     "@docconv/pdf-render": "workspace:*",
     "@docconv/platform-sdk": "workspace:*",
     "@docconv/processing-core": "workspace:*",
+    "@docconv/scraper-core": "workspace:*",
     "@docconv/shared-types": "workspace:*",
     "@docconv/storage": "workspace:*",
     "@docconv/tool-registry": "workspace:*",
