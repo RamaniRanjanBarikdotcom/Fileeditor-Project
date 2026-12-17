@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const SCRAPER_ERROR_CODES = [
   'INVALID_REQUEST',
   'INVALID_TARGET',
+  'TARGET_NOT_FOUND',
   'UNSUPPORTED_TARGET',
   'ENGINE_UNAVAILABLE',
   'CAPABILITY_UNAVAILABLE',
@@ -26,6 +27,7 @@ export type ScraperErrorCode = z.infer<typeof scraperErrorCodeSchema>;
 const definitions: Readonly<Record<ScraperErrorCode, { message: string; retryable: boolean }>> = {
   INVALID_REQUEST: { message: 'The extraction request is invalid.', retryable: false },
   INVALID_TARGET: { message: 'The target is not a valid address.', retryable: false },
+  TARGET_NOT_FOUND: { message: 'The page does not exist or is no longer available.', retryable: false },
   UNSUPPORTED_TARGET: { message: 'This kind of target is not supported yet.', retryable: false },
   ENGINE_UNAVAILABLE: { message: 'No extraction engine is available for this request.', retryable: true },
   CAPABILITY_UNAVAILABLE: { message: 'The request needs a capability that is not available.', retryable: false },
@@ -110,6 +112,17 @@ export const LEGACY_ERROR_CODES: Readonly<Record<string, ScraperErrorCode>> = {
   // 401 on the start page (or its redirect chain); 429 after the bounded Retry-After retries.
   AUTHORIZATION_REQUIRED: 'AUTHORIZATION_REQUIRED',
   SITE_RATE_LIMITED: 'RATE_LIMITED',
+  // Added in Phase 02 (HTTP acquisition and extraction).
+  RESOURCE_NOT_FOUND: 'TARGET_NOT_FOUND',
+  RESOURCE_GONE: 'TARGET_NOT_FOUND',
+  UNSUPPORTED_CONTENT: 'UNSUPPORTED_TARGET',
+  UPSTREAM_UNAVAILABLE: 'EXTRACTION_FAILED',
+  EXTRACTOR_FAILED: 'EXTRACTION_FAILED',
+  CONTENT_TOO_LARGE: 'RESOURCE_LIMIT_EXCEEDED',
+  LEGALLY_UNAVAILABLE: 'POLICY_RESTRICTED',
+  REDIRECT_RESTRICTED: 'POLICY_RESTRICTED',
+  HTTP_CLIENT_ERROR: 'EXTRACTION_FAILED',
+  REDIRECT_WITHOUT_LOCATION: 'EXTRACTION_FAILED',
 };
 
 export function fromLegacyCode(legacyCode: string): ScraperError {

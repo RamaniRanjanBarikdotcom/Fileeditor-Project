@@ -11,7 +11,7 @@ test('registers, retrieves and lists engines; rejects duplicates and invalid def
   registry.register(engine);
   assert.equal(registry.get('fake-crawler'), engine);
   assert.equal(registry.has('fake-crawler'), true);
-  assert.deepEqual(registry.list(), [{ id: 'fake-crawler', version: '1.0.0', enabled: true, available: true,
+  assert.deepEqual(registry.list(), [{ id: 'fake-crawler', version: '1.0.0', stage: 'complete', enabled: true, available: true,
     capabilities: ['http-acquisition', 'static-html-extraction', 'link-discovery', 'source-evidence'] }]);
   assert.throws(() => registry.register(fakeEngine()), /already registered/);
   assert.throws(() => registry.register(fakeEngine({ definition: { id: 'Bad Id' } })));

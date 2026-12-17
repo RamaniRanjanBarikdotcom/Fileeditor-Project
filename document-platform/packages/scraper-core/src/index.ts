@@ -8,3 +8,4 @@ export * from './budget';
 export * from './evidence';
 export * from './redact';
 export * from './planner';
+export * from './pipeline';

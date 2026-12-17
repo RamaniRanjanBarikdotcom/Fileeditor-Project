@@ -1,0 +1,26 @@
+{
+  "name": "@docconv/scraper-engines",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "test": "tsc && node --test test/*.test.cjs",
+    "benchmark": "tsc && node test/benchmark-report.cjs",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@docconv/scraper-core": "workspace:*",
+    "cheerio": "^1.2.0",
+    "css-what": "^6.2.2",
+    "domhandler": "^5.0.3",
+    "parse5": "^7.3.0",
+    "parse5-htmlparser2-tree-adapter": "^7.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}

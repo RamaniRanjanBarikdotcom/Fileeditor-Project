@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "note": "Hand-written expected values for the local fixtures. textIncludes/textExcludes apply to article text; absentEverywhere applies to the whole result. Each record is matched by group and the 'match' field; 'fields' are compared exactly after whitespace normalisation; 'absent' fields must not be reported; 'forbidden' groups must have no records.",
+  "pages": [
+    { "fixture": "product-jsonld.html", "url": "https://shop.example/products/atr2", "records": [
+      { "group": "product", "match": "sku", "fields": { "name": "Alpine Trail Runner 2", "sku": "ATR2-BLU-42", "gtin": "4006381333931", "mpn": "ATR2", "brand": "Northpeak", "color": "Blue",
+        "image": ["https://shop.example/media/atr2-main.jpg", "https://shop.example/media/atr2-side.jpg"] } },
+      { "group": "offer", "match": "sku", "fields": { "price": 129.9, "price_currency": "EUR", "availability": "InStock", "item_condition": "NewCondition", "sku": "ATR2-BLU-42", "seller": "Northpeak Outfitters" } },
+      { "group": "rating", "match": "rating_value", "fields": { "rating_value": 4.6, "review_count": 87, "best_rating": 5 } },
+      { "group": "review", "match": "date_published", "fields": { "author": ["Mara K."], "rating_value": 5, "date_published": "2026-10-02", "body": "Great grip on wet rock." } },
+      { "group": "breadcrumb", "match": null, "fields": { "items": [
+        { "position": 1, "name": "Home", "url": "https://shop.example/" }, { "position": 2, "name": "Running shoes", "url": "https://shop.example/running" },
+        { "position": 3, "name": "Alpine Trail Runner 2", "url": null }] } },
+      { "group": "metadata", "match": null, "fields": { "description": "Lightweight trail running shoe with a grippy outsole.", "canonical_url": "https://shop.example/products/atr2",
+        "image": "https://shop.example/media/atr2-main.jpg", "language": "en" } }
+    ], "forbidden": [] },
+    { "fixture": "product-microdata.html", "url": "https://shop.example/kettle", "records": [
+      { "group": "product", "match": "sku", "fields": { "name": "Steel Kettle 1.7 L", "sku": "KT-17", "brand": "Hearth", "description": "Brushed steel kettle with auto shut-off.", "image": ["https://shop.example/img/kettle.jpg"] } },
+      { "group": "offer", "match": "price", "fields": { "price": 39.99, "price_currency": "GBP", "availability": "OutOfStock" } },
+      { "group": "rating", "match": "rating_value", "fields": { "rating_value": 4.2, "review_count": 31 } }
+    ], "forbidden": [] },
+    { "fixture": "product-rdfa.html", "url": "https://shop.example/lamp", "records": [
+      { "group": "product", "match": "sku", "fields": { "name": "Arc Desk Lamp", "sku": "ARC-01" } },
+      { "group": "offer", "match": "price", "fields": { "price": 59, "price_currency": "USD", "availability": "InStock" } }
+    ], "forbidden": [] },
+    { "fixture": "product-group-variants.html", "url": "https://shop.example/tee", "records": [
+      { "group": "product-group", "match": "product_group_id", "fields": { "name": "Merino Tee", "product_group_id": "MT", "varies_by": ["size", "color"] } },
+      { "group": "product", "match": "sku", "fields": { "name": "Merino Tee S Black", "sku": "MT-S-BLK", "size": "S", "color": "Black" } },
+      { "group": "product", "match": "sku", "fields": { "name": "Merino Tee M Black", "sku": "MT-M-BLK", "size": "M", "color": "Black" } },
+      { "group": "offer", "match": "availability", "fields": { "price": 49, "price_currency": "USD", "availability": "InStock", "sku": "MT-S-BLK" } }
+    ], "forbidden": [], "statuses": [{ "group": "offer", "where": { "availability": "OutOfStock" }, "field": "sku", "status": "conflict" }] },
+    { "fixture": "article-news.html", "url": "https://news.example/bridge", "records": [
+      { "group": "article", "match": "headline", "fields": { "headline": "Harbour bridge reopens after repairs", "author": ["Jane Doe", "Sam Roe"], "date_published": "2026-11-30T08:00:00Z",
+        "date_modified": "2026-11-30T10:15:00Z", "publisher": "Coastline News", "image": ["https://news.example/img/bridge.jpg"], "section": "Local" } },
+      { "group": "article", "match": "title", "fields": { "title": "Harbour bridge reopens after repairs", "byline": "Jane Doe and Sam Roe", "published_at": "2026-11-30T08:00:00Z", "word_count": 79 } },
+      { "group": "metadata", "match": null, "fields": { "description": "The harbour bridge reopened on Monday after six weeks of repairs.", "published_at": "2026-11-30T08:00:00Z", "language": "en-GB" } }
+    ], "forbidden": [], "textIncludes": ["corroded plates", "full inspection is planned"], "textExcludes": ["Most read", "All rights reserved", "Front page"] },
+    { "fixture": "article-paywall.html", "url": "https://news.example/budget", "records": [
+      { "group": "article", "match": "headline", "fields": { "headline": "Inside the budget talks", "date_published": "2026-12-01", "is_accessible_for_free": false } }
+    ], "forbidden": [], "absentEverywhere": ["SECRET PREMIUM PARAGRAPH", "PAYWALLED FULL TEXT"] },
+    { "fixture": "blog-posting.html", "url": "https://blog.example/sourdough", "records": [
+      { "group": "article", "match": "headline", "fields": { "headline": "Sourdough at altitude", "author": ["Ana Ruiz"], "date_published": "2026-09-14", "word_count": 412 } }
+    ], "forbidden": [], "textIncludes": ["lower air pressure"], "textExcludes": ["Thanks for sharing"] },
+    { "fixture": "faq-event-business.html", "url": "https://bistro.example/", "records": [
+      { "group": "local-business", "match": "name", "fields": { "name": "Riverside Bistro", "telephone": "+44 20 7946 0000", "address": "1 Quay Lane, Bristol, BS1 4AA, GB",
+        "price_range": "££", "latitude": 51.4514, "longitude": -2.5978, "opening_hours": ["Mo-Fr 12:00-22:00", "Sa 10:00-23:00"] } },
+      { "group": "faq", "match": null, "fields": { "questions": [{ "question": "Do you take bookings?", "answer": "Yes, for groups of six or more." }, { "question": "Is there parking?", "answer": "Street parking only." }] } },
+      { "group": "event", "match": "name", "fields": { "name": "Jazz on the Quay", "start_date": "2027-01-15T19:30:00+00:00", "end_date": "2027-01-15T22:00:00+00:00",
+        "event_status": "EventScheduled", "attendance_mode": "OfflineEventAttendanceMode", "location": "Riverside Bistro", "address": "Bristol" } },
+      { "group": "offer", "match": "price", "fields": { "price": 15, "price_currency": "GBP" } }
+    ], "forbidden": [] },
+    { "fixture": "listing-cards.html", "url": "https://shop.example/running", "records": [
+      { "group": "item-list", "match": "name", "fields": { "name": "Running shoes", "number_of_items": 3 } }
+    ], "forbidden": ["product"],
+      "custom": { "schema": { "id": "cards", "version": 1, "recordSelector": "li.card", "fields": [
+        { "key": "name", "type": "string", "required": true, "source": { "kind": "css", "selector": ".name" } },
+        { "key": "price", "type": "currency", "source": { "kind": "css", "selector": ".price" } },
+        { "key": "url", "type": "url", "source": { "kind": "css", "selector": "a", "extract": "link" } },
+        { "key": "image", "type": "url", "source": { "kind": "css", "selector": "img", "extract": "image" } },
+        { "key": "tags", "type": "string", "source": { "kind": "css", "selector": ".tag", "multiple": true } }] },
+        "records": [
+          { "name": "Road Glide", "price": 89, "url": "https://shop.example/p/a", "image": "https://shop.example/img/a.jpg", "tags": ["road", "neutral"] },
+          { "name": "Trail Grip", "price": 119, "url": "https://shop.example/p/b", "image": "https://shop.example/img/b-800.jpg", "tags": ["trail"] },
+          { "name": "Track Spike", "url": "https://shop.example/p/c", "image": "https://shop.example/img/c.jpg" }] } },
+    { "fixture": "tables-forms.html", "url": "https://shop.example/plans", "records": [
+      { "group": "table", "match": "caption", "fields": { "caption": "Compare plans", "headers": ["Plan", "Limits / Users", "Limits / Storage"], "header_source": "observed",
+        "rows": [["Basic", "1", "10 GB"], ["Team", "10", "100 GB"], ["Team", "Custom on request", "Custom on request"]], "row_count": 3, "column_count": 3 } },
+      { "group": "form", "match": "name", "fields": { "action": "https://shop.example/subscribe", "method": "post", "name": "signup", "has_password": true, "has_file_upload": false } }
+    ], "forbidden": [] },
+    { "fixture": "conflicting-metadata.html", "url": "https://maison.example/chaise", "records": [
+      { "group": "metadata", "match": null, "fields": { "description": "Une chaise longue en rotin naturel.", "language": "fr", "robots": "index,follow" } },
+      { "group": "open-graph", "match": null, "fields": { "og_title": "Chaise longue en rotin", "og_url": "https://maison.example/chaise-longue" } }
+    ], "forbidden": [], "statuses": [{ "group": "metadata", "where": {}, "field": "title", "status": "conflict" }, { "group": "metadata", "where": {}, "field": "canonical_url", "status": "conflict" }] },
+    { "fixture": "app-shell.html", "url": "https://app.example/p/1", "records": [], "forbidden": ["product", "article"], "rendering": "dynamic-recommended" }
+  ]
+}

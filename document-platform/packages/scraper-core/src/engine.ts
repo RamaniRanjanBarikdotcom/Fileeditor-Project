@@ -1,8 +1,11 @@
 import type { EngineCapability } from './capabilities';
 import {
-  engineDefinitionSchema, type AccessPolicy, type EngineDefinition, type EngineExecutionResult, type ExtractionMode,
-  type ExtractionRequest, type ExtractionTarget, type JobContext, type ResourceBudget, type TargetClassification,
+  engineDefinitionSchema, type AccessPolicy, type DiscoveredField, type EngineDefinition, type EngineExecutionResult,
+  type EngineStage, type ExtractionMode, type ExtractionRecord, type ExtractionRequest, type ExtractionTarget,
+  type ExtractionWarning, type JobContext, type PageArtifact, type ResourceBudget, type ResourceUsage, type RunOutcome,
+  type SourceEvidence, type TargetClassification,
 } from './contracts';
+import type { ExtractionError } from './errors';
 
 /**
  * Everything an engine may use. Built by the server for one execution; engines
@@ -44,25 +47,98 @@ export interface ScraperEngine {
   healthCheck(): Promise<EngineHealthResult>;
 }
 
+/** What an acquisition engine returns: one artifact, or a classified failure. */
+export interface AcquisitionOutcome {
+  outcome: RunOutcome;
+  artifact?: PageArtifact;
+  errors: ExtractionError[];
+  warnings: ExtractionWarning[];
+  usage: ResourceUsage;
+}
+
+/** Fetches a target once and produces the artifact every extraction engine reads. */
+export interface AcquisitionEngine {
+  readonly definition: EngineDefinition;
+  available(): boolean;
+  supports(target: ExtractionTarget, context: Pick<EngineContext, 'classification' | 'policy'>): Promise<EngineSupportResult>;
+  /** Must honour the signal and budget across redirects and retries, and return (not throw) classified failures. */
+  acquire(target: ExtractionTarget, context: EngineContext): Promise<AcquisitionOutcome>;
+  healthCheck(): Promise<EngineHealthResult>;
+}
+
+/** A dynamic-rendering hint an extractor observed (Phase 03 routing input). */
+export interface RenderingSignal {
+  code: string;
+  detail: string;
+}
+
+export interface ExtractionOutput {
+  records: ExtractionRecord[];
+  evidence: SourceEvidence[];
+  warnings: ExtractionWarning[];
+  discoveredFields?: DiscoveredField[];
+  signals?: RenderingSignal[];
+  /** True when a limit stopped the engine before it read the whole page. */
+  incomplete?: boolean;
+}
+
+/** Reads an acquired artifact; never fetches. Several run on the same artifact. */
+export interface ExtractionEngine {
+  readonly definition: EngineDefinition;
+  available(): boolean;
+  accepts(artifact: PageArtifact, request: ExtractionRequest): EngineSupportResult;
+  extract(artifact: PageArtifact, request: ExtractionRequest, context: EngineContext): Promise<ExtractionOutput>;
+  healthCheck(): Promise<EngineHealthResult>;
+}
+
+export type AnyEngine = ScraperEngine | AcquisitionEngine | ExtractionEngine;
+
+export function stageOf(engine: Pick<AnyEngine, 'definition'>): EngineStage {
+  return engine.definition.stage ?? 'complete';
+}
+
+export function isCompleteEngine(engine: AnyEngine): engine is ScraperEngine {
+  return stageOf(engine) === 'complete';
+}
+
+export function isAcquisitionEngine(engine: AnyEngine): engine is AcquisitionEngine {
+  return stageOf(engine) === 'acquisition';
+}
+
+export function isExtractionEngine(engine: AnyEngine): engine is ExtractionEngine {
+  return stageOf(engine) === 'extraction';
+}
+
+const STAGE_METHODS: Record<EngineStage, string[]> = {
+  complete: ['supports', 'execute'],
+  acquisition: ['supports', 'acquire'],
+  extraction: ['accepts', 'extract'],
+};
+
 export interface EngineStatus {
   id: string;
   version: string;
+  stage: EngineStage;
   capabilities: EngineCapability[];
   enabled: boolean;
   available: boolean;
 }
 
 export class EngineRegistry {
-  private readonly engines = new Map<string, ScraperEngine>();
+  private readonly engines = new Map<string, AnyEngine>();
   private readonly disabled: ReadonlySet<string>;
 
   constructor(options: { disabled?: Iterable<string> } = {}) {
     this.disabled = new Set(options.disabled ?? []);
   }
 
-  register(engine: ScraperEngine): this {
+  register(engine: AnyEngine): this {
     const definition = engineDefinitionSchema.parse(engine.definition);
     if (this.engines.has(definition.id)) throw new Error(`Engine ${definition.id} is already registered.`);
+    const stage = definition.stage ?? 'complete';
+    const missing = STAGE_METHODS[stage].filter((method) => typeof (engine as unknown as Record<string, unknown>)[method] !== 'function');
+    if (missing.length) throw new Error(`Engine ${definition.id} declares stage ${stage} but lacks ${missing.join(', ')}.`);
+    if (stage === 'extraction' && !definition.contentKinds?.length) throw new Error(`Extraction engine ${definition.id} must declare contentKinds.`);
     this.engines.set(definition.id, engine);
     return this;
   }
@@ -72,7 +148,7 @@ export class EngineRegistry {
     return [...this.disabled].filter((id) => !this.engines.has(id));
   }
 
-  get(id: string): ScraperEngine | undefined {
+  get(id: string): AnyEngine | undefined {
     return this.engines.get(id);
   }
 
@@ -94,15 +170,17 @@ export class EngineRegistry {
     return [...this.engines.values()].map((engine) => ({
       id: engine.definition.id,
       version: engine.definition.version,
+      stage: stageOf(engine),
       capabilities: [...engine.definition.capabilities],
       enabled: !this.disabled.has(engine.definition.id),
       available: engine.available(),
     }));
   }
 
-  /** Usable engines declaring every listed capability. */
-  withCapabilities(capabilities: readonly EngineCapability[]): ScraperEngine[] {
+  /** Usable engines declaring every listed capability (of one stage, when given). */
+  withCapabilities(capabilities: readonly EngineCapability[], stage?: EngineStage): AnyEngine[] {
     return [...this.engines.values()].filter((engine) => this.isUsable(engine.definition.id)
+      && (!stage || stageOf(engine) === stage)
       && capabilities.every((capability) => engine.definition.capabilities.includes(capability)));
   }
 
@@ -122,12 +200,32 @@ export class EngineRegistry {
   async eligible(target: ExtractionTarget, mode: ExtractionMode, context: Pick<EngineContext, 'classification' | 'policy'>,
     capabilities: readonly EngineCapability[]): Promise<Array<{ engine: ScraperEngine; support: EngineSupportResult }>> {
     const eligible = [];
-    for (const engine of this.withCapabilities(capabilities)) {
+    for (const engine of this.withCapabilities(capabilities, 'complete')) {
+      if (!isCompleteEngine(engine)) continue;
       if (!engine.definition.targetKinds.includes(target.kind) || !engine.definition.modes.includes(mode)) continue;
       const support = await engine.supports(target, context);
       if (support.supported) eligible.push({ engine, support });
     }
     return eligible;
+  }
+
+  /** Usable acquisition engines that support this target in this mode, in registration order. */
+  async eligibleAcquisition(target: ExtractionTarget, mode: ExtractionMode, context: Pick<EngineContext, 'classification' | 'policy'>,
+    capabilities: readonly EngineCapability[]): Promise<Array<{ engine: AcquisitionEngine; support: EngineSupportResult }>> {
+    const eligible = [];
+    for (const engine of this.withCapabilities(capabilities, 'acquisition')) {
+      if (!isAcquisitionEngine(engine)) continue;
+      if (!engine.definition.targetKinds.includes(target.kind) || !engine.definition.modes.includes(mode)) continue;
+      const support = await engine.supports(target, context);
+      if (support.supported) eligible.push({ engine, support });
+    }
+    return eligible;
+  }
+
+  /** Usable extraction engines for this mode, in registration order (artifact checks happen after acquisition). */
+  extractionEngines(mode: ExtractionMode): ExtractionEngine[] {
+    return this.withCapabilities([], 'extraction')
+      .filter((engine): engine is ExtractionEngine => isExtractionEngine(engine) && engine.definition.modes.includes(mode));
   }
 
   async health(): Promise<Record<string, EngineHealthResult>> {

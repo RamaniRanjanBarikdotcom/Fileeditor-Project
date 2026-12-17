@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Plans</title></head><body>
+<main>
+<h1>Plans</h1>
+<table id="plans"><caption>Compare plans</caption>
+ <thead><tr><th rowspan="2">Plan</th><th colspan="2">Limits</th></tr><tr><th>Users</th><th>Storage</th></tr></thead>
+ <tbody><tr><td>Basic</td><td>1</td><td>10 GB</td></tr><tr><td rowspan="2">Team</td><td>10</td><td>100 GB</td></tr><tr><td colspan="2">Custom on request</td></tr></tbody>
+</table>
+<table class="specs"><tr><td>Colour</td><td>Red</td></tr><tr><td>Size</td><td>L</td></tr></table>
+<table role="presentation"><tr><td>layout</td><td>only</td></tr></table>
+<table><tr><th>Model</th><td>X200</td></tr><tr><th>Battery</th><td>12 h</td></tr></table>
+<form action="/subscribe" method="post" name="signup">
+  <input type="hidden" name="csrf_token" value="HIDDEN-TOKEN-VALUE">
+  <label for="email">Email address</label><input id="email" name="email" type="email" required value="person@example.org">
+  <label>Password <input name="password" type="password"></label>
+  <select name="plan"><option>Basic</option><option>Team</option></select>
+  <button type="submit">Sign up</button>
+</form>
+<form action="javascript:alert(1)"><input name="q"></form>
+</main></body></html>

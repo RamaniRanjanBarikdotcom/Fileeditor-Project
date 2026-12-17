@@ -105,3 +105,58 @@ test('an approved fixture host is fetched without following redirects, and overs
   const huge = await post('http://fixture.example/huge');
   assert.deepEqual([huge.status, JSON.parse(huge.body)], [413, { error: 'RESPONSE_TOO_LARGE' }]);
 });
+
+test('egress v2: JSON requests get raw bytes, allowlisted headers and a cap that can only be lowered', async (t) => {
+  const fixture = http.createServer((request, response) => {
+    if (request.url === '/sjis') {
+      return response.writeHead(200, { 'content-type': 'text/html; charset=Shift_JIS', 'set-cookie': 'sid=secret', etag: '"e1"',
+        'x-powered-by': 'internal' }).end(Buffer.from([0x93, 0xfa, 0x96, 0x7b]));
+    }
+    if (request.url === '/move') return response.writeHead(302, { location: 'http://169.254.169.254/latest' }).end();
+    if (request.url === '/busy') return response.writeHead(503, { 'retry-after': '9' }).end();
+    if (request.url === '/big') return response.writeHead(200, { 'content-type': 'text/html' }).end('x'.repeat(4096));
+    return response.writeHead(200).end('ok');
+  });
+  const port = await listen(t, fixture);
+  const egressPort = await listen(t, createScraperEgress(token));
+  const request = http.request.bind(http);
+  const contacted = [];
+  t.mock.method(http, 'request', (url, options, callback) => {
+    contacted.push(url.href);
+    assert.equal(url.hostname, 'fixture.example', `the egress must not contact ${url.href}`);
+    assert.equal(options.headers?.cookie, undefined, 'no cookie is ever sent');
+    assert.equal(options.headers?.authorization, undefined, 'no credentials are ever sent');
+    return request(new URL(url.pathname, `http://127.0.0.1:${port}`), { ...options, lookup: undefined }, callback);
+  });
+  const post = (body) => new Promise((resolve, reject) => {
+    const outgoing = request({ host: '127.0.0.1', port: egressPort, path: '/page', method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } }, (response) => {
+      let text = '';
+      response.on('data', (chunk) => { text += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, body: text ? JSON.parse(text) : null }));
+    });
+    outgoing.on('error', reject);
+    outgoing.end(typeof body === 'string' ? body : JSON.stringify(body));
+  });
+
+  const sjis = await post({ url: 'http://fixture.example/sjis', maxBytes: 4096 });
+  assert.equal(sjis.status, 200);
+  assert.deepEqual(Buffer.from(sjis.body.bodyBase64, 'base64'), Buffer.from([0x93, 0xfa, 0x96, 0x7b]), 'bytes arrive undecoded');
+  assert.equal(sjis.body.byteLength, 4);
+  assert.deepEqual(sjis.body.headers, { 'content-type': 'text/html; charset=Shift_JIS', etag: '"e1"' });
+  assert.doesNotMatch(JSON.stringify(sjis.body), /sid=secret|internal/);
+
+  const moved = await post({ url: 'http://fixture.example/move' });
+  assert.equal(moved.body.status, 302);
+  assert.equal(moved.body.location, 'http://169.254.169.254/latest', 'returned, not followed: the engine classifies each hop');
+  assert.equal(contacted.some((href) => href.includes('169.254')), false);
+
+  assert.equal((await post({ url: 'http://fixture.example/busy' })).body.retryAfter, '9', 'Retry-After for 503 reaches the engine');
+  const capped = await post({ url: 'http://fixture.example/big', maxBytes: 2048 });
+  assert.deepEqual([capped.status, capped.body], [413, { error: 'RESPONSE_TOO_LARGE' }], 'a lowered cap is enforced');
+  assert.equal((await post({ url: 'http://fixture.example/big', maxBytes: 10 ** 12 })).status, 200, 'a larger cap falls back to the egress maximum');
+  for (const bad of ['{not json', { url: 42 }, { url: 'http://127.0.0.1/' }, { url: 'http://10.0.0.1/' }, { url: 'file:///etc/passwd' }]) {
+    const refused = await post(bad);
+    assert.ok(refused.status >= 400 && refused.status < 500, JSON.stringify(bad));
+  }
+});

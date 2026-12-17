@@ -103,10 +103,19 @@ export const cssSelectorSchema = z.string().min(1).max(512)
 export const jsonPathSchema = z.string().max(256)
   .regex(/^\$(?:\.[A-Za-z_][\w-]{0,63}|\[\d{1,6}\]|\[\*\])*$/, 'Use a simple JSON path such as $.offers[0].price.');
 
+/** What a CSS field reads from each matched element. Values are data, never code. */
+export const FIELD_EXTRACT_MODES = ['text', 'attribute', 'html', 'link', 'image', 'number', 'boolean'] as const;
+export const fieldExtractModeSchema = z.enum(FIELD_EXTRACT_MODES);
+export type FieldExtractMode = z.infer<typeof fieldExtractModeSchema>;
+
 export const fieldSourceSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('css'), selector: cssSelectorSchema,
     attribute: z.string().regex(/^[A-Za-z_:][\w:.-]{0,63}$/).optional(),
+    /** Default text; `attribute` needs `attribute`. */
+    extract: fieldExtractModeSchema.optional(),
+    /** All matches (an array) instead of the first match. */
+    multiple: z.boolean().optional(),
   }).strict(),
   z.object({ kind: z.literal('json-path'), path: jsonPathSchema }).strict(),
   z.object({ kind: z.literal('meta'), name: z.string().regex(/^[\w:.-]{1,100}$/) }).strict(),
@@ -119,13 +128,18 @@ export const fieldDefinitionSchema = z.object({
   type: z.enum(['string', 'text', 'url', 'integer', 'number', 'boolean', 'date', 'currency']),
   required: z.boolean().default(false),
   source: fieldSourceSchema.optional(),
-}).strict();
+}).strict().refine((field) => field.source?.kind !== 'css' || field.source.extract !== 'attribute' || Boolean(field.source.attribute), {
+  message: 'Attribute extraction needs an attribute name.', path: ['source', 'attribute'],
+});
 export type FieldDefinition = z.infer<typeof fieldDefinitionSchema>;
 
 export const extractionSchemaSchema = z.object({
   id: identifier,
   version: z.number().int().min(1).max(100_000),
   fields: z.array(fieldDefinitionSchema).min(1).max(100),
+  /** Each match is one record; CSS fields are then read inside it. Without it, the page is one record. */
+  recordSelector: cssSelectorSchema.optional(),
+  maxRecords: z.number().int().min(1).max(500).optional(),
 }).strict().refine((schema) => new Set(schema.fields.map((field) => field.key)).size === schema.fields.length, {
   message: 'Field keys must be unique.', path: ['fields'],
 });
@@ -153,6 +167,9 @@ export type RequestedBudget = z.infer<typeof requestedBudgetSchema>;
 // ─── Requests ────────────────────────────────────────────────────────────────
 
 export const EXTRACTION_MODES = ['crawl', 'extract', 'preview'] as const;
+/** What an extract-mode run returns besides the requested fields. */
+export const EXTRACTION_SECTIONS = ['metadata', 'structured-data', 'article', 'tables', 'links', 'images', 'headings', 'forms'] as const;
+export type ExtractionSection = typeof EXTRACTION_SECTIONS[number];
 export const extractionModeSchema = z.enum(EXTRACTION_MODES);
 export type ExtractionMode = z.infer<typeof extractionModeSchema>;
 
@@ -179,6 +196,10 @@ export const extractionRequestSchema = z.object({
   output: z.object({ formats: z.array(z.enum(['csv', 'json', 'xlsx'])).min(1).max(3) }).strict().optional(),
   /** Reference to a stored, authorized session. Credentials never travel in requests. */
   session: z.object({ sessionRef: z.string().uuid() }).strict().optional(),
+  /** Extract-mode sections; default: all that apply. */
+  include: z.array(z.enum(EXTRACTION_SECTIONS)).min(1).max(EXTRACTION_SECTIONS.length).optional(),
+  /** Report candidate fields found without a schema (deterministic; no AI). */
+  discover: z.boolean().optional(),
 }).strict();
 export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
 
@@ -211,6 +232,44 @@ export const accessPolicySchema = z.object({
 }).strict();
 export type AccessPolicy = z.infer<typeof accessPolicySchema>;
 
+// ─── Page artifacts ──────────────────────────────────────────────────────────
+
+/** What acquired bytes are. Recognising a kind does not mean an engine reads it. */
+export const CONTENT_KINDS = ['html', 'json', 'xml', 'feed', 'text', 'document', 'image', 'binary', 'unknown'] as const;
+export const contentKindSchema = z.enum(CONTENT_KINDS);
+export type ContentKind = z.infer<typeof contentKindSchema>;
+
+/** Response headers an artifact may keep. Cookies and credentials are never among them. */
+export const SAFE_RESPONSE_HEADERS = ['content-type', 'content-language', 'content-length', 'last-modified', 'etag', 'x-robots-tag'] as const;
+
+/**
+ * One acquired response, shared by every extraction engine of a run so the
+ * page is fetched once. Decoded text only for text kinds; never headers
+ * outside {@link SAFE_RESPONSE_HEADERS}.
+ */
+export const pageArtifactSchema = z.object({
+  id: opaqueId,
+  requestedUrl: httpUrlSchema,
+  finalUrl: httpUrlSchema,
+  status: z.number().int().min(100).max(599),
+  headers: z.object(Object.fromEntries(SAFE_RESPONSE_HEADERS.map((name) => [name, z.string().max(1000).optional()])) as
+    Record<typeof SAFE_RESPONSE_HEADERS[number], z.ZodOptional<z.ZodString>>).strict(),
+  mediaType: z.string().max(100),
+  contentKind: contentKindSchema,
+  charset: z.string().max(40).nullable(),
+  charsetSource: z.enum(['bom', 'header', 'meta', 'xml-declaration', 'default', 'not-applicable']),
+  retrievedAt: isoDateTime,
+  byteLength: z.number().int().min(0),
+  /** Decoded text for html, json, xml, feed and text kinds; empty otherwise. */
+  content: z.string().max(16_777_216),
+  contentHash: sha256,
+  acquisitionEngineId: identifier,
+  acquisitionEngineVersion: z.string().max(40),
+  redirects: z.array(z.object({ from: httpUrlSchema, to: httpUrlSchema, status: z.number().int().min(300).max(399) }).strict()).max(20),
+  policyDecision: targetPolicySchema,
+}).strict();
+export type PageArtifact = z.infer<typeof pageArtifactSchema>;
+
 // ─── Engines ─────────────────────────────────────────────────────────────────
 
 export const engineDefinitionSchema = z.object({
@@ -222,8 +281,16 @@ export const engineDefinitionSchema = z.object({
   modes: z.array(extractionModeSchema).min(1),
   /** Fields this engine can produce, or empty if it follows the request schema. */
   fields: z.array(fieldKey).max(100),
+  /**
+   * complete (default, e.g. PLAN K): fetches and interprets in one step.
+   * acquisition: produces a PageArtifact. extraction: reads a PageArtifact and never fetches.
+   */
+  stage: z.enum(['complete', 'acquisition', 'extraction']).optional(),
+  /** Extraction engines: the artifact kinds they read. */
+  contentKinds: z.array(z.enum(CONTENT_KINDS)).max(CONTENT_KINDS.length).optional(),
 }).strict();
 export type EngineDefinition = z.infer<typeof engineDefinitionSchema>;
+export type EngineStage = NonNullable<EngineDefinition['stage']>;
 
 // ─── Evidence, records and results ───────────────────────────────────────────
 
@@ -238,7 +305,7 @@ export const sourceEvidenceSchema = z.object({
   status: evidenceStatusSchema,
   engineId: identifier,
   engineVersion: z.string().max(40),
-  method: z.enum(['http', 'html-css', 'json-ld', 'json-path', 'meta', 'dom', 'api', 'document', 'ocr', 'archive']),
+  method: z.enum(['http', 'html-css', 'json-ld', 'json-path', 'meta', 'dom', 'api', 'document', 'ocr', 'archive', 'microdata', 'rdfa', 'embedded-json']),
   sourceUrl: httpUrlSchema.optional(),
   finalUrl: httpUrlSchema.optional(),
   retrievedAt: isoDateTime.optional(),
@@ -247,6 +314,8 @@ export const sourceEvidenceSchema = z.object({
   /** Stored artifact (e.g. a snapshot). Null when the source was not retained. */
   artifactRef: z.string().max(500).nullable(),
   contentHash: sha256.optional(),
+  /** The value as found in the source, before normalisation (bounded). */
+  rawValue: z.string().max(2000).optional(),
   note: z.string().max(300).optional(),
 }).strict();
 export type SourceEvidence = z.infer<typeof sourceEvidenceSchema>;
@@ -273,6 +342,14 @@ export type RecordField = z.infer<typeof recordFieldSchema>;
 export const extractionRecordSchema = z.object({
   id: opaqueId,
   targetUrl: httpUrlSchema.optional(),
+  /** custom, product, offer, article, metadata, table, link, image, … */
+  group: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional(),
+  /** schema.org or source type, as found (e.g. Product, Offer). */
+  entityType: z.string().max(80).optional(),
+  /** The source's own identity for the entity (@id, sku, itemid), as found. */
+  sourceEntityId: z.string().max(500).optional(),
+  /** The record this one belongs to (e.g. an offer of a product). */
+  parentId: opaqueId.optional(),
   fields: z.record(fieldKey, recordFieldSchema),
 }).strict();
 export type ExtractionRecord = z.infer<typeof extractionRecordSchema>;
@@ -282,6 +359,35 @@ export const extractionWarningSchema = z.object({
   message: z.string().max(300),
 }).strict();
 export type ExtractionWarning = z.infer<typeof extractionWarningSchema>;
+
+export const DISCOVERY_SOURCES = ['structured-data', 'metadata', 'semantic-html', 'label-value', 'definition-list', 'table', 'repeated-structure'] as const;
+export const discoveredFieldSchema = z.object({
+  key: fieldKey,
+  label: z.string().max(120),
+  source: z.enum(DISCOVERY_SOURCES),
+  reason: z.string().max(300),
+  /** Bounded sample of the value found. */
+  sample: z.string().max(300),
+  locator: z.string().max(512),
+  /** A field definition that reproduces it, when one exists. */
+  suggested: fieldDefinitionSchema.optional(),
+}).strict();
+export type DiscoveredField = z.infer<typeof discoveredFieldSchema>;
+
+/** Static extraction assessment and the routing hint for Phase 03 (no browser runs in Phase 02). */
+export const RENDERING_ASSESSMENTS = ['static-complete', 'static-partial', 'dynamic-recommended', 'unsupported', 'restricted', 'failed'] as const;
+export const renderingDiagnosticsSchema = z.object({
+  assessment: z.enum(RENDERING_ASSESSMENTS),
+  /** browser-rendering: a later phase may route this target to an engine with dynamic-rendering. */
+  recommendation: z.enum(['none', 'browser-rendering']),
+  signals: z.array(z.object({ code: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/), detail: z.string().max(300) }).strict()).max(20),
+  missingRequiredFields: z.array(fieldKey).max(100),
+}).strict();
+export type RenderingDiagnostics = z.infer<typeof renderingDiagnosticsSchema>;
+
+/** An artifact as reported in results: everything but its content. */
+export const artifactSummarySchema = pageArtifactSchema.omit({ content: true });
+export type ArtifactSummary = z.infer<typeof artifactSummarySchema>;
 
 export const RUN_OUTCOMES = ['success', 'partial', 'restricted', 'unsupported', 'failed', 'cancelled'] as const;
 export const runOutcomeSchema = z.enum(RUN_OUTCOMES);
@@ -305,6 +411,11 @@ export const engineExecutionResultSchema = z.object({
   warnings: z.array(extractionWarningSchema),
   errors: z.array(extractionErrorSchema),
   usage: resourceUsageSchema,
+  discoveredFields: z.array(discoveredFieldSchema).max(200).optional(),
+  rendering: renderingDiagnosticsSchema.optional(),
+  artifacts: z.array(artifactSummarySchema).max(20).optional(),
+  /** Engines that ran, in order (pipelines run several). */
+  engines: z.array(z.object({ id: identifier, version: z.string().max(40), stage: z.enum(['complete', 'acquisition', 'extraction']) }).strict()).max(20).optional(),
 }).strict();
 export type EngineExecutionResult = z.infer<typeof engineExecutionResultSchema>;
 
@@ -334,6 +445,10 @@ export const extractionResultSchema = z.object({
   warnings: z.array(extractionWarningSchema),
   errors: z.array(extractionErrorSchema),
   diagnostics: executionDiagnosticsSchema,
+  discoveredFields: z.array(discoveredFieldSchema).max(200).optional(),
+  rendering: renderingDiagnosticsSchema.optional(),
+  artifacts: z.array(artifactSummarySchema).max(20).optional(),
+  engines: z.array(z.object({ id: identifier, version: z.string().max(40), stage: z.enum(['complete', 'acquisition', 'extraction']) }).strict()).max(20).optional(),
 }).strict();
 export type ExtractionResult = z.infer<typeof extractionResultSchema>;
 

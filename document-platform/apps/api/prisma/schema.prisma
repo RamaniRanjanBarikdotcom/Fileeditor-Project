@@ -2545,9 +2545,18 @@ model ScraperJob {
   startedAt     DateTime? @map("started_at")
   expiresAt     DateTime? @map("expires_at")
   createdAt     DateTime  @default(now()) @map("created_at")
+  /// crawl (PLAN K) or extract (one page through the static extraction pipeline).
+  mode          String    @default("crawl")
+  /// Extract mode: the validated field definitions and options.
+  requestJson   Json?     @map("request_json")
+  /// success or partial, for completed jobs.
+  outcome       String?
+  /// When the job's stored objects were deleted by the retention sweep.
+  purgedAt      DateTime? @map("purged_at")
 
   @@unique([orgId, requestId])
   @@index([orgId, createdAt, id])
+  @@index([purgedAt, expiresAt])
   @@map("jobs")
   @@schema("scraper")
 }

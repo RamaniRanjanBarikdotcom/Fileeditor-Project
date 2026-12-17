@@ -118,7 +118,8 @@ export function robotsPermit(body: string, target: URL) {
   return permitted;
 }
 
-function challengePage(response: CrawlResponse) {
+/** Bot challenges, including ones served with status 200. Shared with the HTTP acquisition engine. */
+export function challengePage(response: Pick<CrawlResponse, 'status' | 'body' | 'challenge'>) {
   return response.challenge || /cf-chl-|\/cdn-cgi\/challenge-platform|<title>\s*(Just a moment|Attention Required|Verify you are human)/i.test(response.body)
     || ((response.status === 403 || response.status === 429) && /captcha|verify (?:you are|that you are) human/i.test(response.body));
 }

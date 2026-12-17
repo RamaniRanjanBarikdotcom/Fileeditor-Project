@@ -23,7 +23,8 @@ Phase plans: `docs/scraper/execplans/phase-NN.md`.
 
 Code: `apps/api/src/products/scraper/`, `apps/worker/src/scraper/`,
 `apps/web/src/app/app/products/scraper/`, `packages/shared-types/src/scraper.ts`,
-`packages/scraper-core/` (contracts, registry, planner; SD-018).
+`packages/scraper-core/` (contracts, registry, planner, pipeline; SD-018, SD-027),
+`packages/scraper-engines/` (HTML and structured-data extraction; SD-029).
 
 Rules:
 
@@ -55,7 +56,9 @@ Rules:
   works; planned ones stay data in `SCRAPER_CATALOG`. Budgets, tenant, user
   and roles come from trusted server context, never from request fields.
 - `@docconv/scraper-core` stays free of I/O, Node APIs and environment access
-  (`test/boundary.test.cjs`). Extraction configuration is declarative only
-  (selectors, JSON paths); never executable code.
+  (`test/boundary.test.cjs`). `@docconv/scraper-engines` reads artifacts only:
+  no network, file system, process, `eval` or `Function` (`test/security.test.cjs`);
+  only acquisition engines fetch, and only through the egress. Extraction
+  configuration is declarative only (selectors, JSON paths); never executable code.
 - Do not commit, push, deploy, or activate the scraper policy
   (`SCRAPER_APPROVED_POLICY_VERSION`) without the owner's explicit approval.

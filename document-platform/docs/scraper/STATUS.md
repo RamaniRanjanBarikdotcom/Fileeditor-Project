@@ -14,7 +14,172 @@ run), `COMPLETE` (every gate item has passing evidence).
 |---|---|---|---|
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
 | 01 Core architecture, contracts, security | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713) passed all 6 jobs on `275a08b` (check 10). |
-| 02–11 | NOT STARTED | — | Phase 02 starts only when the owner asks. |
+| 02 Static acquisition, multi-engine extraction | **INCOMPLETE** | 2026-12-17 | Final review done; checks 1–9 pass locally after the review changes (section below). Owner authorized commit and push. Pending: the remote CI run (check 10). |
+| 03–11 | NOT STARTED | — | Phase 03 starts only when the owner asks. |
+
+## Phase 02 (2026-12-17): static acquisition and multi-engine extraction
+
+Plan: [execplans/phase-02.md](execplans/phase-02.md). Baseline `679b8c8`
+(Phase 01 accepted; branch `feat/platform-core`). Decisions SD-027 to SD-036.
+Benchmark method: [BENCHMARKS.md](BENCHMARKS.md).
+
+### What exists now
+
+- **Pipeline** (`packages/scraper-core/src/pipeline.ts`, SD-027): one
+  acquisition engine fetches the page once; every eligible extraction engine
+  reads the same `PageArtifact`; evidence on every value names the artifact and
+  its content hash. Crawl mode is unchanged (PLAN K).
+- **Four registered engines:** `plan-k-crawler` (complete), `http-static`
+  (acquisition, `apps/worker/src/scraper/http-engine.ts`), `html-dom` and
+  `structured-data` (extraction, new package `@docconv/scraper-engines`).
+- **HTTP acquisition** over egress protocol v2 (SD-028) with the status
+  handling, retries, redirect classification, robots.txt checks and shared
+  budgets of SD-033. Content type is sniffed from the first 1,024 bytes; the
+  charset comes from the BOM, header, meta tag, XML declaration, or UTF-8
+  validity, falling back to windows-1252.
+- **HTML extraction:** custom CSS fields (text, attribute, HTML, link, image,
+  number, boolean; first match or every match; required fields), repeated
+  records, metadata with conflicting candidates kept, main article text, links,
+  images (lazy attributes, `srcset`, `<picture>`), headings, tables (spans,
+  observed or generated headers), forms (structure only, never values),
+  sanitised HTML fragments, field discovery, rendering signals.
+- **Structured data:** JSON-LD (multiple blocks, `@graph`, `@id` references,
+  malformed blocks reported), microdata, RDFa Lite, Open Graph, Twitter cards,
+  embedded application state (keys only; JSON paths for custom fields).
+  Schema.org types mapped to record groups: Product, ProductGroup, Offer,
+  AggregateOffer, AggregateRating and Rating, Review, Article (and NewsArticle,
+  BlogPosting), Organization, LocalBusiness (and subtypes), Person,
+  BreadcrumbList, ItemList, FAQPage, Event (and subtypes), WebPage. Other types
+  are listed in a `STRUCTURED_TYPES_NOT_MAPPED` notice.
+- **Extract jobs** (SD-031) on `POST /scraper/jobs` with `mode: 'extract'`,
+  and `GET /scraper/jobs/:id/result`. One page costs one credit. Results,
+  the artifact and JSON/CSV/XLSX exports are stored for 24 hours, then deleted by
+  the retention sweep (SD-032), which now also deletes expired crawl exports.
+- **Web page:** choose crawl or extract; field rows (name, source, locator,
+  read mode, attribute, every match, required); repeated-item selector;
+  results view with outcome, assessment, missing required fields, notes, each
+  group with values, status and source locator; suggested fields that can be
+  added; downloads.
+- **Migration** `20261217010000_scraper_extraction`: `mode`, `request_json`,
+  `outcome`, `purged_at` and an index, with CHECK constraints (extract jobs are
+  single-page; stored request at most 64 KiB); idempotent and listed for
+  adoption in `scripts/adopt-migrations.mjs`.
+
+### Final review (2026-12-17, owner-authorized)
+
+- **One fetch.** The pipeline runs exactly one acquisition engine and passes
+  its `PageArtifact` to every extractor. Extractors have no network access
+  (package boundary test). The fixture and the browser test both see the egress
+  asked for robots.txt and the page only.
+- **Security.** Pages are fetched through the egress with no cookies or
+  authorization headers (asserted against the real egress). No scripts run.
+  JSON is parsed with `JSON.parse` under size and depth limits, with no remote
+  JSON-LD contexts. Selectors are validated, and `dangerouslySetInnerHTML` is
+  not used. Logs carry no page text (fixture assertion). The stored artifact
+  keeps the decoded page as served to an anonymous visitor, so it can contain
+  whatever that page embeds, including state or tokens a site exposes publicly.
+  It is kept under the workspace's prefix for the retention period and is
+  served by no endpoint: only `result.json` (result endpoint) and the exports
+  are served. Keys named like secrets are redacted from structured data, but
+  that is a name rule, **not** secret detection, and values elsewhere are not
+  scanned.
+- **Retention (SD-032).** The sweep now lives in
+  `apps/worker/src/scraper/retention.ts`. A failure on one job does not stop
+  the others. A job is marked purged only after a final listing shows its own
+  prefix empty, and only once. Running and queued jobs are never selected. Five
+  unit tests cover this, and the fixture checks that an unexpired crawl job
+  keeps its objects and its export.
+- **Bandwidth and billing.** A crawl request reserves about 0.5 MiB and an
+  extract page about 2.5 MiB, kept for Phase 02 (SD-033). One credit per page and
+  the existing billing are kept. Measured accounting, settlement and the
+  free-only mode are Phase 04 requirements (SD-036).
+- **Benchmark.** BENCHMARKS.md now documents the main-content method and its
+  failure cases, and requires an independent, unseen page set before any
+  accuracy is claimed.
+- **UI.** The only fix needed: the Recent jobs heading is no longer shown
+  when there are no jobs, as on the commerce page.
+
+### Phase 01 synthetic accounts removed (2026-12-17, owner-authorized)
+
+The two accounts from the Phase 01 incident were removed from the development
+database: `docconv` on the `docconv-postgres` container, which the
+development API's `DATABASE_URL` names.
+
+| Account | User id | Workspace id (slug) |
+|---|---|---|
+| `p01-owner-1e5374c7-c488-4ec4-af26-c6c6de07d36a@fixture.invalid` | `99e616a5-35aa-4868-be82-ae8b0999e411` | `0cbad1f7-0d8a-41bf-b3ed-e9eb6ef010ba` (`org-99e616a5`) |
+| `p01-owner-5d630513-da20-45bd-9ec7-d607de0ed3f9@fixture.invalid` | `19154acd-5def-4298-babc-3be38e91adf1` | `65ad2edb-22a2-4b14-bce3-b2c0389e659c` (`org-19154acd`) |
+
+**Before deleting:**
+
+- These were the only `@fixture.invalid` users in the database.
+- Each workspace had one member, its owner, and no other members.
+- Every text, uuid and JSON column in the schema (546 columns) was searched
+  for the four ids, both emails and both slugs. The only references were the
+  users, the organizations, the two memberships and one refresh session per
+  user (ids `3ebff900-…-6b7638b09bca` and `9a75ad13-…-5eb8bd86b8e3`).
+- There were no files, jobs, usage, credits, audit entries or storage records,
+  so there were no storage objects to remove.
+
+**Deletion:** one transaction deleted exactly those 8 rows by id. Each
+statement checked its row count, and the transaction would abort on any
+other count.
+
+**After:** users 10 → 8, organizations 10 → 8, memberships 10 → 8, refresh
+sessions 29 → 27, every difference explained by the deleted rows. The
+546-column search finds no reference left. Both development containers stayed
+up and healthy. The SQL files were scratch files and are not in the
+repository.
+
+### Gate evidence (local, Node 22.24.0, pnpm 11.24.0, after the final code change)
+
+| # | Check | Command or method | Result |
+|---|---|---|---|
+| 1 | Baseline | `git log`, `git status` before any change | `679b8c8` on `feat/platform-core`; [Platform CI run 49967863743](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49967863743) passed all 6 jobs on it |
+| 2 | Install | `corepack pnpm install --frozen-lockfile --offline` | Pass. Lockfile: the new importer and the worker's workspace link only; no new third-party package version |
+| 3 | Static checks | `corepack pnpm db:generate`, `corepack pnpm lint` | Pass (exit 0); lint reports no findings |
+| 4 | Affected workspaces | `corepack pnpm exec turbo run lint typecheck test build --filter="...[679b8c8]" --force` (as CI's `affected` job) | Pass, 53/53 tasks. Tests: api 98/98, web 35/35, worker 84 pass + 3 skipped (Poppler and pdf2docx are not installed on the Mac; see 8), scraper-core 44/44, scraper-engines 43/43, other packages 14/14 |
+| 5 | Infrastructure | root `node --test tests/*.test.mjs` (the five CI files); `git diff --check 679b8c8`; the same whitespace rules over all 59 new files | Pass: 9/9; no whitespace errors |
+| 6 | Migrations | `corepack pnpm test:migrations` against a throwaway `postgres:16-alpine` on 127.0.0.1:55433 (explicit `DATABASE_URL`, which `.env` cannot override), removed afterwards | Pass: "Fresh and adopted database migration paths passed." |
+| 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway Postgres, Redis and the pinned silo image on 127.0.0.1, removed afterwards | Pass (1/1): every Phase 01 assertion plus the Phase 02 extract-job and retention assertions (TEST_MATRIX) |
+| 8 | Worker image | `docker build --target runtime -f apps/worker/Dockerfile .`, then the worker tests in the image with `--network none`, `WORKER_REQUIRE_NATIVE_TOOLS=1` and `tests/fixtures` mounted read-only; the engine tests in the same image; API and web images built | Pass: worker 87/87, 0 skipped (real Chromium, Poppler, pdf2docx; includes the retention tests); scraper-engines 43/43; API and web images build. Images removed afterwards |
+| 9 | Real browser (UI) | Headless Chromium against `next start` from a scratch clone at `679b8c8` plus the new page, built with its `/api` proxy verified to target the test API (127.0.0.1:4811) before start; the working-tree API and worker; a synthetic egress (v1 and v2); throwaway Postgres, Redis and silo, all removed afterwards | Pass, 24 checks: sign-in redirect; sign-in; policy; extract mode shows a one-credit cost; every form control has a label; job created with 1 credit; completed as partial; egress asked only for robots.txt and the page (v2); results show the outcome, "Not found: colour", custom values with method and selector, structured data with its JSON-LD path, the publisher-claims notice and the static assessment; CSV (formula neutralised), JSON (evidence names the artifact) and XLSX (sheet per group plus Evidence) downloads; a suggested field is added without any fetch; a challenge page served with 200 shows "failed · BOT_CHALLENGE" and stores no result; crawl mode still completes over egress v1; credits 5 → 2 for the three jobs; another workspace gets 404 for the result; the page at 375 px wide; no unexpected console errors |
+| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | Pending: authorized, run after the commit |
+
+Bugs found and fixed by these checks: a new extract job was always refused as
+a request-ID conflict, because `jsonb` reorders keys (fixed with an
+order-independent comparison; found only by check 7); `author` was treated as
+a secret key; empty selectors and css-what's non-standard `<` combinator were
+accepted; JSON-LD blocks with a foreign `@context` were read as schema.org; a
+run whose extractors hit a limit reported `success`; formula-like text such as
+`=1+1` was read as the number 1.
+
+### Known limitations and remaining risks
+
+- Accuracy is measured on 12 local pages written alongside the engines
+  (BENCHMARKS.md). The perfect scores say nothing about arbitrary websites.
+- Pages that need JavaScript are only detected and reported with
+  `browser-rendering` recommended; nothing renders them until Phase 03.
+- One extract page reserves about 2.5 MiB of the workspace's monthly bandwidth
+  before it is fetched (SD-033); unused bytes are not returned.
+- The stored artifact keeps the decoded page text for the 24-hour retention
+  period, under the workspace's prefix. It is never served, but it can hold
+  anything the page embeds for anonymous visitors. Nothing scans it for secrets
+  (Final review above).
+- Retention is fixed by the operator (`SCRAPER_RETENTION_HOURS`). An
+  administrator setting is a future enhancement (SD-032).
+- Bandwidth is reserved, not measured, and not settled (SD-033). Phase 04
+  requirements are in SD-036.
+- Extract jobs run one page each; there is no bulk or scheduled extraction
+  (Phases 04 and 10).
+- Readability is not used (SD-030); main-content scoring is heuristic.
+- Values found by different engines stay in separate records (for example a
+  JSON-LD product and an HTML heading); merging them into one entity is
+  Phase 05.
+
+### Open items blocking `COMPLETE`
+
+- A green remote CI run (check 10), including the secret scan.
 
 ## Phase 01 (2026-12-17): core architecture, engine contracts and security
 
@@ -71,8 +236,8 @@ registered one synthetic account in the **development database** through the
 normal sign-up path (emails `p01-owner-<uuid>@fixture.invalid`; the `.invalid`
 domain cannot receive mail), and the anonymous page visit made read-only
 session probes there. Nothing else was sent: both attempts stopped at the next
-step. The two accounts (and the workspace each sign-up creates) were **not
-removed**: that needs the owner's approval. The harness now refuses to start
+step. The two accounts (and the workspace each sign-up creates) were removed
+with the owner's approval during the Phase 02 final review (Phase 02 section). The harness now refuses to start
 unless the build's rewrites point at the test API, and AGENTS.md records the
 rule.
 
@@ -177,3 +342,5 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-17: Phase 01 implemented and verified locally (checks 1–8 above). `INCOMPLETE` pending owner approval to commit and push, and the CI run.
 - 2026-12-17: Phase 01 final review: authorization and 429 handling (SD-024), connector-required social targets (SD-019), revocable engine network access (SD-025), real-Chromium boundary test (SD-026), 422 body readable by the web page; real-browser UI regression passed. Recorded the development-database incident. Owner authorized commit and push.
 - 2026-12-17: Pushed `15991a7`; CI found a trailing blank line, fixed in `275a08b`; Platform CI run 49963392713 green. Phase 01 `COMPLETE`.
+- 2026-12-17: Phase 02 implemented and verified locally (checks 1–9). Decisions SD-027 to SD-035; BENCHMARKS.md added. `INCOMPLETE` pending owner approval to commit and push, and the CI run.
+- 2026-12-17: Phase 02 final review: retention sweep hardened and tested, SD-032 approved, SD-036 added, BENCHMARKS.md extended, UI empty state fixed. The Phase 01 synthetic accounts were removed from the development database. Checks 1–9 re-run and passing. Owner authorized commit and push.

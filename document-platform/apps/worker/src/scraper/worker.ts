@@ -6,15 +6,19 @@ import { observeJob, workerLogger as logger, reportOperationalError } from '@doc
 import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_ACCESS_POLICY, EngineRegistry, executePlan, planExtraction, rejectedDiagnostics, SCRAPER_CONTRACT_VERSION,
-  type AccessPolicy, type ExecutionDiagnostics, type JobContext, type ResourceBudget,
+  type AccessPolicy, type ExecutionDiagnostics, type JobContext, type PageArtifact, type ResourceBudget,
 } from '@docconv/scraper-core';
+import { HtmlDomEngine, StructuredDataEngine } from '@docconv/scraper-engines';
 import {
   productDatabaseUrl, queueConfiguration, reserveScraperBandwidth, runTenantQueueJob, SCRAPER_PAGE_CAP, SCRAPER_POLICY_VERSION,
-  scraperExportKey,
+  SCRAPER_RETENTION_HOURS, scraperArtifactKey, scraperExportKey, scraperResultKey,
 } from '@docconv/shared-types';
 import * as XLSX from 'sheetjs-style';
 import { CrawlPolicyError, RATE_LIMIT_POLICY, reserveDomainSlot, responseLimitBytes, type CrawlPage, type CrawlResponse } from './crawl';
+import { extractionExports } from './extraction-exports';
+import { EGRESS_V2_MAX_BYTES, HttpAcquisitionEngine, TRANSIENT_RETRY_POLICY, type EgressPage } from './http-engine';
 import { PlanKEngine, pagesFromRecords } from './plan-k-engine';
+import { sweepScraperRetention } from './retention';
 
 type CrawlDelivery = { id: string; orgId: string };
 
@@ -40,6 +44,20 @@ export function crawlExports(pages: CrawlPage[]) {
 export function egressErrorCode(status: number): string {
   return ({ 422: 'UNSAFE_DESTINATION', 413: 'RESPONSE_TOO_LARGE', 504: 'UPSTREAM_TIMEOUT' } as Record<number, string>)[status]
     ?? 'EGRESS_UNAVAILABLE';
+}
+
+/**
+ * The extract-mode request the worker plans, rebuilt from the stored job: the
+ * stored options are data validated by the API and validated again by the planner.
+ */
+export function extractRequestFor(url: string, stored: unknown) {
+  const options = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
+  return {
+    contractVersion: SCRAPER_CONTRACT_VERSION, mode: 'extract', targets: [{ kind: 'url', url }], budget: { maxPages: 1 },
+    ...(options.schema !== undefined && { schema: options.schema }),
+    ...(options.include !== undefined && { include: options.include }),
+    discover: options.discover !== false,
+  };
 }
 
 /** SCRAPER_DISABLED_ENGINES: comma-separated engine ids to switch off. */
@@ -69,22 +87,42 @@ export function startScraperWorker(redis: Redis) {
   const requestedDelay = Number(process.env.SCRAPER_DOMAIN_DELAY_MS);
   const delayMs = Number.isSafeInteger(requestedDelay) ? Math.min(60_000, Math.max(1000, requestedDelay)) : 1000;
   const healthUrl = new URL('/health/ready', egress);
+  const probe = async () => (await fetch(healthUrl, { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok;
+  // Every egress request, from either engine, first reserves workspace bandwidth and the per-host slot.
+  const reserve = async (url: URL, deadline: AbortSignal, orgId: string, perHostDelayMs: number, bytes: number) => {
+    let budget;
+    try {
+      budget = await reserveScraperBandwidth(redis, orgId, bytes);
+    } catch {
+      throw new CrawlPolicyError('BANDWIDTH_BUDGET_UNAVAILABLE');
+    }
+    if (budget.orgAlert) {
+      logger.warn({ threshold: budget.orgAlert }, 'Scraper bandwidth budget threshold reached');
+      reportOperationalError('scraper_budget_threshold');
+    }
+    if (!budget.allowed) throw new CrawlPolicyError('BANDWIDTH_BUDGET_REACHED');
+    await reserveDomainSlot(redis, url, perHostDelayMs, deadline);
+  };
+  // The acquisition engine hands each artifact over here, keyed by job, so the worker can keep it.
+  const artifacts = new Map<string, PageArtifact>();
+  const httpEngine = new HttpAcquisitionEngine({
+    configured: true, probe,
+    fetchPage: async (url, deadline, { orgId, perHostDelayMs, maxBytes }) => {
+      await reserve(url, deadline, orgId, perHostDelayMs, maxBytes);
+      const response = await fetch(egress, {
+        method: 'POST', body: JSON.stringify({ url: url.href, maxBytes }), signal: deadline, redirect: 'error',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      });
+      if (!response.ok) throw new CrawlPolicyError(egressErrorCode(response.status));
+      return await response.json() as EgressPage;
+    },
+    onArtifact: (jobId, artifact) => { if (jobId) artifacts.set(jobId, artifact); },
+  });
   const registry = new EngineRegistry({ disabled: disabledEngines(process.env.SCRAPER_DISABLED_ENGINES) }).register(new PlanKEngine({
     configured: true,
-    probe: async () => (await fetch(healthUrl, { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok,
+    probe,
     fetchPage: async (url, deadline, { orgId, perHostDelayMs }) => {
-      let budget;
-      try {
-        budget = await reserveScraperBandwidth(redis, orgId, responseLimitBytes);
-      } catch {
-        throw new CrawlPolicyError('BANDWIDTH_BUDGET_UNAVAILABLE');
-      }
-      if (budget.orgAlert) {
-        logger.warn({ threshold: budget.orgAlert }, 'Scraper bandwidth budget threshold reached');
-        reportOperationalError('scraper_budget_threshold');
-      }
-      if (!budget.allowed) throw new CrawlPolicyError('BANDWIDTH_BUDGET_REACHED');
-      await reserveDomainSlot(redis, url, perHostDelayMs, deadline);
+      await reserve(url, deadline, orgId, perHostDelayMs, responseLimitBytes);
       const response = await fetch(egress, {
         method: 'POST', body: url.href, signal: deadline, redirect: 'error',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
@@ -92,7 +130,7 @@ export function startScraperWorker(redis: Redis) {
       if (!response.ok) throw new CrawlPolicyError(egressErrorCode(response.status));
       return await response.json() as CrawlResponse;
     },
-  }));
+  })).register(httpEngine).register(new HtmlDomEngine()).register(new StructuredDataEngine());
   const unknownDisabled = registry.unknownDisabled();
   if (unknownDisabled.length) throw new Error(`SCRAPER_DISABLED_ENGINES names unknown engines: ${unknownDisabled.join(', ')}`);
   // Administrator limits for the PLAN K path, each enforced: pages by the crawl loop; requests,
@@ -102,6 +140,12 @@ export function startScraperWorker(redis: Redis) {
   const adminBudget: ResourceBudget = {
     maxPages: SCRAPER_PAGE_CAP, maxRequests: SCRAPER_PAGE_CAP * (1 + RATE_LIMIT_POLICY.maxRetries) + 5, maxRedirects: 10, maxDurationMs: timeout,
     maxResponseBytes: responseLimitBytes, maxConcurrency: 1, perHostDelayMs: delayMs,
+  };
+  // Administrator limits for one-page extraction: every redirect hop may use the bounded
+  // 429 or 5xx retries, plus robots.txt (with its redirects) for each origin on the way.
+  const extractBudget: ResourceBudget = {
+    maxPages: 1, maxRequests: (1 + 10) * (1 + Math.max(RATE_LIMIT_POLICY.maxRetries, TRANSIENT_RETRY_POLICY.maxRetries)) + 10,
+    maxRedirects: 10, maxDurationMs: timeout, maxResponseBytes: EGRESS_V2_MAX_BYTES, maxConcurrency: 1, perHostDelayMs: delayMs,
   };
   const worker = new Worker<CrawlDelivery>(config.name, (job, lease) =>
     observeJob(() => redis, 'scraper', job.data.id, job.data.orgId, async () => {
@@ -130,15 +174,35 @@ export function startScraperWorker(redis: Redis) {
         const accepted = await db.scraperPolicyAcceptance.findUnique({ where: { orgId_version: { orgId, version: SCRAPER_POLICY_VERSION } } });
         const policy: AccessPolicy = { ...DEFAULT_ACCESS_POLICY, policyVersion: SCRAPER_POLICY_VERSION,
           acceptedVersion: accepted ? SCRAPER_POLICY_VERSION : null };
-        const request = { contractVersion: SCRAPER_CONTRACT_VERSION, mode: 'crawl', targets: [{ kind: 'url', url: record.url }],
-          budget: { maxPages: record.maxPages } };
-        const plan = await planExtraction(request, { registry, job: context, policy, adminBudget });
+        const extract = record.mode === 'extract';
+        const request = extract ? extractRequestFor(record.url, record.requestJson)
+          : { contractVersion: SCRAPER_CONTRACT_VERSION, mode: 'crawl', targets: [{ kind: 'url', url: record.url }], budget: { maxPages: record.maxPages } };
+        const plan = await planExtraction(request, { registry, job: context, policy, adminBudget: extract ? extractBudget : adminBudget });
         if (plan.status === 'rejected') {
           logDiagnostics(rejectedDiagnostics(plan, context, record.url));
           return fail(plan.error.legacyCode ?? plan.error.code);
         }
+        artifacts.delete(id);
         const result = await executePlan(plan, registry, context, policy, signal);
+        const artifact = artifacts.get(id);
+        artifacts.delete(id);
         logDiagnostics(result.diagnostics);
+        if (extract) {
+          if (result.outcome !== 'success' && result.outcome !== 'partial') return fail(result.errors[0]?.legacyCode ?? result.errors[0]?.code ?? 'CRAWL_FAILED');
+          try {
+            await storage.upload('outputs', scraperResultKey(orgId, id), Buffer.from(JSON.stringify(result)), 'application/json', undefined, signal);
+            if (artifact) await storage.upload('outputs', scraperArtifactKey(orgId, id), Buffer.from(JSON.stringify(artifact)), 'application/json', undefined, signal);
+            for (const { format, type, body } of extractionExports(result)) {
+              await storage.upload('outputs', scraperExportKey(orgId, id, format), body, type, undefined, signal);
+            }
+          } catch {
+            return fail(signal.aborted ? 'CRAWL_TIMEOUT' : 'CRAWL_FAILED');
+          }
+          if (signal.aborted) return fail('CRAWL_TIMEOUT');
+          await db.scraperJob.updateMany({ where: owned, data: { status: 'complete', pageCount: 1, outcome: result.outcome,
+            expiresAt: new Date(Date.now() + SCRAPER_RETENTION_HOURS * 3_600_000) } });
+          return;
+        }
         if (result.outcome !== 'success') return fail(result.errors[0]?.legacyCode ?? 'CRAWL_FAILED');
         const pages: CrawlPage[] = pagesFromRecords(result.records);
         try {
@@ -151,8 +215,8 @@ export function startScraperWorker(redis: Redis) {
         // A run past its deadline never publishes: the row stays out of 'complete', so the
         // exports written above are not downloadable (downloads require a complete job).
         if (signal.aborted) return fail('CRAWL_TIMEOUT');
-        await db.scraperJob.updateMany({ where: owned, data: { status: 'complete', pageCount: pages.length,
-          expiresAt: new Date(Date.now() + 86_400_000) } });
+        await db.scraperJob.updateMany({ where: owned, data: { status: 'complete', pageCount: pages.length, outcome: 'success',
+          expiresAt: new Date(Date.now() + SCRAPER_RETENTION_HOURS * 3_600_000) } });
       });
     }), transport);
   const recover = async () => {
@@ -164,7 +228,17 @@ export function startScraperWorker(redis: Redis) {
       if (!await queue.getJob(job.id)) await queue.add('crawl', job, { jobId: job.id, removeOnComplete: true, removeOnFail: 1000 });
     }
   };
-  const timer = setInterval(() => void recover().catch(() => logger.warn('Scraper job recovery failed')), 20_000);
+  // Retention (SD-006, SD-032): a job's stored objects are deleted once its exports expire, and
+  // those of jobs that failed (which may have written partial objects) a day after creation.
+  const sweep = async () => {
+    const outcome = await sweepScraperRetention(db, storage, { retentionHours: SCRAPER_RETENTION_HOURS });
+    if (outcome.purged || outcome.failed) logger.info(outcome, 'Scraper retention sweep');
+    if (outcome.failed) logger.warn({ failed: outcome.failed }, 'Scraper retention left jobs for the next sweep');
+  };
+  const timer = setInterval(() => {
+    void recover().catch(() => logger.warn('Scraper job recovery failed'));
+    void sweep().catch(() => logger.warn('Scraper retention sweep failed'));
+  }, 20_000);
   timer.unref();
   worker.on('error', () => logger.error('Scraper worker connection failed'));
   return { worker, close: async () => { clearInterval(timer); await worker.close(); await queue.close(); await db.$disconnect(); } };

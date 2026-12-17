@@ -363,6 +363,9 @@ importers:
       '@docconv/scraper-core':
         specifier: workspace:*
         version: link:../../packages/scraper-core
+      '@docconv/scraper-engines':
+        specifier: workspace:*
+        version: link:../../packages/scraper-engines
       '@docconv/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -516,6 +519,31 @@ importers:
       zod:
         specifier: 3.25.76
         version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
+
+  packages/scraper-engines:
+    dependencies:
+      '@docconv/scraper-core':
+        specifier: workspace:*
+        version: link:../scraper-core
+      cheerio:
+        specifier: ^1.2.0
+        version: 1.2.0
+      css-what:
+        specifier: ^6.2.2
+        version: 6.2.2
+      domhandler:
+        specifier: ^5.0.3
+        version: 5.0.3
+      parse5:
+        specifier: ^7.3.0
+        version: 7.3.0
+      parse5-htmlparser2-tree-adapter:
+        specifier: ^7.1.0
+        version: 7.1.0
     devDependencies:
       typescript:
         specifier: ^5.0.0

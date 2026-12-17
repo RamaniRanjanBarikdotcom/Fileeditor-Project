@@ -10,6 +10,10 @@ const { StorageClient, createStorageConfig } = require('@docconv/storage');
 const { PlatformDataService } = require('../dist/core/platform-data/platform-data.service');
 
 const fixtureHost = 'authorized.example';
+const PRODUCT_PAGE = '<!doctype html><html><head><title>Fixture kettle</title>'
+  + '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Fixture kettle","sku":"FK-1",'
+  + '"offers":{"@type":"Offer","price":"20.00","priceCurrency":"EUR"}}</script></head>'
+  + '<body><main><h1>Fixture kettle</h1><span class="price">=1+1</span><span class="sku">FK-1</span></main></body></html>';
 const expectedHost = '127.0.0.1';
 
 test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed download', async () => {
@@ -34,6 +38,20 @@ test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed 
     assert.equal(request.headers.authorization, 'Bearer ' + egressToken);
     let body = '';
     for await (const chunk of request) body += chunk;
+    // Phase 02: the HTTP acquisition engine speaks egress v2 (JSON in, raw bytes out).
+    if ((request.headers['content-type'] ?? '').startsWith('application/json')) {
+      const { url: target, maxBytes } = JSON.parse(body);
+      const url = new URL(target);
+      assert.equal(url.hostname, fixtureHost);
+      assert.ok(Number.isSafeInteger(maxBytes) && maxBytes <= 2 * 1024 * 1024);
+      egressRequests.push('v2:' + url.pathname);
+      const html = url.pathname === '/robots.txt' ? '' : PRODUCT_PAGE;
+      const bytes = Buffer.from(html);
+      response.setHeader('content-type', 'application/json');
+      return response.end(JSON.stringify(url.pathname === '/robots.txt' ? { status: 404, bodyBase64: '', byteLength: 0, headers: {} }
+        : url.pathname === '/challenge' ? { status: 200, bodyBase64: bytes.toString('base64'), byteLength: bytes.length, headers: { 'content-type': 'text/html' }, challenge: true }
+        : { status: 200, bodyBase64: bytes.toString('base64'), byteLength: bytes.length, headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    }
     const url = new URL(body);
     assert.equal(url.hostname, fixtureHost);
     egressRequests.push(url.pathname);
@@ -59,7 +77,9 @@ test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed 
       FEATURE_SCRAPER: 'true', FEATURE_PLATFORM_ENTITLEMENTS: 'true', FEATURE_COST_GUARDS: 'true',
       SCRAPER_APPROVED_POLICY_VERSION: 'public-crawl-v1', SCRAPER_EGRESS_URL: `http://${expectedHost}:${server.address().port}`,
       SCRAPER_EGRESS_TOKEN: egressToken, WORKER_QUEUES: 'scraper:*', SCRAPER_EXPORT_BUCKET: storageEnv.STORAGE_BUCKET_OUTPUTS,
-      SCRAPER_ORG_MONTHLY_BANDWIDTH_BYTES: '3000000',
+      // Each egress request reserves its full byte cap first: 512 KiB per crawl request, and for an
+      // extract job 512 KiB (robots.txt) + 2 MiB (page). Phase 01 uses ~2.6 MB, Phase 02 ~5.3 MB.
+      SCRAPER_ORG_MONTHLY_BANDWIDTH_BYTES: '10000000',
     };
     await storage.ensureBucket('outputs');
     const users = await Promise.all([0, 1].map(() => db.user.create({
@@ -159,6 +179,88 @@ test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed 
     assert.equal((await call('/jobs', 0, protectedInput)).status, 201);
     assert.equal(await access.balance(orgs[0].id), 2, 'charged once, as before Phase 01');
     assert.equal((await access.current(orgs[0].id, 'scraper.pages.monthly')).used, 3);
+    // Phase 02: a one-page extract job through the HTTP acquisition engine and both extractors.
+    const waitFor = async (jobId) => {
+      let row;
+      for (let attempt = 0; attempt < 80; attempt++) {
+        row = await db.scraperJob.findUnique({ where: { id: jobId } });
+        if (['complete', 'failed'].includes(row.status)) break;
+        await sleep(125);
+      }
+      return row;
+    };
+    // The shape the web client sends (page.tsx fieldDefinition).
+    const css = (key, selector, extra = {}) => ({ key, type: 'string', required: false, source: { kind: 'css', selector, extract: 'text' }, ...extra });
+    const fields = [css('sku', '.sku'), css('price', '.price'), css('colour', '.colour', { required: true })];
+    const extractInput = { url: `https://${fixtureHost}/kettle`, maxPages: 1, mode: 'extract', requestId: randomUUID(), extraction: { fields } };
+    // More allowance for the Phase 02 jobs (Phase 01 used 3 of 5 pages and credits).
+    await access.setOverride({ orgId: orgs[0].id, entitlementKey: 'scraper.pages.monthly', value: 20, reason: 'Local fixture' });
+    await access.changeCredits(orgs[0].id, 10, 'Local fixture', randomUUID());
+    const balanceBefore = await access.balance(orgs[0].id);
+    for (const [body, why] of [
+      [{ ...extractInput, requestId: randomUUID(), maxPages: 2 }, 'extract reads one page'],
+      [{ ...extractInput, requestId: randomUUID(), mode: 'crawl' }, 'extraction options belong to extract jobs'],
+      [{ ...extractInput, requestId: randomUUID(), extraction: { fields: [{ key: 'x', type: 'string', source: { kind: 'css', selector: 'p', extract: 'script' } }] } }, 'no executable modes'],
+      [{ ...extractInput, requestId: randomUUID(), extraction: { template: '{{x}}' } }, 'unknown options are refused'],
+      [{ ...extractInput, requestId: randomUUID(), mode: 'render' }, 'unknown mode'],
+    ]) assert.equal((await call('/jobs', 0, body)).status, 400, why);
+    assert.equal(await access.balance(orgs[0].id), balanceBefore, 'refused requests are not charged');
+    const extractStart = await call('/jobs', 0, extractInput);
+    assert.equal(extractStart.status, 201, await extractStart.clone().text());
+    const extractId = (await extractStart.json()).data.id;
+    assert.equal((await call('/jobs', 0, { ...extractInput, extraction: { fields: fields.slice(0, 1) } })).status, 409, 'a reused request ID must match its job');
+    assert.equal(await access.balance(orgs[0].id), balanceBefore - 1, 'one page, one credit');
+    const extracted = await waitFor(extractId);
+    assert.deepEqual([extracted.status, extracted.mode, extracted.outcome, extracted.pageCount, extracted.errorCode], ['complete', 'extract', 'partial', 1, null], output.slice(-2000));
+    assert.deepEqual(egressRequests.filter((path) => path.startsWith('v2:')), ['v2:/robots.txt', 'v2:/kettle']);
+    assert.equal((await call(`/jobs/${extractId}/result`, 1)).status, 404, 'another workspace cannot read the result');
+    assert.equal((await call(`/jobs/${id}/result`, 0)).status, 404, 'crawl jobs have no extraction result');
+    const view = (await (await call(`/jobs/${extractId}/result`, 0)).json()).data;
+    assert.equal(view.job.outcome, 'partial');
+    const custom = view.result.records.find((record) => record.group === 'custom');
+    assert.equal(custom.fields.sku.value, 'FK-1');
+    assert.equal(custom.fields.colour.status, 'missing');
+    assert.ok(view.result.records.some((record) => record.group === 'product' && record.fields.name.value === 'Fixture kettle'));
+    assert.ok(view.result.evidence.every((item) => item.artifactRef.startsWith('artifact:') && item.contentHash.startsWith('sha256:')));
+    const extractCsv = await (await fetch(local((await (await call(`/jobs/${extractId}/export/csv`, 0)).json()).data.url))).text();
+    assert.match(extractCsv, /"'=1\+1"/, 'formula text is neutralised in CSV');
+    const extractXlsx = Buffer.from(await (await fetch(local((await (await call(`/jobs/${extractId}/export/xlsx`, 0)).json()).data.url))).arrayBuffer());
+    assert.equal(extractXlsx.subarray(0, 2).toString(), 'PK');
+    const listed = (await (await call('/jobs', 0)).json()).data.find((row) => row.id === extractId);
+    assert.equal(listed.requestJson, undefined, 'the stored request is not listed');
+    // A 200 challenge page is restricted, never extracted.
+    const challenged = await waitFor((await (await call('/jobs', 0, { ...extractInput, url: `https://${fixtureHost}/challenge`, requestId: randomUUID() })).json()).data.id);
+    assert.deepEqual([challenged.status, challenged.errorCode], ['failed', 'BOT_CHALLENGE']);
+    // Retention: once expired, the sweep deletes the stored objects and marks the job purged.
+    const prefix = `scraper/${orgs[0].id}/${extractId}/`;
+    assert.ok((await storage.list('outputs', prefix, 100)).length >= 4, 'result, artifact and three exports were stored');
+    // A completed crawl job whose exports expired: downloads already refuse it; the sweep now deletes its objects too.
+    const expiredCrawl = await waitFor((await (await call('/jobs', 0, { url: `https://${fixtureHost}/`, maxPages: 1, requestId: randomUUID() })).json()).data.id);
+    assert.equal(expiredCrawl.status, 'complete');
+    const crawlPrefix = `scraper/${orgs[0].id}/${expiredCrawl.id}/`;
+    assert.equal((await storage.list('outputs', crawlPrefix, 100)).length, 3);
+    await db.scraperJob.update({ where: { id: expiredCrawl.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await call(`/jobs/${expiredCrawl.id}/export/csv`, 0)).status, 404, 'an expired crawl export is refused');
+    await db.scraperJob.update({ where: { id: extractId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    let purged;
+    for (let attempt = 0; attempt < 90 && !purged?.purgedAt; attempt++) {
+      await sleep(500);
+      purged = await db.scraperJob.findUnique({ where: { id: extractId } });
+    }
+    assert.ok(purged.purgedAt, 'the retention sweep ran');
+    for (let attempt = 0; attempt < 60 && (await storage.list('outputs', crawlPrefix, 100)).length; attempt++) await sleep(500);
+    assert.deepEqual(await storage.list('outputs', crawlPrefix, 100), [], 'expired crawl exports are deleted (SD-032)');
+    assert.ok((await db.scraperJob.findUnique({ where: { id: expiredCrawl.id } })).purgedAt);
+    assert.deepEqual(await storage.list('outputs', prefix, 100), []);
+    // The same sweep left the unexpired crawl job and its exports alone.
+    const activeCrawl = await db.scraperJob.findUnique({ where: { id } });
+    assert.equal(activeCrawl.purgedAt, null);
+    assert.equal((await storage.list('outputs', `scraper/${orgs[0].id}/${id}/`, 100)).length, 3, 'crawl exports still stored');
+    assert.equal((await call(`/jobs/${id}/export/json`, 0)).status, 200);
+    assert.equal((await call(`/jobs/${extractId}/result`, 0)).status, 404);
+    assert.equal((await call(`/jobs/${extractId}/export/json`, 0)).status, 404);
+    for (const secret of ['FK-1', 'Fixture kettle']) assert.equal(output.includes(secret), false, 'logs carry no page content');
+
     // The worker's diagnostics record: engine, plan and outcome, without secrets or page content.
     // Log transports are asynchronous; the format is JSON or pino-pretty depending on NODE_ENV.
     for (let attempt = 0; attempt < 50 && !output.includes('Scraper execution finished'); attempt++) await sleep(100);

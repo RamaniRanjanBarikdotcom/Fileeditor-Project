@@ -7,7 +7,8 @@ import {
   type ExtractionTarget, type ExtractionWarning, type JobContext, type ResourceBudget, type TargetClassification,
   SCRAPER_CONTRACT_VERSION,
 } from './contracts';
-import type { EngineContext, EngineRegistry } from './engine';
+import { isCompleteEngine, type EngineContext, type EngineRegistry } from './engine';
+import { executePipeline, planPipeline } from './pipeline';
 import { ScraperError, type ExtractionError, type ScraperErrorCode } from './errors';
 import { evidenceIntegrityProblems } from './evidence';
 import { redactUrl } from './redact';
@@ -35,6 +36,11 @@ export interface ReadyPlan {
   requiredCapabilities: EngineCapability[];
   budget: ResourceBudget;
   warnings: ExtractionWarning[];
+  /**
+   * Set for a pipeline: `engineId` is then the acquisition engine, which fetches once, and
+   * these extraction engines read its artifact in order. Absent for complete engines (PLAN K).
+   */
+  pipeline?: { extractionEngines: Array<{ id: string; version: string }> };
 }
 
 export interface RejectedPlan {
@@ -137,6 +143,18 @@ export async function planExtraction(input: unknown, planning: PlanningInput): P
 
   const excluded = new Set(request.enginePreferences?.excluded ?? []);
   const preferred = request.enginePreferences?.preferred ?? [];
+  if (request.mode !== 'crawl' && !needsConnector) {
+    const pipeline = await planPipeline(planning.registry, target, request.mode, { classification, policy }, required, excluded, preferred);
+    if (pipeline) {
+      return {
+        status: 'ready', request, target, mode: request.mode, classification, budget, warnings,
+        engineId: pipeline.acquisition.definition.id, engineVersion: pipeline.acquisition.definition.version,
+        requiredCapabilities: required, pipeline: { extractionEngines: pipeline.extractors },
+        selectionReason: `${pipeline.acquisition.definition.id} acquires the page once; `
+          + `${pipeline.extractors.map((engine) => engine.id).join(', ')} read it (${pipeline.reason}).`,
+      };
+    }
+  }
   const eligible = (await planning.registry.eligible(target, request.mode, { classification, policy }, required))
     .filter(({ engine }) => !excluded.has(engine.definition.id))
     .filter(({ engine }) => !request.schema || !engine.definition.fields.length
@@ -161,7 +179,7 @@ export function isTimeout(reason: unknown): boolean {
   return typeof reason === 'object' && reason !== null && (reason as { name?: unknown }).name === 'TimeoutError';
 }
 
-function emptyResult(engineId: string, engineVersion: string, outcome: EngineExecutionResult['outcome'], error: ScraperError,
+export function emptyResult(engineId: string, engineVersion: string, outcome: EngineExecutionResult['outcome'], error: ScraperError,
   correlationId: string): EngineExecutionResult {
   return { engineId, engineVersion, outcome, records: [], evidence: [], warnings: [], errors: [error.toJSON(correlationId)],
     usage: { requests: 0, bytes: 0, pages: 0, redirects: 0, durationMs: 0 } };
@@ -173,6 +191,7 @@ function emptyResult(engineId: string, engineVersion: string, outcome: EngineExe
  */
 export async function executePlan(plan: ReadyPlan, registry: EngineRegistry, job: JobContext, policy: AccessPolicy,
   signal: AbortSignal): Promise<ExtractionResult> {
+  if (plan.pipeline) return executePipeline(plan, registry, job, policy, signal);
   const started = Date.now();
   const deadline = started + plan.budget.maxDurationMs;
   // A referenced timer (unlike AbortSignal.timeout) keeps the deadline firing even when the
@@ -180,7 +199,8 @@ export async function executePlan(plan: ReadyPlan, registry: EngineRegistry, job
   const expiry = new AbortController();
   const timer = setTimeout(() => expiry.abort(new DOMException('The execution deadline passed.', 'TimeoutError')), plan.budget.maxDurationMs);
   const engineSignal = AbortSignal.any([signal, expiry.signal]);
-  const engine = registry.isUsable(plan.engineId) ? registry.get(plan.engineId) : undefined;
+  const candidate = registry.isUsable(plan.engineId) ? registry.get(plan.engineId) : undefined;
+  const engine = candidate && isCompleteEngine(candidate) ? candidate : undefined;
   let result: EngineExecutionResult;
   if (!engine) {
     result = emptyResult(plan.engineId, plan.engineVersion, 'failed', new ScraperError('ENGINE_UNAVAILABLE', 'ENGINE_UNAVAILABLE'), job.correlationId);
