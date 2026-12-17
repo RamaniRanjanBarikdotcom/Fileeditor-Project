@@ -248,9 +248,15 @@ test('Scraper boot, policy, atomic budget, tenant isolation, exports and signed 
       purged = await db.scraperJob.findUnique({ where: { id: extractId } });
     }
     assert.ok(purged.purgedAt, 'the retention sweep ran');
-    for (let attempt = 0; attempt < 60 && (await storage.list('outputs', crawlPrefix, 100)).length; attempt++) await sleep(500);
+    // The sweep deletes the objects first and sets purged_at only after the prefix is confirmed empty,
+    // so wait for purged_at (the final state), then check that nothing is left.
+    let crawlPurged;
+    for (let attempt = 0; attempt < 60 && !crawlPurged?.purgedAt; attempt++) {
+      if (attempt) await sleep(500);
+      crawlPurged = await db.scraperJob.findUnique({ where: { id: expiredCrawl.id } });
+    }
+    assert.ok(crawlPurged.purgedAt, 'the expired crawl job is marked purged');
     assert.deepEqual(await storage.list('outputs', crawlPrefix, 100), [], 'expired crawl exports are deleted (SD-032)');
-    assert.ok((await db.scraperJob.findUnique({ where: { id: expiredCrawl.id } })).purgedAt);
     assert.deepEqual(await storage.list('outputs', prefix, 100), []);
     // The same sweep left the unexpired crawl job and its exports alone.
     const activeCrawl = await db.scraperJob.findUnique({ where: { id } });

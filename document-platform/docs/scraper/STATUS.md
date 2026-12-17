@@ -154,6 +154,23 @@ accepted; JSON-LD blocks with a foreign `@context` were read as schema.org; a
 run whose extractors hit a limit reported `success`; formula-like text such as
 `=1+1` was read as the number 1.
 
+Found by remote CI ([Platform CI run 50004404130](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50004404130),
+`e019bf7`): the `affected` job failed in the scraper-engines tests.
+`scraper-fixture` passed, and the container builds were skipped because they
+depend on `affected`. The secret scan passed. The job log needs sign-in, so the
+cause was found locally. A clean Linux checkout passed. Profiling showed the
+layout-product heuristic comparing every price element with every other one
+(quadratic). The large-document test took 4.9 s on the Mac against its 15 s
+limit, which a loaded two-core runner can exceed. The pairwise search became
+an ancestor walk with the same result: the test now takes 0.3 s, and the
+15 s limit is unchanged.
+
+Re-running the full-stack fixture after that fix exposed a race in the test.
+It read the expired crawl job's `purged_at` as soon as the objects were gone,
+but the sweep sets `purged_at` only after confirming the prefix is empty. The
+test now waits for `purged_at` and then checks that no objects remain, with
+the same assertions. It passed twice in a row.
+
 ### Known limitations and remaining risks
 
 - Accuracy is measured on 12 local pages written alongside the engines

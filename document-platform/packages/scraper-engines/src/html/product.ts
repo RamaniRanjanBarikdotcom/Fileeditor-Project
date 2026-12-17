@@ -23,11 +23,20 @@ export function hasStructuredProduct(context: HtmlContext): boolean {
 export function extractHtmlProduct(context: HtmlContext): void {
   if (hasStructuredProduct(context)) return;
   const { $, builder, baseUrl } = context;
-  const prices = ($('[class], [id]').toArray() as Element[]).filter((element) => {
+  const candidates = ($('[class], [id]').toArray() as Element[]).filter((element) => {
     if (isHidden(element) || !PRICE_HINT.test(`${element.attribs?.class ?? ''} ${element.attribs?.id ?? ''}`)) return false;
     const text = elementText(element);
     return text.length > 0 && text.length <= 40 && /\d/.test(text) && /[$€£¥₹₩₺₽₪₫₦₱]|\b[A-Z]{3}\b/.test(text);
-  }).filter((element, _index, all) => !all.some((other) => other !== element && $(other).find(element).length > 0));
+  });
+  // Outermost price elements only: drop any candidate inside another candidate.
+  // An ancestor walk, linear in the number of candidates (a pairwise search was quadratic).
+  const candidateSet = new Set<Element>(candidates);
+  const prices = candidates.filter((element) => {
+    for (let up = element.parent as Element | null; up && up.type === 'tag'; up = up.parent as Element | null) {
+      if (candidateSet.has(up)) return false;
+    }
+    return true;
+  });
   const headings = $('h1');
   // Only a page with one heading and one price reads as one product; a listing has several prices.
   if (prices.length !== 1 || headings.length !== 1) return;
