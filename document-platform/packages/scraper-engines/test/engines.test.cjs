@@ -220,3 +220,22 @@ test('the same input always gives the same records and evidence', async () => {
   const strip = (result) => JSON.stringify({ records: result.records, evidence: result.evidence, warnings: result.warnings });
   assert.equal(strip(a), strip(b));
 });
+
+test('layout product: nested price elements count once, as the outermost; several prices mean a listing', async () => {
+  const page = (body) => `<html><body><main><h1>Desk lamp</h1>${body}</main></body></html>`;
+  const heuristic = (result) => byGroup(result, 'product').filter((record) => record.entityType === 'html-heuristic');
+  // A price wrapper holding a price element is one price; the outermost element is the evidence.
+  const nested = await extract(page('<div class="price-box"><span class="price">$24.00</span></div>'), {});
+  assert.equal(heuristic(nested).length, 1);
+  assert.equal(value(heuristic(nested)[0], 'price'), 24);
+  assert.match(evidenceFor(nested, heuristic(nested)[0], 'price')[0].locator, /div/);
+  // Deeper nesting is still one price.
+  const deep = await extract(page('<div class="price"><p class="price-now"><b class="amount">$24.00</b></p></div>'), {});
+  assert.equal(heuristic(deep).length, 1);
+  // Two separate prices (a listing, or a price and a second offer) give no layout product.
+  const listing = await extract(page('<p class="price">$24.00</p><p class="price">$30.00</p>'), {});
+  assert.equal(heuristic(listing).length, 0);
+  // Two separate prices where one of them has a nested price inside: still two outermost prices.
+  const mixed = await extract(page('<div class="price"><span class="amount">$24.00</span></div><p class="price">$30.00</p>'), {});
+  assert.equal(heuristic(mixed).length, 0);
+});

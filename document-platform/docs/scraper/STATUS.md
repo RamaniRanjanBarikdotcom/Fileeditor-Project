@@ -14,7 +14,7 @@ run), `COMPLETE` (every gate item has passing evidence).
 |---|---|---|---|
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
 | 01 Core architecture, contracts, security | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713) passed all 6 jobs on `275a08b` (check 10). |
-| 02 Static acquisition, multi-engine extraction | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) passed all 6 jobs on `dc2956e` (secret scan passed). The first run, on `e019bf7`, found a slow test, fixed in `dc2956e` (section below). |
+| 02 Static acquisition, multi-engine extraction | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally on the final code, and [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) (`dc2956e`) and [Platform CI run 50008063613](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50008063613) (`818dab5`) passed all 6 jobs, with the secret scan passing on each. The first run, on `e019bf7`, found a slow test, fixed in `dc2956e` (section below). Final verification below. |
 | 03–11 | NOT STARTED | — | Phase 03 starts only when the owner asks. |
 
 ## Phase 02 (2026-12-17): static acquisition and multi-engine extraction
@@ -138,13 +138,13 @@ repository.
 | 1 | Baseline | `git log`, `git status` before any change | `679b8c8` on `feat/platform-core`; [Platform CI run 49967863743](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49967863743) passed all 6 jobs on it |
 | 2 | Install | `corepack pnpm install --frozen-lockfile --offline` | Pass. Lockfile: the new importer and the worker's workspace link only; no new third-party package version |
 | 3 | Static checks | `corepack pnpm db:generate`, `corepack pnpm lint` | Pass (exit 0); lint reports no findings |
-| 4 | Affected workspaces | `corepack pnpm exec turbo run lint typecheck test build --filter="...[679b8c8]" --force` (as CI's `affected` job) | Pass, 53/53 tasks. Tests: api 98/98, web 35/35, worker 84 pass + 3 skipped (Poppler and pdf2docx are not installed on the Mac; see 8), scraper-core 44/44, scraper-engines 43/43, other packages 14/14 |
+| 4 | Affected workspaces | `corepack pnpm exec turbo run lint typecheck test build --filter="...[679b8c8]" --force` (as CI's `affected` job), re-run on the final code | Pass, 53/53 tasks. Tests: api 98/98, web 35/35, worker 84 pass + 3 skipped (Poppler and pdf2docx are not installed on the Mac; see 8), scraper-core 44/44, scraper-engines 44/44, other packages 14/14 |
 | 5 | Infrastructure | root `node --test tests/*.test.mjs` (the five CI files); `git diff --check 679b8c8`; the same whitespace rules over all 59 new files | Pass: 9/9; no whitespace errors |
 | 6 | Migrations | `corepack pnpm test:migrations` against a throwaway `postgres:16-alpine` on 127.0.0.1:55433 (explicit `DATABASE_URL`, which `.env` cannot override), removed afterwards | Pass: "Fresh and adopted database migration paths passed." |
 | 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway Postgres, Redis and the pinned silo image on 127.0.0.1, removed afterwards | Pass (1/1): every Phase 01 assertion plus the Phase 02 extract-job and retention assertions (TEST_MATRIX) |
 | 8 | Worker image | `docker build --target runtime -f apps/worker/Dockerfile .`, then the worker tests in the image with `--network none`, `WORKER_REQUIRE_NATIVE_TOOLS=1` and `tests/fixtures` mounted read-only; the engine tests in the same image; API and web images built | Pass: worker 87/87, 0 skipped (real Chromium, Poppler, pdf2docx; includes the retention tests); scraper-engines 43/43; API and web images build. Images removed afterwards |
 | 9 | Real browser (UI) | Headless Chromium against `next start` from a scratch clone at `679b8c8` plus the new page, built with its `/api` proxy verified to target the test API (127.0.0.1:4811) before start; the working-tree API and worker; a synthetic egress (v1 and v2); throwaway Postgres, Redis and silo, all removed afterwards | Pass, 24 checks: sign-in redirect; sign-in; policy; extract mode shows a one-credit cost; every form control has a label; job created with 1 credit; completed as partial; egress asked only for robots.txt and the page (v2); results show the outcome, "Not found: colour", custom values with method and selector, structured data with its JSON-LD path, the publisher-claims notice and the static assessment; CSV (formula neutralised), JSON (evidence names the artifact) and XLSX (sheet per group plus Evidence) downloads; a suggested field is added without any fetch; a challenge page served with 200 shows "failed · BOT_CHALLENGE" and stores no result; crawl mode still completes over egress v1; credits 5 → 2 for the three jobs; another workspace gets 404 for the result; the page at 375 px wide; no unexpected console errors |
-| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | `e019bf7`: [Platform CI run 50004404130](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50004404130) failed in `affected` (scraper-engines; see below); the secret scan passed. `dc2956e`: [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) passed all 6 jobs (affected, scraper-fixture; worker, api, web and blog-studio-api containers), and the secret scan passed |
+| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | `e019bf7`: [Platform CI run 50004404130](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50004404130) failed in `affected` (scraper-engines; see below). `dc2956e`: [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) passed all 6 jobs (affected, scraper-fixture; worker, api, web and blog-studio-api containers). `818dab5`: [Platform CI run 50008063613](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50008063613) passed all 6. The secret scan passed on all three commits |
 
 Bugs found and fixed by these checks: a new extract job was always refused as
 a request-ID conflict, because `jsonb` reorders keys (fixed with an
@@ -170,6 +170,25 @@ It read the expired crawl job's `purged_at` as soon as the objects were gone,
 but the sweep sets `purged_at` only after confirming the prefix is empty. The
 test now waits for `purged_at` and then checks that no objects remain, with
 the same assertions. It passed twice in a row.
+
+### Final verification (2026-12-17)
+
+- **Price check.** The linear filter keeps the same elements as the
+  pairwise one. A scratch comparison over the 13 fixture pages and 2,000
+  generated pages (1,536 with nested price elements) found no difference. A
+  new engine test covers nested and separate prices, and it fails when the
+  outermost filter is removed. The gold benchmark is unchanged and passes. The
+  3,000-card test takes 0.3 s locally, down from 4.9 s; its 15 s limit is
+  unchanged.
+- **Retention fixture.** The wait for `purged_at` is bounded (60 polls,
+  500 ms apart). After it, the test still requires the job's prefix to be
+  empty. With the built sweep broken on purpose, the fixture failed both times:
+  marking jobs purged without deleting failed "expired crawl exports are
+  deleted", and failing every deletion failed "the retention sweep ran". The
+  built worker was restored afterwards and the fixture passed again.
+- **Nothing weakened.** Since `e019bf7` the only code changes are the
+  price filter, the new test and the fixture wait. No security control, limit
+  or assertion was removed or relaxed.
 
 ### Known limitations and remaining risks
 
@@ -362,3 +381,4 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-17: Phase 02 implemented and verified locally (checks 1–9). Decisions SD-027 to SD-035; BENCHMARKS.md added. `INCOMPLETE` pending owner approval to commit and push, and the CI run.
 - 2026-12-17: Phase 02 final review: retention sweep hardened and tested, SD-032 approved, SD-036 added, BENCHMARKS.md extended, UI empty state fixed. The Phase 01 synthetic accounts were removed from the development database. Checks 1–9 re-run and passing. Owner authorized commit and push.
 - 2026-12-17: Pushed `e019bf7`; CI found a quadratic price check too slow for the runner, fixed with a fixture race in `dc2956e`; Platform CI run 50006707672 green. Phase 02 `COMPLETE`.
+- 2026-12-17: Final verification: CI run 50008063613 green on `818dab5`; nested-price test added; price-filter equivalence and retention negative controls run; checks re-run on the final code.
