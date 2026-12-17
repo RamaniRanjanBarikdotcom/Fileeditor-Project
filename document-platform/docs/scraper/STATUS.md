@@ -13,7 +13,7 @@ run), `COMPLETE` (every gate item has passing evidence).
 | Phase | Status | Updated | Notes |
 |---|---|---|---|
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
-| 01 Core architecture, contracts, security | **INCOMPLETE** (locally verified; remote CI pending) | 2026-12-17 | Checks 1–9 below pass after the final review changes (SD-019 revision, SD-024 to SD-026). `COMPLETE` needs the CI run for the pushed commit. |
+| 01 Core architecture, contracts, security | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713) passed all 6 jobs on `275a08b` (check 10). |
 | 02–11 | NOT STARTED | — | Phase 02 starts only when the owner asks. |
 
 ## Phase 01 (2026-12-17): core architecture, engine contracts and security
@@ -59,7 +59,7 @@ Plan: [execplans/phase-01.md](execplans/phase-01.md). Baseline `2bfe015` (branch
 | 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway `postgres:16-alpine`, `redis:7-alpine` and the pinned silo image on 127.0.0.1:55432/56379/59000, removed afterwards | Pass (1/1): every earlier assertion plus the Phase 01 additions (TEST_MATRIX) |
 | 8 | Worker image | `docker build --target runtime -f apps/worker/Dockerfile .`, then `node --test test/*.test.cjs` in the image with `--network none` and `WORKER_REQUIRE_NATIVE_TOOLS=1` | Pass: 62/62, 0 skipped, including real Chromium (`/usr/bin/chromium`) and the authorization and deadline suites (image removed afterwards) |
 | 9 | Real browser (UI) | Headless Chromium against `next start` (a build whose `/api` proxy was verified to target the test API), the working-tree API and worker, a synthetic egress, and throwaway Postgres, Redis and silo, all removed afterwards | Pass, 14 checks: an unauthenticated visitor is sent to sign-in; sign-in; scraper page; policy acceptance; eligible URL submitted and job created; job completed ("complete · 2 pages"), credits 5 → 3; JSON (2 rows), CSV (header and 2 rows) and XLSX (`PK`) downloads through signed URLs; a LinkedIn URL is refused and the page shows "This platform can only be read through an approved connector, and none is available yet."; no credits, job or egress request for it; a second workspace sees no jobs and gets 404 for the first workspace's export. Every HTTP status ≥ 400 seen: the sign-in page's anonymous session probes (`auth/me`, `auth/refresh`, 401, as in Phase 00) and the deliberate 422. Console errors: only the browser's "Failed to load resource" lines for those same responses |
-| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | Pending (recorded after the push) |
+| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | First run on `15991a7` (49962971895): `scraper-fixture` passed; `affected` failed at "Check boundaries and workspace infrastructure", because `git diff --check` found a trailing blank line in `packages/scraper-core/src/classify.ts` (the local check had covered only unstaged changes). Fixed in `275a08b`. **[Run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713): all 6 jobs succeeded**: `affected` (lint, typecheck, test and build of the affected packages with `WORKER_REQUIRE_NATIVE_TOOLS=1`, Poppler, pdf2docx and the runner's Chrome, so the PDF and real-Chromium tests cannot skip), `scraper-fixture`, and the api, web, worker and blog-studio-api container builds. The secret scan passed on both commits |
 
 ### Incident during verification (2026-12-17)
 
@@ -91,7 +91,7 @@ rule.
 
 ### Open items blocking `COMPLETE`
 
-1. A green Platform CI run for the pushed commit.
+None. Open for the owner: removing the two synthetic accounts from the development database (incident above).
 
 ### Deferred, unchanged in Phase 01
 
@@ -176,3 +176,4 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-17: Pushed `a29d8ff`; fixed the pre-existing root-test build order in CI (`2e0b5da`); Platform CI run 49875309677 green. Phase 00 `COMPLETE`.
 - 2026-12-17: Phase 01 implemented and verified locally (checks 1–8 above). `INCOMPLETE` pending owner approval to commit and push, and the CI run.
 - 2026-12-17: Phase 01 final review: authorization and 429 handling (SD-024), connector-required social targets (SD-019), revocable engine network access (SD-025), real-Chromium boundary test (SD-026), 422 body readable by the web page; real-browser UI regression passed. Recorded the development-database incident. Owner authorized commit and push.
+- 2026-12-17: Pushed `15991a7`; CI found a trailing blank line, fixed in `275a08b`; Platform CI run 49963392713 green. Phase 01 `COMPLETE`.
