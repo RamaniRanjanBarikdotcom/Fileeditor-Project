@@ -129,4 +129,3 @@ export function classifyTarget(target: ExtractionTarget, input: ClassificationIn
   return { targetKind: 'url', type, reason, host, evidence, certainty, policy: 'allowed',
     policyReason: 'Public web address; robots.txt, challenges and access denials are enforced during the crawl.' };
 }
-
