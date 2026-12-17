@@ -14,7 +14,7 @@ run), `COMPLETE` (every gate item has passing evidence).
 |---|---|---|---|
 | 00 Foundations | **COMPLETE** | 2026-12-17 | Every gate item passes locally (run 2 below) and in GitHub Actions ([Platform CI run 49875309677](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49875309677), commit `2e0b5da`). SD-016 and SD-017 are resolved; SD-014 is decided (Redis kept, Valkey planned separately). |
 | 01 Core architecture, contracts, security | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 49963392713](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/49963392713) passed all 6 jobs on `275a08b` (check 10). |
-| 02 Static acquisition, multi-engine extraction | **INCOMPLETE** | 2026-12-17 | Final review done; checks 1–9 pass locally after the review changes (section below). Owner authorized commit and push. Pending: the remote CI run (check 10). |
+| 02 Static acquisition, multi-engine extraction | **COMPLETE** | 2026-12-17 | Checks 1–9 pass locally after the final review changes, and [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) passed all 6 jobs on `dc2956e` (secret scan passed). The first run, on `e019bf7`, found a slow test, fixed in `dc2956e` (section below). |
 | 03–11 | NOT STARTED | — | Phase 03 starts only when the owner asks. |
 
 ## Phase 02 (2026-12-17): static acquisition and multi-engine extraction
@@ -144,7 +144,7 @@ repository.
 | 7 | Full stack | `corepack pnpm test:scraper:db` against throwaway Postgres, Redis and the pinned silo image on 127.0.0.1, removed afterwards | Pass (1/1): every Phase 01 assertion plus the Phase 02 extract-job and retention assertions (TEST_MATRIX) |
 | 8 | Worker image | `docker build --target runtime -f apps/worker/Dockerfile .`, then the worker tests in the image with `--network none`, `WORKER_REQUIRE_NATIVE_TOOLS=1` and `tests/fixtures` mounted read-only; the engine tests in the same image; API and web images built | Pass: worker 87/87, 0 skipped (real Chromium, Poppler, pdf2docx; includes the retention tests); scraper-engines 43/43; API and web images build. Images removed afterwards |
 | 9 | Real browser (UI) | Headless Chromium against `next start` from a scratch clone at `679b8c8` plus the new page, built with its `/api` proxy verified to target the test API (127.0.0.1:4811) before start; the working-tree API and worker; a synthetic egress (v1 and v2); throwaway Postgres, Redis and silo, all removed afterwards | Pass, 24 checks: sign-in redirect; sign-in; policy; extract mode shows a one-credit cost; every form control has a label; job created with 1 credit; completed as partial; egress asked only for robots.txt and the page (v2); results show the outcome, "Not found: colour", custom values with method and selector, structured data with its JSON-LD path, the publisher-claims notice and the static assessment; CSV (formula neutralised), JSON (evidence names the artifact) and XLSX (sheet per group plus Evidence) downloads; a suggested field is added without any fetch; a challenge page served with 200 shows "failed · BOT_CHALLENGE" and stores no result; crawl mode still completes over egress v1; credits 5 → 2 for the three jobs; another workspace gets 404 for the result; the page at 375 px wide; no unexpected console errors |
-| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | Pending: authorized, run after the commit |
+| 10 | Remote CI | push `feat/platform-core`, GitHub Actions | `e019bf7`: [Platform CI run 50004404130](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50004404130) failed in `affected` (scraper-engines; see below); the secret scan passed. `dc2956e`: [Platform CI run 50006707672](https://github.com/RamaniRanjanBarikdotcom/Fileeditor-Project/actions/runs/50006707672) passed all 6 jobs (affected, scraper-fixture; worker, api, web and blog-studio-api containers), and the secret scan passed |
 
 Bugs found and fixed by these checks: a new extract job was always refused as
 a request-ID conflict, because `jsonb` reorders keys (fixed with an
@@ -196,7 +196,7 @@ the same assertions. It passed twice in a row.
 
 ### Open items blocking `COMPLETE`
 
-- A green remote CI run (check 10), including the secret scan.
+None. Phase 03 has not started.
 
 ## Phase 01 (2026-12-17): core architecture, engine contracts and security
 
@@ -361,3 +361,4 @@ The first run found SD-016 (`minio/minio:latest` no longer pullable, so `infra:u
 - 2026-12-17: Pushed `15991a7`; CI found a trailing blank line, fixed in `275a08b`; Platform CI run 49963392713 green. Phase 01 `COMPLETE`.
 - 2026-12-17: Phase 02 implemented and verified locally (checks 1–9). Decisions SD-027 to SD-035; BENCHMARKS.md added. `INCOMPLETE` pending owner approval to commit and push, and the CI run.
 - 2026-12-17: Phase 02 final review: retention sweep hardened and tested, SD-032 approved, SD-036 added, BENCHMARKS.md extended, UI empty state fixed. The Phase 01 synthetic accounts were removed from the development database. Checks 1–9 re-run and passing. Owner authorized commit and push.
+- 2026-12-17: Pushed `e019bf7`; CI found a quadratic price check too slow for the runner, fixed with a fixture race in `dc2956e`; Platform CI run 50006707672 green. Phase 02 `COMPLETE`.
